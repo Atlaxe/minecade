@@ -85,6 +85,8 @@ export interface LoopHost {
   count?(who: Who, left: number | undefined): void;
   /** A fork in the path: the fork box (dialogue.ts fork), its ways side by side; undefined when the player leaves first. */
   fork(options: ForkOptions): Promise<number | undefined>;
+  /** Everyone's camera on the Board view, the whole board from above (on), or back to the board's own camera (off). */
+  boardView?(on: boolean): void;
   /**
    * A line said to everyone in the dialogue box (dialogue.ts); a skippable one can be voted away.
    * `by`: the player whose turn brought it (a Star, Versus, an NPC's space), who goes on from it;
@@ -1225,6 +1227,8 @@ export class BoardLoop {
    * A fork (the user, 2026-11-18): the way Get star set, or the fork box, its ways named as the map
    * names them, else Left and Right as the piece faces arriving (fork.ts forkButtons), everyone's
    * camera looking down the way picked now (the first when they leave); a bot heads for the Star.
+   * A player also has Map after the ways (the user, 2026-11-27: a look at the board while choosing),
+   * while the box has room for it (two ways): the Board view until they jump Back, then the fork again.
    */
   private async choosePath(who: Who, space: Space, from?: number): Promise<number> {
     const steered = this.steering.get(who.key)?.find((index) => space.next.includes(index));
@@ -1235,15 +1239,38 @@ export class BoardLoop {
     const { ways, ids } = forkButtons(spaces, space, heading);
     const toStar = this.pathToStar(space.index);
     const botWay = toStar ? space.next.indexOf(toStar[0]) : Math.floor(this.host.random() * space.next.length);
-    const picked = await this.host.fork({
-      to: who,
-      labels: ids.map((id) => button(id)),
-      botPick: Math.max(0, ways.indexOf(botWay)),
-      focus: (index) => this.host.stage.forkView(space, heading, wayAhead(spaces, space.next[ways[index]])),
-    });
+    const labels = ids.map((id) => button(id));
+    const map = who.player && this.host.boardView && labels.length < 3 ? labels.push(button("branch.map")) - 1 : undefined;
+    let picked: number | undefined;
+    let selected = 0;
+    for (;;) {
+      picked = await this.host.fork({
+        to: who,
+        labels,
+        selected,
+        botPick: Math.max(0, ways.indexOf(botWay)),
+        // The Map button looks at nothing new: the camera stays down the way before it.
+        focus: (index) => {
+          if (index !== map) this.host.stage.forkView(space, heading, wayAhead(spaces, space.next[ways[index]]));
+        },
+      });
+      if (map === undefined || picked !== map) break;
+      selected = map;
+      await this.viewMap(who);
+    }
     const next = space.next[ways[picked ?? 0] ?? 0] ?? space.next[0];
     if (!who.player) this.host.everyone(line("branch.bot", { player: who.name, space: this.spaceName(spaces[next]) }));
     return next;
+  }
+
+  /** A fork's Map: everyone's camera on the Board view until the player picks Back (a jump, or sneak). */
+  private async viewMap(who: Who): Promise<void> {
+    this.host.boardView?.(true);
+    try {
+      await this.host.talk("branch.map.view", {}, { to: who, buttons: [button("branch.map.back")], back: 0 });
+    } finally {
+      this.host.boardView?.(false);
+    }
   }
 
   /**
@@ -1350,7 +1377,7 @@ export class BoardLoop {
     const doubled = isDoubled(this.round, this.host.turns);
     const stake = VERSUS_STAKE * (doubled ? 2 : 1);
     const leader = others.reduce((best, other) => ((this.seats.get(other.key)?.coins ?? 0) > (this.seats.get(best.key)?.coins ?? 0) ? other : best), others[0]);
-    // The Referee comes to the lander (in a puff of smoke, at a Versus space without its NPC spot), and they pick a rival from its buttons.
+    // The Referee comes to the lander (in a puff of smoke, unless the map has Referees stand at Versus spaces all game: npcsStay), and they pick a rival from its buttons.
     await this.host.stage.referee(who, this.spaceOf(who), true);
     if (doubled) await this.host.say("versus.doubled", { coins: count(stake, "coin") }, false, who);
     const picked = await this.host.talk("versus.announce", { player: who.name }, {

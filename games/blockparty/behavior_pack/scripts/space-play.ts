@@ -12,7 +12,7 @@
 //     (Sonic Boom: to the leader).
 //   - Happening: something small from the shared table, in the board's flavor.
 // And the Wandering Trader: every 3 or 4 rounds he comes for one round to a random Item space (he
-// walks in with his llamas, stage.ts traderArrives), marked by a beam, and anyone passing or landing there can buy his one rare thing at about 1.5 times its
+// poofs in with his llamas, stage.ts traderArrives), marked by a beam, and anyone passing or landing there can buy his one rare thing at about 1.5 times its
 // value; once it's bought he's gone. Every choice is the dialogue box's (a bot picks after a moment);
 // everything said is the user's lines (lines.ts).
 import type { BoardLoop, LoopHost } from "./board-loop.ts";
@@ -143,7 +143,7 @@ export class SpacePlay {
     this.visit = { space: space.index, goods, price: traderPrice(goods), round };
     const { stage } = this.host;
     await this.host.cutscene(true, async () => {
-      // A cut to the space, and he walks in from out of the shot with his llamas.
+      // A cut to the space, and he poofs in beside it, then his llamas.
       await stage.traderArrives(TRADER, space, true);
       await this.host.say("trader.arrives", { space: this.loop.spaceName(space), item: prizeName(goods), price: count(this.visit?.price ?? 0, "coin") }, true);
     });

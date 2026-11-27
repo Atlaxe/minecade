@@ -28,6 +28,11 @@
 //
 // A bot's piece (bots.ts) is its own body, walked the same way, except that it's set moving at the
 // step's speed each tick (a push's overshoot is a player's client's) and has nothing to lock.
+//
+// Pieces sharing a space stand by how many there are (the user, 2026-11-27; board.ts standAt): one
+// in the middle, two side by side, three with two ahead (the way the path goes on) and one behind,
+// four on the corners, in the order they came. A walk ends on the spot the walker takes there, and
+// as it lands or leaves, the others there step (a short teleport) to their spots for the new count.
 import { EasingType, InputPermissionCategory, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, log, type Scope } from "@minecade/minigame-core";
 import { angleGap, bendsBetween, distance, route, standAt, yawTo, type Space, type Vec3 } from "./board.ts";
@@ -67,7 +72,10 @@ const CHASE_EVERY = 2;
 
 interface PieceState {
   space: number;
-  corner: number;
+  /** Standing on its space (placed, or landed there): it takes a spot among those sharing it. */
+  resting: boolean;
+  /** When it came to rest there (system tick): the newest takes the last spot. */
+  arrived: number;
   walking: boolean;
   /** Off the board (an arena, a ride) until it's placed again: a player may walk there. */
   off: boolean;
@@ -87,11 +95,19 @@ export interface PiecesHost {
   report: (body: Entity, text: string) => void;
   /** The board's ground, as the walk reads it (terrain.ts). */
   terrain: TerrainReader;
+  /** Every piece here now, players and bots (the players alone when not given). */
+  bodies?: () => Entity[];
 }
+
+/** How far from a space's middle a piece can be and still be standing on it (one a cutscene put elsewhere isn't moved). */
+const ON_SPACE = 2.5;
+/** Closer than this to its spot, a piece is left where it is. */
+const ON_SPOT = 0.15;
+/** Ticks after a walk sets off before those left on its space step to their spots. */
+const REARRANGE_AFTER = 12;
 
 export class Pieces {
   private readonly states = new Map<string, PieceState>();
-  private nextCorner = 0;
 
   constructor(
     private readonly scope: Scope,
@@ -104,7 +120,7 @@ export class Pieces {
     const key = nameOf(body).toLowerCase();
     let state = this.states.get(key);
     if (!state) {
-      state = { space: 0, corner: this.nextCorner++ % 4, walking: false, off: false };
+      state = { space: 0, resting: false, arrived: 0, walking: false, off: false };
       this.states.set(key, state);
     }
     return state;
@@ -119,39 +135,106 @@ export class Pieces {
     return this.state(body).off;
   }
 
-  /** Puts the piece on its space (Start at first), facing its next space (the plan: pieces stand facing where they go), a player's name tag hidden. */
+  /** Puts the piece on its space (Start at first) on its spot there, facing its next space (the plan: pieces stand facing where they go), a player's name tag hidden; the others there step to their spots. */
   place(body: Entity): void {
     const state = this.state(body);
     state.off = false;
+    state.resting = true;
+    if (state.arrived === 0) state.arrived = system.currentTick;
     try {
       const spaces = this.host.spaces();
       const space = spaces[state.space];
       const next = spaces[space.next[0] ?? -1];
-      body.teleport(vec(standAt(space, state.corner)), { rotation: { x: 0, y: next ? yawTo(space.at, next.at) : 180 } });
+      body.teleport(vec(this.spotFor(state.space, nameOf(body).toLowerCase())), { rotation: { x: 0, y: next ? yawTo(space.at, next.at) : 180 } });
       if (isPlayer(body)) body.nameTag = "";
       else body.clearVelocity();
     } catch (error) {
       log.warn(`blockparty: placing ${nameOf(body)}'s piece failed: ${describeError(error)}`);
     }
+    this.arrange(state.space);
   }
 
   /** Where `name`'s piece stands on its space. */
   spotOf(name: string): Vector3 {
     const state = this.states.get(name.toLowerCase());
-    return vec(standAt(this.host.spaces()[state?.space ?? 0], state?.corner ?? 0));
+    return vec(this.spotFor(state?.space ?? 0, name.toLowerCase()));
   }
 
   /** Puts the piece on space `index` at once (a die's face: everyone swapping places, going back). */
   moveTo(body: Entity, index: number): void {
     if (index < 0 || index >= this.host.spaces().length) return;
-    this.state(body).space = index;
-    this.place(body);
+    this.settleOn(body, index);
   }
 
   /** Back to Start. */
   reset(body: Entity): void {
-    this.state(body).space = 0;
+    this.settleOn(body, 0);
+  }
+
+  /** The piece put on space `index` as the newest there; those left on its old space step to their spots. */
+  private settleOn(body: Entity, index: number): void {
+    const state = this.state(body);
+    const from = state.space;
+    state.space = index;
+    state.resting = false;
+    state.arrived = system.currentTick;
     this.place(body);
+    if (from !== index) this.arrange(from);
+  }
+
+  /**
+   * Those resting on space `index` now, in the order they came (the newest last): the bodies here
+   * whose piece stands there, not walking and not off the board.
+   */
+  private crowdOn(index: number): { key: string; body: Entity }[] {
+    const bodies = this.host.bodies?.() ?? this.host.watchers();
+    const here: { key: string; body: Entity; arrived: number }[] = [];
+    for (const body of bodies) {
+      let key: string;
+      try {
+        if (!body.isValid) continue;
+        key = nameOf(body).toLowerCase();
+      } catch {
+        continue;
+      }
+      const state = this.states.get(key);
+      if (!state || state.space !== index || !state.resting || state.walking || state.off) continue;
+      here.push({ key, body, arrived: state.arrived });
+    }
+    return here.sort((a, b) => a.arrived - b.arrived || a.key.localeCompare(b.key));
+  }
+
+  /** Where `key` stands on space `index`: its spot among those resting there, or the newest's when it isn't one of them yet. */
+  private spotFor(index: number, key: string): Vec3 {
+    const spaces = this.host.spaces();
+    const space = spaces[index];
+    const crowd = this.crowdOn(index).map((one) => one.key);
+    let slot = crowd.indexOf(key);
+    if (slot < 0) slot = crowd.push(key) - 1;
+    return standAt(space, spaces, slot, crowd.length);
+  }
+
+  /**
+   * Everyone resting on space `index` steps to their spot for how many share it now (a short
+   * teleport, keeping their facing), but a piece a cutscene put off the space stays where it is.
+   */
+  private arrange(index: number): void {
+    const spaces = this.host.spaces();
+    const space = spaces[index];
+    if (!space) return;
+    const crowd = this.crowdOn(index);
+    crowd.forEach(({ body }, slot) => {
+      try {
+        const at = standAt(space, spaces, slot, crowd.length);
+        const now = body.location;
+        if (Math.hypot(now.x - space.at[0], now.z - space.at[2]) > ON_SPACE) return;
+        if (Math.hypot(now.x - at[0], now.z - at[2]) < ON_SPOT) return;
+        body.teleport(vec(at));
+        if (!isPlayer(body)) body.clearVelocity();
+      } catch {
+        // gone
+      }
+    });
   }
 
   /** Gives a player back their movement and name tag (off the board: an arena, a ride). */
@@ -193,7 +276,11 @@ export class Pieces {
     const steps = passed.length;
     const settings = this.host.settings(player);
     const landing = passed[passed.length - 1];
-    const end = land ? standAt(landing, state.corner) : landing.at;
+    const key = nameOf(player).toLowerCase();
+    // Landing, it takes the newest's spot there (the others there step aside as it lands).
+    const end = land ? this.spotFor(landing.index, key) : landing.at;
+    const leaving = state.resting ? state.space : undefined;
+    state.resting = false;
     const here = player.location;
     // Each point the walk goes through, and the space it is (none for a bend).
     const spaces = this.host.spaces();
@@ -211,6 +298,8 @@ export class Pieces {
     });
     const length = points.slice(1).reduce((sum, point, i) => sum + distance(points[i], point), 0);
     state.walking = true;
+    // Those left on the space it leaves step to their spots once it's on its way.
+    if (leaving !== undefined) this.scope.timeout(() => this.arrange(leaving), REARRANGE_AFTER);
     const startedAt = system.currentTick;
     let turns = 0;
     const follow = newFollow();
@@ -285,6 +374,12 @@ export class Pieces {
       }
       this.stop(player);
       state.space = landing.index;
+      if (land) {
+        state.resting = true;
+        state.arrived = system.currentTick;
+        state.walking = false;
+        this.arrange(landing.index);
+      }
       const seconds = ((system.currentTick - startedAt) / 20).toFixed(1);
       if (options.quiet) return;
       this.host.report(player, `Walked ${steps} to space ${landing.index + 1} (${landing.type}) in ${seconds} s, ${length.toFixed(1)} blocks (${(length / ((system.currentTick - startedAt) / 20)).toFixed(1)} a second), ${turns} turns; at most ${follow.drift.toFixed(2)} off a leg's line; ${miss.toFixed(2)} off the spot before it was put on it.`);

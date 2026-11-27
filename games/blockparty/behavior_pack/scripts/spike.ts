@@ -48,12 +48,12 @@ import {
   type Vector3,
 } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { ARENA_SLOT, Minigame, describeError, draw, facingOf, hudLine, log, say, showForm, spacesOf, worldPoint, type Down, type DownDecision, type GameContext, type Hit, type MapPosition, type Result, type SpawnReason } from "@minecade/minigame-core";
+import { ARENA_SLOT, Minigame, describeError, draw, facingOf, hudText, log, say, showForm, spacesOf, worldPoint, type Down, type DownDecision, type GameContext, type Hit, type MapPosition, type Result, type SpawnReason } from "@minecade/minigame-core";
 import { BLOCK_PARTY_BOARD, type MapEdit, type MapSettingConfig } from "@minecade/minigame-core/config";
 import registry from "#registry";
 import skins from "#skins";
 import privatePacks from "#private-packs";
-import { HOTBAR_SIZE, KEEP_UP, READY_CODE, SIDE_TWO_CODE, STANDINGS_CODE, STAR_LEVELS, holdingCode } from "./bar-codes.ts";
+import { HOTBAR_SIZE, KEEP_UP, READY_CODE, SIDE_TWO_CODE, STANDINGS_CODE, STAR_LEVELS, clockCode, holdingCode } from "./bar-codes.ts";
 import type config from "../../game.config.ts";
 import { boardBox, floorOf, mapSpaces, standAt, type Space, type Vec3 } from "./board.ts";
 import { WorldTerrain } from "./terrain.ts";
@@ -344,8 +344,12 @@ export class BlockPartySpike extends Minigame<Config> {
   private transfers!: Transfers;
   /** The minigame's line top right while one is on (it takes the board's place). */
   private minigameStatus: string | undefined;
-  /** A player's own line over the minigame's status (Play.tell), by key, until its tick. */
+  /** A player's own words under their minigame score (Play.tell), by key, until its tick. */
   private readonly ownLines = new Map<string, { text: string; until: number }>();
+  /** A player's own minigame score top right (Play.score), by key. */
+  private readonly ownScores = new Map<string, string>();
+  /** The minigame's clock top left, in seconds (Play.clock), while a timed one plays. */
+  private minigameClock: number | undefined;
   /** The board's words above the hotbar (barText: a turn's start) and the tick they go at. */
   private barWords: { text: string; until: number } | undefined;
   /** Players put on the pre-game podium who haven't rolled for turn order yet (by key): they may walk. */
@@ -445,6 +449,8 @@ export class BlockPartySpike extends Minigame<Config> {
       report: (body, text) => isPlayer(body) && this.tell(body, text),
       // The ground the walk goes over: jumps, falls, stairs and climbs (walk-plan.ts).
       terrain: new WorldTerrain(dimension, () => this.spaces),
+      // Pieces sharing a space stand by how many there are: every player and bot here.
+      bodies: () => [...world.getAllPlayers(), ...(this.bots?.all() ?? []).map((who) => who.body)],
     });
     this.bots = new Bots(this.scope, dimension, wearableSkins(privatePacks), () => this.ctx.random());
     this.runner = new MinigameRunner({
@@ -468,6 +474,15 @@ export class BlockPartySpike extends Minigame<Config> {
       tell: (key, text, ticks) => {
         if (text === undefined) this.ownLines.delete(key);
         else this.ownLines.set(key, { text, until: system.currentTick + ticks });
+      },
+      clock: (seconds) => (this.minigameClock = seconds),
+      score: (key, text) => {
+        if (text === undefined || text === "") this.ownScores.delete(key);
+        else this.ownScores.set(key, text);
+      },
+      title: (text, subtitle, ticks, to) => {
+        if (text.trim() === "") return;
+        super.title(text, subtitle.trim() === "" ? undefined : subtitle, to, ticks);
       },
       zoomOut: (seconds) => this.boardCamera.zoomOut(seconds),
       boardAbove: () => {
@@ -564,6 +579,7 @@ export class BlockPartySpike extends Minigame<Config> {
       held: () => (this.ownBoard ? mapGolems(this.map.config, this.spaces).flatMap((golem) => golem.walk) : []),
       // While the board camera never turns, every cutscene on the board looks its way too (stage.ts lay).
       boardWay: () => this.boardYaw(),
+      residentsStay: () => this.mapSetting("npcsStay") !== 0,
     });
     const length = Number(this.ctx.vars.settings.length);
     this.loop = new BoardLoop({
@@ -595,6 +611,7 @@ export class BlockPartySpike extends Minigame<Config> {
       },
       count: (who, left) => this.counts.set(who.key, left),
       fork: (options) => this.dialogue.fork(options),
+      boardView: (on) => this.boardView(on),
       say: (id, fills, skippable, by) => this.dialogue.say(id, fills, skippable, by),
       talk: (id, fills, options) => this.dialogue.talk(id, fills, options),
       cutscene: (skippable, work) => this.dialogue.cutscene(skippable, work),
@@ -781,7 +798,7 @@ export class BlockPartySpike extends Minigame<Config> {
     const wanted = SEATS - players;
     if (players !== 1 || !level || wanted <= 0) return;
     this.botSkill = BOT_SKILLS[level];
-    const [x, y, z] = standAt(this.spaces[0], 0);
+    const [x, y, z] = standAt(this.spaces[0], this.spaces, 0, 1);
     for (const bot of this.bots.add(wanted, { x, y, z }, world.getAllPlayers().map((player) => player.name))) this.pieces.place(bot.body);
     const label = BOT_OPTION.find((option) => option.value === level)?.label ?? level;
     const joined = { count: wanted, players: this.bots.all().map((bot) => bot.name).join(", "), level: label };
@@ -1414,28 +1431,32 @@ export class BlockPartySpike extends Minigame<Config> {
   }
 
   /**
-   * The player's action bar: a minigame's status line while one is on (the board has none: the user
-   * took its round and totals line away), the star field's strength and frame when it's up (a new
-   * frame every tick, so it's sent every tick then), and their own results screen when they've
-   * dropped for it. Never empty (KEEP_UP): every screen rides the action bar's panel. Sent when it
-   * changes, and every BAR_RESEND ticks so it doesn't fade.
+   * The player's action bar: while a minigame is on, its clock top left (CLOCK_CODE, every timed
+   * one) and top right in the core's bubble its status for everyone, the player's own score and
+   * their own words (the board has no line: the user took its round and totals line away); the star
+   * field's strength and frame when it's up (a new frame every tick, so it's sent every tick then),
+   * and their own results screen when they've dropped for it. Never empty (KEEP_UP): every screen
+   * rides the action bar's panel. Sent when it changes, and every BAR_RESEND ticks so it doesn't fade.
    * The board's words above the hotbar (barWords, "Alex's turn") go out without the core's HUD mark,
    * so the core pack shows them where vanilla's action bar sits; the codes after them never render.
+   * The line never starts with a digit or a sign (a §r lead): the game reads a text starting with a
+   * number as a number in every check on it, and every screen's "has its code" check came out true,
+   * so "3 left" and "+2" lines showed the star field over the minigame (the user, 2026-11-27).
    */
   private sendLine(player: Player, tests: PlayerTests, force = false): void {
     if (this.barWords && system.currentTick >= this.barWords.until) this.barWords = undefined;
     const name = player.name.toLowerCase();
     const mine = this.ownLines.get(name);
-    const status = (mine && mine.until > system.currentTick ? mine.text : undefined) ?? this.minigameStatus ?? "";
+    const top = [this.minigameStatus, this.ownScores.get(name), mine && mine.until > system.currentTick ? mine.text : undefined].filter((text): text is string => text !== undefined && text !== "").join("\n");
     const tutorial = this.tutorialView;
     const own =
       (this.viewing.has(name) ? STANDINGS_CODE : "") +
       holdingCode(this.dialogue?.holdStep(player.name)) +
       (tutorial?.secondSide.has(name) ? SIDE_TWO_CODE : "") +
       (tutorial?.readyKeys.has(name) ? READY_CODE : "");
-    const codes = this.stars.codes() + own;
-    const words = !status && this.barWords ? this.barWords.text : "";
-    const line = words ? `${words}§r${codes}` : hudLine(undefined, status, undefined, "", codes || (status ? "" : KEEP_UP));
+    const codes = this.stars.codes() + clockCode(this.runner?.active ? this.minigameClock : undefined) + own;
+    const words = !top && this.barWords ? this.barWords.text : "";
+    const line = words ? `${KEEP_UP}${words}§r${codes}` : top ? `${hudText(top)}${codes}` : codes || KEEP_UP;
     if (!force && line === tests.sentLine && system.currentTick - (tests.sentAt ?? 0) < BAR_RESEND) return;
     tests.sentLine = line;
     tests.sentAt = system.currentTick;

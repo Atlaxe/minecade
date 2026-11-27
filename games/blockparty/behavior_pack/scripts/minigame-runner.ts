@@ -6,7 +6,10 @@
 //      of the format's minigames, the light stepping down them, slowing, until it lands on the pick
 //      (screen-codes.ts, announceRows; the blockparty_announce component).
 //   2. Behind the stars: the minigame's arena is laid where arenas go, and everyone is put on
-//      its spawns, off their pieces: the players, then a moment later the bots, made again there
+//      its spawns, off their pieces. Its chunks start loading as soon as it's picked (the user,
+//      2026-11-27: faster loads), and when they're in by the time the stars are fully up, it's laid
+//      then, before "Minigame!" (a placement stalls the server: never while the wheel turns). The
+//      players go first, then a moment later the bots, made again there
 //      (bots.ts, respawn). The arena is one of the minigame's published arena maps (minigames/
 //      arenas.ts), its structure placed fresh, turned a quarter when that's how it fits the board's
 //      arena slot, with the arena's own time of day; or, while the minigame has none, its test
@@ -88,8 +91,14 @@ export interface RunnerHost {
   botSkill(): BotSkill;
   /** The line top right for everyone, while a minigame is on (undefined: the board's again). */
   status(text: string | undefined): void;
-  /** One player's own line top right for `ticks`, over the status (undefined: theirs goes). */
+  /** One player's own words top right for `ticks`, under their score (undefined: theirs go). */
   tell?(key: string, text: string | undefined, ticks: number): void;
+  /** The minigame's clock top left for everyone, in seconds (undefined: none). */
+  clock?(secondsLeft: number | undefined): void;
+  /** One player's own score top right until it changes (undefined: theirs goes). */
+  score?(key: string, text: string | undefined): void;
+  /** A title for everyone, or for the player `to` (a name) alone. */
+  title?(text: string, subtitle: string, ticks: number, to?: string): void;
   /**
    * Into a minigame (block-party-ui.md, "The minigame announcement"): the board's camera rises and
    * pulls back over `seconds`, still aimed at the same point.
@@ -333,6 +342,14 @@ export class MinigameRunner {
     const tiled = TILED[def.id];
     const laid = this.lay(def, tiled === "player" ? everyone.length : tiled === "side" ? sides.length : 1);
     let field = laid.field;
+    // Its chunks start loading now, while the camera rises and the stars come (faster loads, the user).
+    let loaded = false;
+    const loading = this.loadArena(laid.field).then(
+      () => (loaded = true),
+      (error: unknown) => log.warn(`blockparty: loading ${def.name}'s arena early failed: ${describeError(error)}`),
+    );
+    /** The arena, once it's laid ahead of the move into it. */
+    let ready: Field | undefined;
     let watchSpot = watchSpotOf(field);
     let boardTime: number | undefined;
     let outcome: Outcome = { places: [] };
@@ -345,9 +362,12 @@ export class MinigameRunner {
         await this.host.scope.wait(STARS_AFTER);
       }
       await this.host.starsIn();
+      // Loaded already: laid now, behind the full stars, before the announcement's wheel turns.
+      if (loaded) ready = await this.layDown(def, laid, false);
       await this.announce(def, pool, format, sides, options.label);
       await this.host.behindStars(async () => {
-        field = await this.layDown(def, laid);
+        await loading;
+        field = ready ?? (await this.layDown(def, laid, !loaded));
         watchSpot = watchSpotOf(field);
         const { min, size } = field;
         const middle = middleOf(field);
@@ -424,6 +444,7 @@ export class MinigameRunner {
           skill: this.host.botSkill(),
           inPlay: () => everyone.filter((who) => !this.outs.has(who.key) && this.bodyOf(who) !== undefined),
           out: (who) => this.takeOut(who, watchSpot),
+          finish: (who) => this.takeOut(who, watchSpot, false),
           isOut: (who) => this.outs.has(who.key),
           bodyOf: (who) => this.bodyOf(who),
           freeze: (who, ticks) => {
@@ -433,7 +454,15 @@ export class MinigameRunner {
           },
           notice: (text, ticks) => this.host.notice(text, ticks ?? NOTICE.show),
           say: (text) => this.host.say(text),
-          status: (text) => this.host.status(text),
+          status: (text) => this.host.status(text === "" ? undefined : text),
+          clock: (ticksLeft) => this.host.clock?.(ticksLeft === undefined ? undefined : Math.max(0, ticksLeft) / 20),
+          score: (who, text) => {
+            if (who.player) this.host.score?.(who.key, text);
+          },
+          title: (text, subtitle, ticks, who) => {
+            if (who && !who.player) return;
+            this.host.title?.(text, subtitle ?? "", ticks ?? NOTICE.show, who?.player?.name);
+          },
           setting: settings,
           tell: (who, text, ticks) => this.host.tell?.(who.key, text, ticks ?? NOTICE.show),
           hits: (mode, strength = 1) => {
@@ -473,7 +502,9 @@ export class MinigameRunner {
             emptyAll(who.player);
             heal(who.player);
             if (who.player) this.host.tell?.(who.key, undefined, 0);
+            if (who.player) this.host.score?.(who.key, undefined);
           }
+          this.host.clock?.(undefined);
         }
       }
       if (this.current === current) this.current = undefined;
@@ -519,19 +550,20 @@ export class MinigameRunner {
       this.playing.clear();
       this.waiting = undefined;
       this.host.status(undefined);
+      this.host.clock?.(undefined);
       if (boardTime !== undefined) world.setTimeOfDay(boardTime);
     }
     return outcome;
   }
 
   /**
-   * Lays the arena behind the loading screen: loads its chunks, then places its map's structure, or
-   * lays its test arena. A structure that won't place is named in chat and the test arena stands in.
-   * Resolves with the field that was laid.
+   * Lays the arena behind the loading screen: loads its chunks (unless `load` is false: they're in
+   * already), then places its map's structure, or lays its test arena. A structure that won't place
+   * is named in chat and the test arena stands in. Resolves with the field that was laid.
    */
-  private async layDown(def: MinigameDef, laid: Laid): Promise<Field> {
+  private async layDown(def: MinigameDef, laid: Laid, load = true): Promise<Field> {
     const { dimension } = this.host;
-    await this.loadArena(laid.field);
+    if (load) await this.loadArena(laid.field);
     const { structure } = laid;
     if (structure) {
       try {
@@ -813,11 +845,11 @@ export class MinigameRunner {
    * Off the field: a player watches from the spectator spawn (or over the arena) as a spectator, and
    * a bot floats there too, each a little apart (it's made again on the board after).
    */
-  private takeOut(who: Who, watchSpot: Spot): void {
+  private takeOut(who: Who, watchSpot: Spot, beaten = true): void {
     if (this.outs.has(who.key)) return;
     const apart = this.outs.size;
     this.outs.add(who.key);
-    this.host.out?.(who);
+    if (beaten) this.host.out?.(who);
     const body = this.bodyOf(who);
     if (!body) return;
     const spot = { x: watchSpot.x, y: watchSpot.y, z: watchSpot.z };

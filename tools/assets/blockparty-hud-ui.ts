@@ -6,6 +6,8 @@
 //     screen, over everything but the dialogue box, at one of STAR_LEVELS strengths, which the game
 //     steps up and down to fade it in and out over a camera fade to black, and at one of STAR_FRAMES
 //     frames, which it steps every tick like a gif.
+//   - a minigame's clock top left (CLOCK_CODE and its places' digits, bar-codes.ts clockCode): the
+//     core's clock icon and the time left in a bubble, white, red in its last seconds.
 // Each strength and frame is the zoom pictures at set sizes and alphas, every number written out:
 // no animations (they never showed in game). Only the strength the line names is built (the others
 // are ignored), and in it only the frame it names.
@@ -16,7 +18,7 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { STARS_CODE, STAR_FRAMES, STAR_LEVELS, frameCode } from "../../games/blockparty/behavior_pack/scripts/bar-codes.ts";
+import { CLOCK_CODE, CLOCK_PLACES, CLOCK_URGENT, STARS_CODE, STAR_FRAMES, STAR_LEVELS, frameCode } from "../../games/blockparty/behavior_pack/scripts/bar-codes.ts";
 import { BACK_TEXTURE, ZOOM_LAYERS, alphaAt, lifeAt, zoomAt, zoomTexture } from "../../games/blockparty/behavior_pack/scripts/stars.ts";
 
 export const BLOCKPARTY_HUD_FILE = fileURLToPath(new URL("../../games/blockparty/resource_pack/ui/blockparty_hud.json", import.meta.url));
@@ -82,6 +84,25 @@ function strength(level: number): Control {
   };
 }
 
+/** The clock's digits in one color: each place's, a colon after the minutes; each left out unless its code is in the line. */
+function clockDigits(red: boolean): Control {
+  const tint = red ? [1, 0.333, 0.333] : [1, 1, 1];
+  const controls: Control[] = [];
+  CLOCK_PLACES.forEach((place, index) => {
+    if (index === 1) controls.push({ [`colon@${NS}.clock_digit`]: { text: ":", color: tint } });
+    for (let digit = 0; digit <= (index === 1 ? 5 : 9); digit++) {
+      const code = `${place}§${digit}`;
+      controls.push({ [`p${index}_${digit}@${NS}.clock_digit`]: { text: String(digit), color: tint, ignored: lacks(code), visible: has(code) } });
+    }
+  });
+  const shown = red ? { ignored: lacks(CLOCK_URGENT), visible: has(CLOCK_URGENT) } : { ignored: has(CLOCK_URGENT), visible: lacks(CLOCK_URGENT) };
+  return { type: "stack_panel", orientation: "horizontal", size: ["100%c", CLOCK_ROW], ...ATEXT, ...shown, controls };
+}
+
+/** The clock's row height and its bubble's, as the core's clock top right. */
+const CLOCK_ROW = 10;
+const CLOCK_BOX = 14;
+
 export function blockpartyHud(): Record<string, Control> {
   const definitions: Record<string, Control> = {
     stars: {
@@ -92,6 +113,39 @@ export function blockpartyHud(): Record<string, Control> {
       visible: has(STARS_CODE),
       controls: Array.from({ length: STAR_LEVELS }, (_, index) => strength(index + 1)),
     },
+    // A minigame's clock top left (CLOCK_CODE): the core's clock icon and the time left, white, red in the last seconds.
+    clock: {
+      type: "image",
+      texture: "textures/ui/hud_tip_text_background",
+      size: ["100%c + 8px", CLOCK_BOX],
+      anchor_from: "top_left",
+      anchor_to: "top_left",
+      offset: [4, 4],
+      layer: 30,
+      ...ATEXT,
+      visible: has(CLOCK_CODE),
+      controls: [
+        {
+          row: {
+            type: "stack_panel",
+            orientation: "horizontal",
+            anchor_from: "center",
+            anchor_to: "center",
+            size: ["100%c", CLOCK_ROW],
+            ...ATEXT,
+            controls: [
+              { icon: { type: "image", texture: "textures/minecade/hud/clock", size: [CLOCK_ROW, CLOCK_ROW], layer: 31 } },
+              { gap: { type: "panel", size: [3, CLOCK_ROW] } },
+              { [`white@${NS}.clock_white`]: {} },
+              { [`red@${NS}.clock_red`]: {} },
+            ],
+          },
+        },
+      ],
+    },
+    clock_white: clockDigits(false),
+    clock_red: clockDigits(true),
+    clock_digit: { type: "label", size: ["default", CLOCK_ROW], color: [1, 1, 1], layer: 31, shadow: true, localize: false, ...ATEXT },
   };
   for (let layer = 0; layer < ZOOM_LAYERS; layer++) definitions[`zoom_${layer}`] = zoomPicture(layer);
   return definitions;

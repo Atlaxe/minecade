@@ -37,6 +37,16 @@ export const HOLDING_CODE = "§k§v";
 export const SIDE_TWO_CODE = "§k§y";
 /** This player has said they're ready for the minigame (a punch, since the user's evening look). */
 export const READY_CODE = "§k§z";
+/**
+ * A minigame's clock top left (the user, 2026-11-27: the time left in every timed minigame shows top
+ * left, never on the status line): CLOCK_CODE, then each place's code (minutes, seconds' tens,
+ * seconds) with its digit after it, CLOCK_URGENT first in the last CLOCK_URGENT_SECONDS. Not the
+ * core's clock codes (minigame-core hud.ts), which the core pack draws top right.
+ */
+export const CLOCK_CODE = "§k§o";
+export const CLOCK_PLACES = ["§k§o§1", "§k§o§2", "§k§o§3"] as const;
+export const CLOCK_URGENT = "§k§o§0";
+export const CLOCK_URGENT_SECONDS = 10;
 /** A code alone, so a line with nothing else in it is still marked and keeps the panel up. */
 export const KEEP_UP = "§r";
 export const STAR_LEVELS = 8;
@@ -47,6 +57,17 @@ export const HOTBAR_SIZE = 9;
 /** A player holding use toward a skip vote, `step` of the way (0 to 3), or nothing when they aren't (undefined). */
 export function holdingCode(step: number | undefined): string {
   return step === undefined ? "" : `${HOLDING_CODE}§${Math.max(0, Math.min(3, Math.floor(step)))}`;
+}
+
+/**
+ * A minigame's clock, `secondsLeft` (rounded up; 9:59 at most): "§k§o§k§o§1§1§k§o§2§0§k§o§3§5" is
+ * 1:05, CLOCK_URGENT after CLOCK_CODE in the last seconds. Nothing for undefined.
+ */
+export function clockCode(secondsLeft: number | undefined): string {
+  if (secondsLeft === undefined) return "";
+  const whole = Math.min(9 * 60 + 59, Math.max(0, Math.ceil(secondsLeft)));
+  const digits = [Math.floor(whole / 60), Math.floor((whole % 60) / 10), whole % 10];
+  return `${CLOCK_CODE}${whole <= CLOCK_URGENT_SECONDS ? CLOCK_URGENT : ""}${CLOCK_PLACES.map((place, index) => `${place}§${digits[index]}`).join("")}`;
 }
 
 const HEX = "0123456789abcdef";

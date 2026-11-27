@@ -124,7 +124,7 @@ interface Open extends Voting {
   onFocus?: (index: number) => void;
   /** A question: who steers and picks, by key; a bot does by itself. */
   steerer?: Who;
-  /** A line a player's turn brought: they go on (the leader instead for a bot, or once they've gone). */
+  /** A line a player's turn brought: they go on (a bot's goes on by itself after BOT_READ, or at the leader's jump; the leader's once they've gone). */
   by?: Who;
   back?: number;
   /** The tick the card came in (a jump counts from JUMP_AFTER ticks after). */
@@ -148,6 +148,12 @@ const LINGER = 3;
 /** A bot's think before picking, and how long its pick shows before it goes. */
 const BOT_THINK: [number, number] = [20, 40];
 const BOT_SHOW = 10;
+/**
+ * Ticks a line a bot's turn brought stays up before the bot goes on by itself (the user, 2026-11-27:
+ * an NPC talking to a bot shows its words a second, then the bot skips to the next). Lines to
+ * everyone (Chris's announcements) still wait for the leader.
+ */
+const BOT_READ = 20;
 
 /** A notice up now: its words in rows, and the tick it goes (undefined: when it's taken down). */
 interface Notice {
@@ -472,7 +478,10 @@ export class Dialogue {
   private async goneOn(open: Open, text: string): Promise<void> {
     const started = system.currentTick;
     const read = sentences(text).reduce((sum, sentence) => sum + readTicks(sentence), 0);
+    // A bot's own line: the bot goes on after a moment (the leader's jump still goes on sooner).
+    const bots = open.by !== undefined && !open.by.player;
     while (!this.done(open) && open.picked === undefined) {
+      if (bots && system.currentTick - started >= BOT_READ) return;
       if (this.goer(open) === undefined && system.currentTick - started >= read) return;
       await this.host.scope.wait(1);
     }

@@ -145,6 +145,11 @@ export interface Play {
   inPlay(): Who[];
   /** Takes someone off the field: a player watches as a spectator over the arena, a bot from the stand beside it. */
   out(who: Who): void;
+  /**
+   * Someone who has finished (reached the goal) watches the rest as `out` does, but isn't counted
+   * out (the end's bonus Stars count outs): they're done, not beaten. isOut is true for them after.
+   */
+  finish(who: Who): void;
   isOut(who: Who): boolean;
   /** A body now: a player who left has none. */
   bodyOf(who: Who): Entity | undefined;
@@ -153,11 +158,24 @@ export interface Play {
   /** The game's own words to everyone in the dialogue box, no speaker, for `ticks` (NOTICE.show by default); a line break starts a row. */
   notice(text: string, ticks?: number): void;
   say(text: string): void;
-  /** The line top right for everyone while it's on: its clock, its score. */
+  /**
+   * What everyone must know while it plays and can't see (Hot Floor's color, a wall coming): top
+   * right for everyone, in the core's bubble over each player's own words; "" takes it away. Never a
+   * score, the time, or who's ahead (the user, 2026-11-27: nobody sees who's winning a minigame).
+   */
   status(text: string): void;
+  /** The time left top left for everyone, in ticks (every timed minigame shows it, the user's call); undefined takes it away. */
+  clock(ticksLeft: number | undefined): void;
+  /**
+   * A player's own score top right ("Eggs 5", "Lives §a3"), in the core's bubble, until it changes:
+   * theirs alone, so nobody sees who's ahead. Undefined takes it away. Bots have none.
+   */
+  score(who: Who, text: string | undefined): void;
+  /** A title (and subtitle) for everyone, or for `who` alone, for `ticks` (Item Scramble's item to find). */
+  title(text: string, subtitle?: string, ticks?: number, who?: Who): void;
   /** A Game setting's value (arenas.ts): the arena map's own, else its default. */
   setting(key: string): number;
-  /** Words for one player (piece 19): their own line top right, over the status, for `ticks` (NOTICE.show by default). */
+  /** Words for one player (piece 19): top right under their score, for `ticks` (NOTICE.show by default). */
   tell(who: Who, text: string, ticks?: number): void;
   /** What a hit does from now on (HitMode); `strength` scales a push (1 is vanilla's). */
   hits(mode: HitMode, strength?: number): void;

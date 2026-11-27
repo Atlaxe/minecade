@@ -68,6 +68,7 @@ export default defineGame({
       boardCameraFov: { label: "Board camera field of view", hint: "The board view's zoom (smaller is closer)", default: 70, min: 30, max: 110, unit: "degrees" },
       turnCameraDistance: { label: "Turn camera distance", hint: "How far from the player the turn shot is, while their board menu is up (it rises as much less as it comes closer)", default: 4, min: 2, max: 30, unit: "blocks" },
       turnCameraFov: { label: "Turn camera field of view", hint: "The turn shot's zoom", default: 50, min: 20, max: 110, unit: "degrees" },
+      npcsStay: { label: "Shop and Versus NPCs stay", hint: "1: the Villager at every Shop space and the Referee at every Versus space stand by it all game (at its NPC spot, or beside it). 0: they appear in a puff of smoke when someone lands there, and go the same way", default: 1, min: 0, max: 1 },
       boardCameraEase: { label: "Board camera ease", hint: "How long the camera takes to move between the board view, the turn shot and other shots", default: 10, min: 0, max: 50, unit: "tenths of a second" },
     },
   },

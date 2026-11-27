@@ -143,13 +143,49 @@ export function back(spaces: readonly Space[], from: number, steps: number): num
   return at;
 }
 
-/** Where a piece stands on a space: one corner of its marker each, so four can share it (`corner` 0 to 3; -1 the middle). */
-export function standAt(space: Space, corner: number): Vec3 {
-  if (corner < 0) return space.at;
+/**
+ * Where the pieces sharing a space stand (the user, 2026-11-27), each as [ahead, right] in blocks
+ * from its middle, "ahead" the way the path goes on: one in the middle; two side by side across the
+ * middle; three with two at the front and one behind them; four on the corners. In the order they
+ * came: the newest takes the last spot.
+ */
+export const CROWD: readonly (readonly (readonly [number, number])[])[] = [
+  [[0, 0]],
+  [
+    [0, -0.55],
+    [0, 0.55],
+  ],
+  [
+    [0.5, -0.6],
+    [0.5, 0.6],
+    [-0.6, 0],
+  ],
+  [
+    [0.6, -0.6],
+    [0.6, 0.6],
+    [-0.6, -0.6],
+    [-0.6, 0.6],
+  ],
+];
+
+/** The way a space faces: toward its first next space along the ground (south when it has none), as a unit [x, z]. */
+export function aheadOf(space: Space, spaces: readonly Space[]): [number, number] {
+  const next = spaces[space.next[0] ?? -1];
+  const dx = next ? next.at[0] - space.at[0] : 0;
+  const dz = next ? next.at[2] - space.at[2] : 1;
+  const length = Math.hypot(dx, dz);
+  return length < 0.01 ? [0, 1] : [dx / length, dz / length];
+}
+
+/** Where the piece in spot `slot` of `count` sharing `space` stands (CROWD; more than four go round the corners again). */
+export function standAt(space: Space, spaces: readonly Space[], slot: number, count: number): Vec3 {
+  const layout = CROWD[Math.max(1, Math.min(CROWD.length, count)) - 1];
+  const [ahead, right] = layout[((slot % layout.length) + layout.length) % layout.length];
+  const [fx, fz] = aheadOf(space, spaces);
+  // Facing south (+z) the right hand is west (-x): right is the way ahead turned a quarter clockwise from above.
+  const [rx, rz] = [-fz, fx];
   const [x, y, z] = space.at;
-  const dx = corner === 0 || corner === 3 ? -0.7 : 0.7;
-  const dz = corner < 2 ? -0.7 : 0.7;
-  return [x + dx, y, z + dz];
+  return [x + fx * ahead + rx * right, y, z + fz * ahead + rz * right];
 }
 
 /** The yaw (degrees, 0 south, 90 west) that faces from `from` to `to` along the ground. */

@@ -2,7 +2,7 @@
 // and the Wandering Trader's walk in with his llamas on his trail.
 import { describe, expect, it } from "vitest";
 import type { Space, Vec3 } from "../behavior_pack/scripts/board.ts";
-import { CRUISE, descentPlan, extendTrail, flightPlan, residentRole, smooth, trailPoint, walkInPath, type TrailPoint } from "../behavior_pack/scripts/entrances.ts";
+import { CRUISE, LLAMA_BACK, LLAMA_SIDE, descentPlan, flightPlan, residentRole, smooth, traderLlamaSpots } from "../behavior_pack/scripts/entrances.ts";
 import { besideSpace } from "../behavior_pack/scripts/stage-layout.ts";
 
 /** A straight run of spaces east (+x), 4 apart, looping back. */
@@ -58,37 +58,17 @@ describe("the NPCs' entrances", () => {
     expect(far.ticks - near.ticks).toBeLessThanOrEqual(110);
   });
 
-  it("walks the Trader in beside the path the way it came, from out of the shot, ending on his spot", () => {
-    const spaces = line();
-    const space = spaces[5];
-    const spot = besideSpace(space, spaces)[0];
-    const path = walkInPath(space, spaces, 0, spot);
-    expect(path.at(-1)).toEqual(spot);
-    // Beside the spaces before it, on the same side of the path, and at least 12 blocks off at the start.
-    for (const point of path) expect(point[2]).toBeCloseTo(spot[2]);
-    expect(Math.hypot(path[0][0] - spot[0], path[0][2] - spot[2])).toBeGreaterThanOrEqual(12);
-    // It comes from behind (west), getting nearer all the way.
-    for (let i = 1; i < path.length; i++) expect(path[i][0]).toBeGreaterThan(path[i - 1][0]);
-  });
-
-  it("still walks in from out of the shot with no path behind the space", () => {
-    const alone: Space[] = [{ index: 0, type: "item", at: [0, 64, 0], floor: 63.5, next: [] }];
-    const spot: Vec3 = [0, 63.5, 2.5];
-    const path = walkInPath(alone[0], alone, 0, spot);
-    expect(path.at(-1)).toEqual(spot);
-    expect(Math.hypot(path[0][0] - spot[0], path[0][2] - spot[2])).toBeGreaterThanOrEqual(12);
-  });
-
-  it("keeps each llama a set way back along the Trader's trail", () => {
-    const trail: TrailPoint[] = [];
-    for (let x = 0; x <= 10; x += 0.5) extendTrail(trail, [x, 64, 0]);
-    // Standing still adds nothing.
-    extendTrail(trail, [10, 64, 0]);
-    expect(trail.at(-1)?.along).toBeCloseTo(10);
-    expect(trailPoint(trail, 2)?.[0]).toBeCloseTo(8);
-    expect(trailPoint(trail, 3.75)?.[0]).toBeCloseTo(6.25);
-    // Further back than the trail goes: its start.
-    expect(trailPoint(trail, 50)).toEqual([0, 64, 0]);
-    expect(trailPoint([], 1)).toBeUndefined();
+  it("stands the Trader's llamas behind him, away from his space, one to each side, never on his spot", () => {
+    const spot: Vec3 = [0, 64, 2.5];
+    const llamas = traderLlamaSpots(spot, [0, 64, 0]);
+    expect(llamas).toHaveLength(2);
+    for (const llama of llamas) {
+      expect(Math.hypot(llama[0] - spot[0], llama[2] - spot[2])).toBeGreaterThan(1.5);
+      // Further from the space than he is.
+      expect(llama[2]).toBeCloseTo(spot[2] + LLAMA_BACK);
+      expect(llama[1]).toBe(64);
+    }
+    expect(llamas[0][0]).toBeCloseTo(-llamas[1][0]);
+    expect(Math.abs(llamas[0][0] - llamas[1][0])).toBeCloseTo(LLAMA_SIDE * 2);
   });
 });

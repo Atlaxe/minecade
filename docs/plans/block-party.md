@@ -993,6 +993,45 @@ The user's asks after seeing the end of the game, not yet seen in game:
   on its podium, the winner of a duel, the sudden death's winner or the Allay's pick, and three
   times over the champion on the final podium.
 
+### The user's first look at the minigames: the board side (2026-11-27)
+
+Not yet seen in game:
+
+- **The Wandering Trader poofs in** beside his space in a puff of smoke, with the trader's own
+  reappearing sound (event `npc.wandering_trader.appear` when the user maps one; he goes the same
+  way, `npc.wandering_trader.vanish`), and his two
+  llamas poof in a moment later behind him, one to each side, away from the space (`entrances.ts`
+  traderLlamaSpots): never on his spot. The walk in is gone.
+- **Shop and Versus NPCs stay, or come:** the map setting `npcsStay` (Game settings, "Shop and
+  Versus NPCs stay", 1 by default): 1, the Villager at every Shop space and the Referee at every
+  Versus space stand by it all game (at its NPC spot, or beside it when the map placed none); 0,
+  they appear in a puff of smoke when someone lands there and go the same way.
+- **Pieces sharing a space** stand by how many there are (`board.ts` standAt, CROWD): one in the
+  middle; two side by side across it; three with two ahead (the way the path goes on) and one
+  behind; four on the corners, in the order they came. A walk ends on the spot the walker takes,
+  and the others there step to their spots as it lands or leaves (`pieces.ts` arrange).
+- **A bot's own lines go on by themselves:** a line a bot's turn brought (an NPC talking to the
+  bot) shows a second (`dialogue.ts` BOT_READ), then goes on; the leader's jump still goes on
+  sooner. Lines to everyone (Chris's announcements) still wait for the leader.
+- **The dice spin about twice as fast** (`animation.blockparty.die_spin`, and the burst after it).
+- **Map at a fork:** after the ways, a player gets a Map button (`branch.map`) while the fork box
+  has room for it (two ways): everyone's camera goes to the Board view, with one button, Back
+  (`branch.map.back`), and then the fork box again.
+- **The minigame tutorial's controls wrap:** what a control does fills the rest of its row and
+  grows down for a long text (the blockparty_tutorial component); clicks show a mouse with its
+  left or right button lit (two of the component's pictures) in place of the Left Click and Right
+  Click caps.
+- **Faster loads:** a minigame's arena chunks start loading as soon as it's picked, and when
+  they're in by the time the stars are fully up, the arena is laid then, before "Minigame!"
+  (`minigame-runner.ts`; a placement stalls the server, so never while the wheel turns).
+- **The minigame HUD:** the time left in every timed minigame shows top left (`bar-codes.ts`
+  CLOCK_CODE and clockCode, drawn by `ui/blockparty_hud.json`'s clock), and a player's own score
+  and words top right in the core's bubble (Play.score, Play.tell). Nobody sees who's ahead, and
+  no minigame lists scores or "N left" (Boss Fight's Wither health is the one shared number).
+- **The star field over a minigame** was the action bar line starting with a digit ("3 left",
+  "+2"): the game reads such a text as a number in every check, so the star field's "has its code"
+  check came out true. The line never starts with a digit or a sign now (a `§r` lead).
+
 ## Maps
 
 ### How it fits

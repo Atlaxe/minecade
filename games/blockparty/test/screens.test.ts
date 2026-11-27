@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GAME_SIDEBAR_MARK } from "@minecade/minigame-core";
 import { boxRows, boxTitle } from "../behavior_pack/scripts/dialogue-codes.ts";
@@ -308,20 +308,25 @@ describe("Block Party's screens' JSON UI (the workshop builder's components, ins
     expect(hud).toContain('{ "jui_blockparty_announce@jui_blockparty_announce.layout": { "layer": 200 } }');
   });
 
-  it("draws each tutorial input the player's own way: key caps, the controller's own glyph, the touch button", () => {
+  it("draws each tutorial input the player's own way: key caps (a mouse with its button lit for clicks), the controller's own glyph, the touch button", () => {
     const tutorial = readFileSync(new URL("../resource_pack/ui/jui_blockparty_tutorial.json", import.meta.url), "utf8");
     // Each input shows on the control rows that name it, on both sides' lists.
     for (const i of TUTORIAL_INPUTS.keys()) {
       const shows = `(not ((#player_name_sidebar - '${codesOf(`i${i}`)}') = #player_name_sidebar))`;
       expect(tutorial.split(shows).length - 1, TUTORIAL_INPUTS[i]).toBe(2);
     }
-    for (const key of ["W", "A", "S", "D", "Space", "Left Click", "Right Click", "Shift", "Ctrl"]) expect(tutorial).toContain(`"text": "${key}"`);
+    for (const key of ["W", "A", "S", "D", "Space", "Shift", "Ctrl"]) expect(tutorial).toContain(`"text": "${key}"`);
+    // Clicks are a mouse with the left or the right button lit (the user, 2026-11-27), each on both sides' lists.
+    for (const mouse of ["a_106afdb55f7db221", "a_3137068241931802"]) {
+      expect(tutorial.split(`"texture": "textures/jsonui/${mouse}"`).length - 1, mouse).toBe(2);
+      expect(existsSync(new URL(`../resource_pack/textures/jsonui/${mouse}.png`, import.meta.url)), mouse).toBe(true);
+    }
+    expect(tutorial).not.toContain('"text": "Left Click"');
     for (const binding of ["#controller_left_stick_icon", "#controller_face_down_icon", "#controller_right_trigger", "#controller_left_trigger", "#controller_face_right_icon"]) expect(tutorial).toContain(`"binding_name": "${binding}"`);
     for (const button of ["joystick_frame", "jump", "attack", "interact", "sneak", "sprint"]) expect(tutorial).toContain(`"texture": "textures/ui/${button}"`);
     // The Ready strip asks for the jump, a minigame's Ready (25d4d93): Space beside each side's jump
-    // input (three), and no Right Click but each side's use input (two).
+    // input (three), and each side's use input (two).
     expect(tutorial.split('"text": "Space"').length - 1).toBe(3);
-    expect(tutorial.split('"text": "Right Click"').length - 1).toBe(2);
     expect(tutorial.split('"texture": "textures/ui/interact"').length - 1).toBe(2);
   });
 

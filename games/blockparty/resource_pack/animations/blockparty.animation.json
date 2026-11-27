@@ -46,7 +46,7 @@
       "loop": true,
       "bones": {
         "die": {
-          "rotation": ["math.sin(q.life_time * 140) * 25", "q.life_time * 160", "math.cos(q.life_time * 110) * 20"],
+          "rotation": ["math.sin(q.life_time * 220) * 25", "q.life_time * 330", "math.cos(q.life_time * 180) * 20"],
           "position": [0, "math.sin(q.life_time * 200)", 0],
           "scale": "math.min(1, q.life_time * 5)"
         }
@@ -58,9 +58,9 @@
       "bones": {
         "die": {
           "rotation": [
-            "math.sin(q.life_time * 140) * 25 + math.random(-14, 14)",
-            "q.life_time * 160 + q.anim_time * q.anim_time * 3000",
-            "math.cos(q.life_time * 110) * 20 + math.random(-14, 14)"
+            "math.sin(q.life_time * 220) * 25 + math.random(-14, 14)",
+            "q.life_time * 330 + q.anim_time * q.anim_time * 3000",
+            "math.cos(q.life_time * 180) * 20 + math.random(-14, 14)"
           ],
           "position": ["math.random(-0.7, 0.7)", "math.sin(q.life_time * 200) + math.random(-0.7, 0.7)", "math.random(-0.7, 0.7)"],
           "scale": {

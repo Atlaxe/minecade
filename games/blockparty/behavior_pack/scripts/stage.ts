@@ -34,9 +34,9 @@
 import { EasingType, world, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { describeError, log, type Scope } from "@minecade/minigame-core";
 import { boardBox, floorOf, type Space, type Vec3 } from "./board.ts";
-import { stepBot, stepToward, type Who } from "./bots.ts";
+import type { Who } from "./bots.ts";
 import type { Dialogue } from "./dialogue.ts";
-import { descentPlan, extendTrail, flightPlan, residentRole, trailPoint, walkInPath, type Flight, type TrailPoint } from "./entrances.ts";
+import { descentPlan, flightPlan, residentRole, traderLlamaSpots, type Flight } from "./entrances.ts";
 import { forkShot } from "./fork.ts";
 import { moment } from "./lines.ts";
 import { portalRing, type Moves } from "./moves.ts";
@@ -114,6 +114,11 @@ export interface StageDeps {
   held?(): readonly Vec3[];
   /** The board camera's way while it never turns (its yaw), else undefined: a cutscene's shots look that way too (lay). */
   boardWay?(): number | undefined;
+  /**
+   * Whether the Shop's Villager and the Versus Referee stand by their spaces all game (the map's
+   * npcsStay setting, 1 by default), or come in a puff of smoke when someone lands there (0).
+   */
+  residentsStay?(): boolean;
 }
 
 /** How a shot comes in. */
@@ -165,11 +170,8 @@ type Entrance = "smoke" | "teleport";
 const ENTRANCES: Readonly<Record<string, Entrance>> = { witch: "smoke", enderman: "teleport" };
 const SMOKE_PARTICLE = "blockparty:smoke_puff";
 const ENTRANCE_HIDES = 3;
-/** The Trader's walk in: his speed (blocks a tick), the longest it may take, his llamas and the gap between each and the one ahead. */
-const TRADER_WALK = 0.16;
-const WALK_MOST = 400;
+/** The Trader's llamas. */
 const LLAMAS = 2;
-const LLAMA_GAP = 1.9;
 /** A fork's camera turning from one way to another, in seconds. */
 const FORK_PAN = 0.8;
 /** A llama's coat (trader_llama.json): creamy, white, brown or gray. */
@@ -551,20 +553,29 @@ export class Stage {
   // ---- On the board -------------------------------------------------------------------------
 
   /**
-   * The NPCs who stand at their spaces all game: the Referee at a Versus space and the Villager at a
-   * Shop space whose NPC spot the map placed (the user, 2026-11-23; before, 2026-11-18, every one
-   * stood beside its space). A Shop or Versus space without a spot has nobody: its NPC comes in a
-   * puff of smoke when a player lands there, and goes the same way, as the Witch does. Any missing
-   * are put back.
+   * The NPCs who stand at their spaces all game: the Referee at every Versus space and the Villager
+   * at every Shop space, at the space's NPC spot when the map placed one, else beside it, while the
+   * map's npcsStay setting is on (the user, 2026-11-27: a setting for always there, or coming in
+   * with particles when landed on). With it off nobody stands there: the NPC comes in a puff of
+   * smoke when a player lands there (at its NPC spot when placed), and goes the same way, as the
+   * Witch does. Any missing are put back; with the setting off, any standing are taken away.
    */
   residents(): void {
-    for (const space of this.deps.spaces()) this.resident(space);
+    const stay = this.residentsStay();
+    for (const space of this.deps.spaces()) {
+      if (stay) this.resident(space);
+      else if (residentRole(space.type)) this.remove(residentKey(space));
+    }
   }
 
-  /** The key of the NPC who stands at `space` all game, put there if it's missing; undefined for a space with none (no resident role, or no NPC spot placed). */
+  private residentsStay(): boolean {
+    return this.deps.residentsStay?.() ?? true;
+  }
+
+  /** The key of the NPC who stands at `space` all game, put there if it's missing; undefined for a space with none (no resident role, or the map's npcsStay setting off). */
   resident(space: Space): string | undefined {
     const role = residentRole(space.type);
-    if (!role || !space.npc) return undefined;
+    if (!role || !this.residentsStay()) return undefined;
     const key = residentKey(space);
     if (!this.get(key)) {
       const at = this.besideSpace(space);
@@ -914,70 +925,57 @@ export class Stage {
   }
 
   /**
-   * The Wandering Trader comes to `space` with his llamas (the user, 2026-11-18): when `walk`, the
-   * camera cuts to the space and he walks in from out of the shot along the board's path, the llamas
-   * on leads behind him, each keeping to his trail; else (or skipped) they're simply there.
+   * The Wandering Trader comes to `space` with his llamas: when `shown`, the camera cuts to the space
+   * and he poofs in beside it in a puff of smoke with the trader's own reappearing sound (the user,
+   * 2026-11-27: no walk in), his llamas in their own puffs a moment after, standing behind him away
+   * from the space on either side (never on his spot); else (or skipped) they're simply there.
    */
-  async traderArrives(key: string, space: Space, walk: boolean): Promise<void> {
+  async traderArrives(key: string, space: Space, shown: boolean): Promise<void> {
     this.traderGone(key);
-    const spots = besideSpace(space, this.deps.spaces());
     const spot = this.besideSpace(space);
-    const side = Math.max(0, spots.findIndex((one) => one[0] === spot[0] && one[2] === spot[2]));
-    const path = walkInPath(space, this.deps.spaces(), side, spot);
     const yaw = yawFrom(spot, space.at);
-    if (!walk || this.deps.dialogue.skipping || path.length < 2) {
+    const llamaSpots = traderLlamaSpots(spot, space.at);
+    if (!shown || this.deps.dialogue.skipping) {
       const trader = this.put(key, "wandering_trader", spot, yaw);
-      const behind = path.length >= 2 ? path[path.length - 2] : ([spot[0] - 1, spot[1], spot[2]] as Vec3);
-      this.llamas(key, trader, spot, behind, false);
+      this.llamas(key, trader, llamaSpots, yaw);
       return;
     }
     this.lay(space, (way) => spaceShot(space, this.deps.spaces(), way), "Cut", PAN, space);
-    await this.deps.dialogue.wait(16);
-    const trader = this.put(key, "wandering_trader", path[0], yawFrom(path[0], path[1]));
+    await this.deps.dialogue.wait(12);
+    this.poof(spot, "wandering_trader");
+    await this.deps.dialogue.wait(ENTRANCE_HIDES);
+    const trader = this.put(key, "wandering_trader", spot, yaw);
     if (!trader) return;
-    const llamas = this.llamas(key, trader, path[0], path[0], true);
-    const trail: TrailPoint[] = [];
-    let next = 1;
-    let best = Infinity;
-    let stuck = 0;
-    for (let tick = 0; tick < WALK_MOST && next < path.length && trader.isValid && !this.deps.dialogue.skipping && !this.deps.scope.disposed; tick++) {
-      const target = path[next];
-      if (stepToward(trader, vec(target), TRADER_WALK, next === path.length - 1 ? 0.15 : 0.6)) {
-        next++;
-        best = Infinity;
-        stuck = 0;
-      } else {
-        // Held up by something in the way: on to the next spot after a while.
-        const gap = Math.hypot(target[0] - trader.location.x, target[2] - trader.location.z);
-        if (gap < best - 0.05) {
-          best = gap;
-          stuck = 0;
-        } else if (++stuck > 30) {
-          trader.teleport(vec(target));
-          next++;
-          best = Infinity;
-          stuck = 0;
-        }
-      }
-      extendTrail(trail, arr(trader.location));
-      llamas.forEach((llama, i) => {
-        const goal = trailPoint(trail, LLAMA_GAP * (i + 1));
-        if (goal && llama.isValid) stepToward(llama, vec(goal), TRADER_WALK * 1.4, 0.3);
-      });
-      await this.deps.scope.wait(1);
-    }
-    if (trader.isValid) {
-      stepBot(trader, 0, 0);
-      this.put(key, "wandering_trader", spot, yaw);
-    }
-    for (const llama of llamas) if (llama.isValid) stepBot(llama, 0, 0);
+    await this.deps.dialogue.wait(6);
+    for (const at of llamaSpots) this.poof(at);
+    await this.deps.dialogue.wait(ENTRANCE_HIDES);
+    this.llamas(key, trader, llamaSpots, yaw);
+    await this.deps.dialogue.wait(10);
   }
 
-  /** The Trader goes, his llamas first (so their leads don't drop as items), and any lead that did drop near him. */
+  /** A puff of smoke where something appears, with `role`'s appear cue (or, unmapped, the Wandering Trader's own reappearing sound). */
+  private poof(at: Vec3, role?: string): void {
+    if (role && !playCue(eventCue(`npc.${role}.appear`))) playSoundAt(this.deps.dimension, at, "mob.wanderingtrader.reappeared");
+    try {
+      for (const up of [0.2, 0.9, 1.6]) this.deps.dimension.spawnParticle(SMOKE_PARTICLE, { x: at[0], y: at[1] + up, z: at[2] });
+    } catch {
+      // unloaded
+    }
+  }
+
+  /** The Trader goes in a puff of smoke as he came, his llamas first (so their leads don't drop as items), and any lead that did drop near him. */
   traderGone(key: string): void {
     const trader = this.get(key);
     const at = trader?.location;
-    for (let i = 0; i < LLAMAS; i++) this.remove(llamaKey(key, i));
+    for (let i = 0; i < LLAMAS; i++) {
+      const llama = this.get(llamaKey(key, i));
+      if (llama && !this.deps.scope.disposed) this.poof(arr(llama.location));
+      this.remove(llamaKey(key, i));
+    }
+    if (at && !this.deps.scope.disposed) {
+      this.poof(arr(at));
+      if (!playCue(eventCue("npc.wandering_trader.vanish"))) playSoundAt(this.deps.dimension, arr(at), "mob.wanderingtrader.disappeared");
+    }
     this.remove(key);
     if (!at) return;
     try {
@@ -989,16 +987,13 @@ export class Stage {
     }
   }
 
-  /** The Trader's llamas: put at `first` (in a line behind `behind`'s way when they're standing), each on a lead to him. */
-  private llamas(key: string, trader: Entity | undefined, first: Vec3, behind: Vec3, walking: boolean): Entity[] {
+  /** The Trader's llamas at `spots` (traderLlamaSpots), facing the way he does, each on a lead to him. */
+  private llamas(key: string, trader: Entity | undefined, spots: readonly Vec3[], yaw: number): Entity[] {
     const out: Entity[] = [];
-    const dx = behind[0] - first[0];
-    const dz = behind[2] - first[2];
-    const gap = Math.hypot(dx, dz) || 1;
     for (let i = 0; i < LLAMAS; i++) {
-      const back = walking ? 0.5 * (i + 1) : LLAMA_GAP * (i + 1);
-      const at: Vec3 = [first[0] + (dx / gap) * back, first[1], first[2] + (dz / gap) * back];
-      const llama = this.put(llamaKey(key, i), "trader_llama", at, yawFrom(at, first));
+      const at = spots[i];
+      if (!at) break;
+      const llama = this.put(llamaKey(key, i), "trader_llama", at, yaw);
       if (!llama) continue;
       try {
         llama.setProperty(COAT, Math.floor(Math.random() * 4));
@@ -1387,6 +1382,15 @@ function centerOf(spaces: readonly Space[]): Vec3 {
 /** The way an NPC standing at `at` by `space` faces while nobody's talking to it: its NPC spot's facing, else the space. */
 export function restingYaw(space: Space, at: Vec3): number {
   return space.npc?.yaw ?? yawFrom(at, space.at);
+}
+
+/** A vanilla sound where something happens, for everyone near (quietly when the chunk is gone). */
+function playSoundAt(dimension: Dimension, at: Vec3, sound: string): void {
+  try {
+    dimension.playSound(sound, vec(at), { volume: 1 });
+  } catch {
+    // unloaded
+  }
 }
 
 function vec(at: Vec3): Vector3 {

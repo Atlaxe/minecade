@@ -409,6 +409,15 @@
     "branch.down": [
       "Down"
     ],
+    "branch.map": [
+      "Map"
+    ],
+    "branch.map.back": [
+      "Back"
+    ],
+    "branch.map.view": [
+      "The whole board. Pick your way when you are ready."
+    ],
     "land.blue": [
       "§b{player}§r landed on Blue: +§6{coins}§r."
     ],
@@ -1666,6 +1675,18 @@
     "branch.down": {
       "character": "Game",
       "delivery": "Form button"
+    },
+    "branch.map": {
+      "character": "Game",
+      "delivery": "Form button"
+    },
+    "branch.map.back": {
+      "character": "Game",
+      "delivery": "Form button"
+    },
+    "branch.map.view": {
+      "character": "Game",
+      "delivery": "Dialogue box"
     },
     "land.blue": {
       "character": "Game",

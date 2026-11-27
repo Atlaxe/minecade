@@ -27,6 +27,10 @@
   // it shows only after them). The tutorial's second side and its "Ready!" are each player's own,
   // from their action bar ('§k§y' and '§k§z', SIDE_TWO_CODE and READY_CODE in bar-codes.ts).
   //
+  // While a timed minigame plays, its clock shows top left (bp_clock, ui/blockparty_hud.json, from
+  // '§k§o' and its places' digits on the action bar: CLOCK_CODE in bar-codes.ts), and each player's
+  // own score and words show top right in the core's text bubble (the line is marked with HUD_MARK).
+  //
   // A player holding sneak toward a skip vote has '§k§e' on their action bar (SKIPPING_CODE in
   // bar-codes.ts): the dialogue box's skip strip says "Skipping 1/3" for them alone.
   //
@@ -46,6 +50,7 @@
         { "jui_blockparty_menu@jui_blockparty_menu.layout": {} },
         { "jui_blockparty_panel@jui_blockparty_panel.layout": {} },
         { "jui_blockparty_tutorial@jui_blockparty_tutorial.layout": {} },
+        { "bp_clock@blockparty_hud.clock": {} },
         { "bp_stars@blockparty_hud.stars": {} },
         { "jui_blockparty_announce@jui_blockparty_announce.layout": { "layer": 200 } },
         { "jui_blockparty_dialogue@jui_blockparty_dialogue.layout": { "layer": 200 } },

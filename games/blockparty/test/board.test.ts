@@ -1,7 +1,7 @@
 // The spike's test board and walk paths: the layout around the square, the route a roll takes, the
 // corners pieces share, and where a walk is along its path.
 import { describe, expect, it } from "vitest";
-import { STAND, along, angleGap, boardBox, distance, floorOf, mapSpaces, pathOf, route, standAt, testSpaces, yawTo, type Vec3 } from "../behavior_pack/scripts/board.ts";
+import { STAND, aheadOf, along, angleGap, boardBox, distance, floorOf, mapSpaces, pathOf, route, standAt, testSpaces, yawTo, type Vec3 } from "../behavior_pack/scripts/board.ts";
 
 describe("the test board", () => {
   const spaces = testSpaces([0, 64, 48], 6);
@@ -28,10 +28,30 @@ describe("the test board", () => {
     expect(route(spaces, 0, 6).at(-1)?.index).toBe(6);
   });
 
-  it("gives four pieces a corner each of a pad", () => {
-    const corners = [0, 1, 2, 3].map((corner) => standAt(spaces[0], corner).join(","));
-    expect(new Set(corners).size).toBe(4);
-    expect(standAt(spaces[0], -1)).toEqual(spaces[0].at);
+  it("stands pieces sharing a space by how many there are: middle, side by side, two ahead and one behind, corners", () => {
+    const space = spaces[0];
+    const [fx, fz] = aheadOf(space, spaces);
+    const ahead = (at: Vec3) => (at[0] - space.at[0]) * fx + (at[2] - space.at[2]) * fz;
+    const across = (at: Vec3) => -(at[0] - space.at[0]) * fz + (at[2] - space.at[2]) * fx;
+    expect(standAt(space, spaces, 0, 1)).toEqual(space.at);
+    const two = [0, 1].map((slot) => standAt(space, spaces, slot, 2));
+    for (const at of two) expect(ahead(at)).toBeCloseTo(0);
+    expect(Math.sign(across(two[0]))).toBe(-Math.sign(across(two[1])));
+    const three = [0, 1, 2].map((slot) => standAt(space, spaces, slot, 3));
+    expect(ahead(three[0])).toBeGreaterThan(0);
+    expect(ahead(three[1])).toBeGreaterThan(0);
+    expect(ahead(three[2])).toBeLessThan(0);
+    expect(across(three[2])).toBeCloseTo(0);
+    const four = [0, 1, 2, 3].map((slot) => standAt(space, spaces, slot, 4).join(","));
+    expect(new Set(four).size).toBe(4);
+    // On the marker (2.5 blocks across), always.
+    for (const count of [1, 2, 3, 4]) {
+      for (let slot = 0; slot < count; slot++) {
+        const at = standAt(space, spaces, slot, count);
+        expect(Math.abs(at[0] - space.at[0])).toBeLessThan(1);
+        expect(Math.abs(at[2] - space.at[2])).toBeLessThan(1);
+      }
+    }
   });
 
   it("boxes the board with room around it", () => {
