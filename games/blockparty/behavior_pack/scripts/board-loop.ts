@@ -190,8 +190,8 @@ const ROUND_NOTICE = 40;
 const TURN_BAR = 50;
 const STAR_NOTICE = 40;
 /** The champion's confetti on the final podium: how many bursts, and the ticks between them. */
-const CHAMPION_BURSTS = 3;
-const BURST_GAP = 14;
+/** Ticks between the confetti bursts over the champion. */
+const CONFETTI_GAP = 14;
 /** Ticks the screen takes to go black at the very end, and how long it stays black (the lobby takes everyone back behind it). */
 const END_FADE_TICKS = 20;
 const END_BLACK = 6;
@@ -222,6 +222,8 @@ export class BoardLoop {
   private heldNow: string | undefined;
   /** The seats whose cards the turn order reveal has shown, by key. */
   private readonly revealed = new Set<string>();
+  /** The end of the game is on: no card or result shows a score until the final announcement. */
+  private scoreHidden = false;
   /** Places show on the cards once the first results have been shown. */
   private placesKnown = false;
   /** A die's face said the next minigame pays double (the dice file's double_minigame). */
@@ -684,7 +686,7 @@ export class BoardLoop {
    * place, whether it's their turn, and whether their card has been revealed yet.
    */
   cards(): CardInfo[] {
-    if (!this.running) return [];
+    if (!this.running || this.scoreHidden) return [];
     const seats = this.order.flatMap((key) => {
       const seat = this.seats.get(key);
       return seat ? [{ key, ...seat }] : [];
@@ -1609,19 +1611,18 @@ export class BoardLoop {
   /**
    * The end of the game (pass 8; docs/plans/block-party.md, "End-of-game bonus Stars" and
    * "Tiebreaker"), in the order of the user's End of game scene:
-   *   1. Behind a fade to black everyone is back on the pre-game podium, Chris at his spot, and he
-   *      says the game is over (end.chris.over); the bonus Stars (end.bonus.intro), the Allay flying
-   *      in (end.allay.hello) and over to each winner in turn, the Star flying from it to them as it
-   *      says what for (end.bonus.award). A cutscene everyone can vote to skip: skipped, every bonus
-   *      Star is still given. Then the results screen, from before the bonus Stars to after.
-   *   2. A tie for first (Stars, then coins): Chris calls a sudden death (end.tie.chris), a minigame
-   *      from the tiebreaker's pool for the tied alone (a duel for two), the rest watching, played
-   *      from the podium's shot. If that decides nothing, everyone is back on the podium and the
-   *      Allay flies round the tied and lands on the one it picks (end.tie.allay).
-   *   3. The final podium, best first: the camera eases slowly in, the winner celebrates and last
-   *      place is sad, each holding the pose, Chris names the champion (end.podium), the camera goes
-   *      round the winner, Chris thanks everyone (end.thanks), and the screen fades to black for the
-   *      lobby. A cutscene too.
+   *   1. Nothing shows a score from here to the final announcement (no cards, no results screen).
+   *      The bonus Stars are counted at once, so a tie can be decided.
+   *   2. A tie for first (Stars, then coins): behind a fade everyone is on the pre-game podium and
+   *      Chris calls a sudden death (end.tie.chris), a minigame from the tiebreaker's pool for the
+   *      tied alone (a duel for two), the rest watching. If that decides nothing, the Allay flies
+   *      round the tied and lands on the one it picks (end.tie.allay).
+   *   3. The final podium, best first, the camera fixed and facing them: Chris says the game is over
+   *      (end.chris.over), the bonus Stars (end.bonus.intro), the Allay flying in (end.allay.hello)
+   *      and over to each winner in turn, the Star flying from it to them as it says what for
+   *      (end.bonus.award). Then Chris names the champion (end.podium) while they dance under
+   *      constant confetti and the rest cry, he thanks everyone (end.thanks), and the screen fades
+   *      to black for the lobby. A cutscene everyone can vote to skip.
    * Only the seats here at the end are ranked: someone who left isn't on the podium.
    */
   private async endGame(): Promise<Result> {
@@ -1641,23 +1642,22 @@ export class BoardLoop {
       this.running = false;
       return { kind: "draw", reason: "nobody was left at the end" };
     }
-    const before = this.snapshot();
+    // From here to the final announcement nothing shows a score. The bonus Stars are counted now
+    // (a tie has to be decided first) and handed out on the final podium.
+    this.scoreHidden = true;
     const draws = this.drawBonus(here);
-    await stage.endLineup(here);
-    await this.host.cutscene(true, async () => {
-      await this.host.say("end.chris.over");
-      if (draws.length === 0) return;
-      await this.host.say("end.bonus.intro", { stars: count(draws.length, "Star") });
-      await stage.allayArrives();
-      await this.host.say("end.allay.hello");
-      for (const draw of draws) await this.giveBonus(draw);
-      await stage.allayBack();
-    });
-    await this.showResults(before);
-    this.tieForTests(this.here());
-    let places = finalPlaces(this.standingsOf(this.here()));
-    if ((places[0]?.length ?? 0) > 1) places = await this.tiebreak(places);
-    return this.finalPodium(places);
+    for (const draw of draws) {
+      const seat = this.seats.get(draw.key);
+      if (seat) seat.stars++;
+    }
+    this.host.changed();
+    this.tieForTests(here);
+    let places = finalPlaces(this.standingsOf(here));
+    if ((places[0]?.length ?? 0) > 1) {
+      await stage.endLineup(here);
+      places = await this.tiebreak(places);
+    }
+    return this.finalPodium(places, draws);
   }
 
   /** The bonus Stars for those here (end-game.ts): what the game kept on each, and where they stand now. */
@@ -1686,8 +1686,7 @@ export class BoardLoop {
     const seat = this.seats.get(draw.key);
     if (!seat) return;
     const who = this.whoOf(draw.key);
-    if (who) await stage.allayTo(who, true);
-    seat.stars++;
+    if (who) await stage.allayTo(who, false);
     const landing = who && !stage.skipping ? this.transfer(stage.allay(), who, "star", 1) : Promise.resolve();
     this.host.changed();
     await Promise.all([this.host.say("end.bonus.award", { award: line(`bonus.${draw.award}`), player: seat.name }), landing]);
@@ -1778,7 +1777,7 @@ export class BoardLoop {
    * celebrates and last place is sad, each holding the pose, Chris names the champion, the camera
    * goes round the winner, Chris thanks everyone, and the screen fades to black for the lobby.
    */
-  private async finalPodium(places: readonly (readonly string[])[]): Promise<Result> {
+  private async finalPodium(places: readonly (readonly string[])[], draws: readonly BonusStar[]): Promise<Result> {
     const { stage } = this.host;
     const here = this.here();
     const groups = places.map((group) => group.flatMap((key) => here.filter((who) => who.key === key))).filter((group) => group.length > 0);
@@ -1786,16 +1785,30 @@ export class BoardLoop {
     const seat = winner ? this.seats.get(winner.key) : undefined;
     await this.host.cutscene(true, async () => {
       await stage.finalPodium(groups);
+      await this.host.say("end.chris.over");
+      if (draws.length > 0) {
+        await this.host.say("end.bonus.intro", { stars: count(draws.length, "Star") });
+        await stage.allayArrives();
+        await this.host.say("end.allay.hello");
+        for (const draw of draws) await this.giveBonus(draw);
+        await stage.allayBack();
+      }
+      // The winner dances under falling confetti, everyone else cries, till the cutscene ends.
+      const party = this.host.scope.child("final-podium");
       if (winner) {
         this.react(winner.key, "Celebration", true);
-        for (let burst = 0; burst < CHAMPION_BURSTS; burst++) this.host.scope.timeout(() => this.confetti(winner.key), burst * BURST_GAP);
+        this.confetti(winner.key);
+        party.interval(() => this.confetti(winner.key), CONFETTI_GAP);
       }
-      if (groups.length > 1) for (const who of groups[groups.length - 1]) this.react(who.key, "Sad", true);
-      await this.host.say("end.podium", { player: winner?.name ?? "" });
-      if (winner) await stage.orbit(winner);
-      stage.finalShot();
-      await this.host.say("end.thanks");
+      if (groups.length > 1) for (const who of groups.slice(1).flat()) this.react(who.key, "Sad", true);
+      try {
+        await this.host.say("end.podium", { player: winner?.name ?? "" });
+        await this.host.say("end.thanks");
+      } finally {
+        party.dispose();
+      }
     });
+    this.scoreHidden = false;
     this.host.everyone(line("end.standings", { standings: this.standings().join("; ") }));
     stage.fadeOut(END_FADE_TICKS / 20, END_BLACK);
     await this.host.scope.wait(END_FADE_TICKS + 2);

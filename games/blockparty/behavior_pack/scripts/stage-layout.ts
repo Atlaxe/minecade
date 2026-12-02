@@ -360,7 +360,9 @@ export function finalPodium(spots: readonly Marker[], chris: Marker | undefined,
   const marked = seats > 0 && spots.length >= seats;
   if (!marked) {
     const at = pregame.lineup.map((spot): Vec3 => [...spot]);
-    const shot = camera ? markerShot(camera, [middleOf(at)[0], middleOf(at)[1] + 1.1, middleOf(at)[2]]) : pregame.camera;
+    // Whatever the camera's settings, the final shot looks at the players and stays put.
+    const look: Vec3 = [middleOf(at)[0], middleOf(at)[1] + 1.1, middleOf(at)[2]];
+    const shot: Shot = { location: (camera ? markerShot(camera, look) : pregame.camera).location, facing: look };
     return { spots: at, yaws: at.map((spot) => yawFrom(spot, shot.location)), chris: chris?.at ?? pregame.chris, camera: shot, marked: false };
   }
   const chosen = spots.slice(0, seats);
@@ -368,7 +370,7 @@ export function finalPodium(spots: readonly Marker[], chris: Marker | undefined,
   const middle = middleOf(at);
   const look: Vec3 = [middle[0], middle[1] + 1.1, middle[2]];
   let shot: Shot;
-  if (camera) shot = markerShot(camera, look);
+  if (camera) shot = { location: markerShot(camera, look).location, facing: look };
   else {
     const facing = meanYaw(chosen.flatMap((spot) => (spot.yaw === undefined ? [] : [spot.yaw]))) ?? 0;
     const wide = at.reduce((most, a) => Math.max(most, ...at.map((b) => Math.hypot(a[0] - b[0], a[2] - b[2]))), 0);

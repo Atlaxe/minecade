@@ -130,7 +130,8 @@ describe("the end of the game's stage", () => {
     const podium = finalPodium([], undefined, undefined, 4, pregame);
     expect(podium.marked).toBe(false);
     expect(podium.spots).toEqual(pregame.lineup);
-    expect(podium.camera).toBe(pregame.camera);
+    expect(podium.camera.location).toEqual(pregame.camera.location);
+    expect(podium.camera.facing?.[0]).toBeCloseTo(2.75);
     expect(podium.chris).toEqual(pregame.chris);
     // Everyone faces the camera (north, -z: yaw 180 or -180).
     for (const yaw of podium.yaws) expect(Math.abs(yaw)).toBeGreaterThan(150);
@@ -156,7 +157,9 @@ describe("the end of the game's stage", () => {
     // The map's camera with its own facing wins, and spots with none face it.
     const camera = { at: [10, 64, 9], yaw: 180, pitch: 10 };
     const marked = finalPodium([{ at: [10, 66, 0] }, { at: [8, 65, 0] }], undefined, camera, 2, pregame);
-    expect(marked.camera.rotation).toEqual({ yaw: 180, pitch: 10 });
+    // Whatever its rotation, the camera looks at the players.
+    expect(marked.camera.rotation).toBeUndefined();
+    expect(marked.camera.facing?.[0]).toBeCloseTo(9);
     expect(marked.yaws[0]).toBeCloseTo(0);
   });
 

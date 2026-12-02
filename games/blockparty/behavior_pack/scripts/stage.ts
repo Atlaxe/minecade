@@ -55,16 +55,13 @@ import {
   lightningShot,
   markerShot,
   nearestSpace,
-  orbitShots,
   podiumFromMarkup,
   podiumOnStart,
-  pulledBack,
   seatShot,
   seatWayShot,
   spaceShot,
   twoShot,
   yawFrom,
-  type FinalPodium,
   type Marker,
   type Podium,
   type Shot,
@@ -193,15 +190,6 @@ const ALLAY = "allay:end";
 /** How high over its spot the Allay starts as it flies in, and how high its hops between players go over the higher end. */
 const ALLAY_DROP = 14;
 const ALLAY_HOP = 1;
-/** The final podium's camera: how far back and up its slow ease in starts, and how long it takes (seconds). */
-const FINAL_PULL_BACK = 6;
-const FINAL_PULL_UP = 2;
-const FINAL_EASE = 4.5;
-/** The winner's orbit: how far out, how wide an arc round their front (degrees), its steps, and the ticks between them. */
-const ORBIT_RADIUS = 3.6;
-const ORBIT_ARC = 140;
-const ORBIT_STEPS = 14;
-const ORBIT_STEP_TICKS = 7;
 
 export class Stage {
   private readonly deps: StageDeps;
@@ -216,8 +204,6 @@ export class Stage {
   private podiumNow: Podium | undefined;
   /** The Referee at the duel now (his key), if any: one who came, or the one standing at the Versus space. */
   private refereeNow: string | undefined;
-  /** The final podium, once everyone is on it. */
-  private finalNow: FinalPodium | undefined;
   /** The last shot put up (shot), until clear. */
   private current: Shot | undefined;
   /** How the cutscene shot up now was laid (lay), to lay it again when the camera is tuned: its space, and the space lit while it's on. */
@@ -1302,53 +1288,24 @@ export class Stage {
   }
 
   /**
-   * The final podium (the plan's "Final podium, 1st on top, slow ease in"): behind a fade to black,
-   * everyone on it best first (`places`, groups tied for a place standing side by side in order),
-   * Chris at his spot, the Allay gone; as the black lifts the camera eases slowly in from further
-   * back. Resolves once it's in.
+   * The final podium (the plan's "Final podium, 1st on top"): behind a fade to black, everyone on it
+   * best first (`places`, groups tied for a place standing side by side in order), Chris at his
+   * spot, the Allay gone. The camera cuts to the podium's shot as the black lifts, looks at the
+   * players and never moves (the Allay's flights use it as the lineup's camera).
    */
   async finalPodium(places: readonly (readonly Who[])[]): Promise<void> {
-    const order = places.flat();
+    const order = places.flatMap((group) => group);
     const markup = this.deps.markup();
     const pregame = this.podiumFor(order.length);
     const podium = finalPodium(markup.final ?? [], markup.finalChris, markup.finalCamera, order.length, pregame);
-    this.finalNow = podium;
-    const middle = podium.spots.length > 0 ? lineupMiddle({ lineup: podium.spots, chris: podium.chris, camera: podium.camera }) : podium.chris;
+    this.podiumNow = { lineup: podium.spots, chris: podium.chris, camera: podium.camera };
+    const middle = podium.spots.length > 0 ? lineupMiddle(this.podiumNow) : podium.chris;
     await this.blackout(() => {
       this.remove(ALLAY);
       this.put(END_CHRIS, "chris", podium.chris, yawFrom(podium.chris, middle));
       order.forEach((who, i) => this.deps.put(who, podium.spots[i] ?? podium.spots[0], podium.yaws[i] ?? podium.yaws[0] ?? 0, true));
-      this.shot(pulledBack(podium.camera, FINAL_PULL_BACK, FINAL_PULL_UP), "Cut");
+      this.shot(podium.camera, "Cut");
     });
-    this.shot(podium.camera, "Pan", FINAL_EASE);
-    await this.deps.dialogue.wait(Math.round(FINAL_EASE * 20));
-  }
-
-  /** The final podium's camera again, eased back to (after the winner's orbit). */
-  finalShot(): void {
-    if (this.finalNow) this.shot(this.finalNow.camera, "Pan");
-  }
-
-  /** The winner's orbit: the camera round the front of them on the final podium, slowly. None while skipped. */
-  async orbit(who: Who): Promise<void> {
-    if (this.deps.dialogue.skipping || !who.body.isValid) return;
-    const at = who.body.location;
-    const index = this.finalNow?.spots.findIndex((spot) => Math.hypot(spot[0] - at.x, spot[2] - at.z) < 1) ?? -1;
-    const yaw = index >= 0 ? (this.finalNow?.yaws[index] ?? who.body.getRotation().y) : who.body.getRotation().y;
-    const shots = orbitShots(arr(at), yaw, ORBIT_RADIUS, ORBIT_ARC, ORBIT_STEPS);
-    this.shot(shots[0], "Pan", 1);
-    await this.deps.dialogue.wait(20);
-    for (const shot of shots.slice(1)) {
-      if (this.deps.dialogue.skipping) return;
-      for (const player of world.getAllPlayers()) {
-        try {
-          player.camera.setCamera("minecraft:free", { location: vec(shot.location), facingLocation: vec(shot.facing ?? shot.location), easeOptions: { easeTime: ORBIT_STEP_TICKS / 20, easeType: EasingType.Linear } });
-        } catch {
-          // gone
-        }
-      }
-      await this.deps.dialogue.wait(ORBIT_STEP_TICKS);
-    }
   }
 
   /** The screen fades to black for good: the game is over, and everyone goes back to the lobby behind it. */
