@@ -50,7 +50,7 @@ function fullStack(id: string): number {
   let amount = fullStacks.get(id);
   if (amount === undefined) {
     try {
-      amount = new ItemStack(id, 1).maxAmount;
+      amount = 1;
     } catch {
       amount = 1;
     }

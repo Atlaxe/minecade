@@ -547,9 +547,6 @@
     "chance.gift.passed": [
       "§b{player}§r passed §d{item}§r to §3{other}§r."
     ],
-    "warden.leaves": [
-      "The Warden sinks back into the sculk."
-    ],
     "happening.coins": [
       "§b{player}§r gets §6{coins}§r."
     ],

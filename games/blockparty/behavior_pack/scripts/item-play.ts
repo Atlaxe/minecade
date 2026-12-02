@@ -331,7 +331,21 @@ export class ItemPlay {
   /** As `who`'s turn starts, their zombie takes its coins (a round of its stay); with nothing left to take, it leaves. */
   async zombieBite(who: Who): Promise<void> {
     const seat = this.loop.seatOf(who.key);
-    if (!seat || seat.effects.zombie <= 0) return;
+    if (!seat) return;
+    // Its three bites are done: it stays through the turns, and on this one it burns up in smoke.
+    if (seat.effects.zombie <= 0) {
+      const entity = this.host.zombies.of?.(who.key);
+      if (!entity) return;
+      try {
+        entity.setOnFire(3, false);
+      } catch {
+        // gone
+      }
+      await this.host.scope.wait(50);
+      this.host.zombies.remove(who.key);
+      await this.host.say("zombie.leaves", { player: who.name }, false, who);
+      return;
+    }
     if (seat.coins <= 0) {
       await this.zombieOff(who);
       return;
@@ -345,7 +359,7 @@ export class ItemPlay {
     this.host.changed();
     await this.host.say("zombie.takes", { player: who.name, coins: count(took, "coin") }, false, who);
     this.host.everyone(line("zombie.takes.chat", { player: who.name, coins: count(took, "coin") }));
-    if (seat.effects.zombie <= 0 || seat.coins <= 0) await this.zombieOff(who);
+    if (seat.coins <= 0) await this.zombieOff(who);
   }
 
   /** After a minigame: the zombies leave those who finished in the top 2 (`keys`), one after another. */

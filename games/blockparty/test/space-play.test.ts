@@ -473,6 +473,12 @@ describe("Block Party's items", () => {
     for (let i = 0; i < 3; i++) await f.items.zombieBite(f.who.alex);
     expect(seat.coins).toBe(1);
     expect(seat.effects.zombie).toBe(0);
+    expect(f.zombies.remove).not.toHaveBeenCalled();
+    // The fourth turn: it burns, then goes.
+    const setOnFire = vi.fn();
+    (f.zombies as { of?: unknown }).of = () => ({ setOnFire });
+    await f.items.zombieBite(f.who.alex);
+    expect(setOnFire).toHaveBeenCalled();
     expect(f.zombies.remove).toHaveBeenCalledWith("alex");
   });
 

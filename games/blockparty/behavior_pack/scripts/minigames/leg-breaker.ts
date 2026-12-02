@@ -21,7 +21,7 @@ const BLOCKS = [
   { key: "magma", id: "minecraft:magma" },
 ] as const;
 /** A patch of one block, blocks across. */
-const PATCH = 3;
+const PATCH = 1;
 /** A hard landing, in half hearts, and the broken leg's Slowness. */
 const HARD_LANDING = 6;
 const BROKEN_TICKS = 60;

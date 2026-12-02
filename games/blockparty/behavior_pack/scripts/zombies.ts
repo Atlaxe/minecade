@@ -124,6 +124,8 @@ export class Zombies {
       try {
         const spot = this.behind(body);
         const at = entity.location;
+        // Their jumps and falls aren't the zombie's: it only climbs once they stand on something.
+        if (!body.isOnGround) spot.y = at.y;
         const gap = Math.hypot(spot.x - at.x, spot.z - at.z);
         if (gap > FAR || Math.abs(spot.y - at.y) > 3) {
           entity.teleport(spot);
