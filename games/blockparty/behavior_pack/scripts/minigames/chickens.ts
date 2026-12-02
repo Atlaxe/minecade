@@ -2,10 +2,11 @@
 // catch it: it vanishes in a puff for a point, and another comes. Most points wins. Vanilla chickens,
 // whose running about is the point; one out of the pen is put back. Bots chase the nearest chicken.
 // For now every chicken is worth 1 (the plan's cold chickens worth 2 wait for a way to tell them
-// apart by script).
+// apart by script). Each player sees their own catches top right, nobody else's; the time left shows
+// top left.
 import { world, type Entity } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, botArm, botLook, botStep, clock, everyTick, flat, inside, isPlayer, onPlan, placesBy, removeEntity, spawnIn, spotIn } from "./common.ts";
+import { BOT_RUN, botArm, botLook, botStep, everyTick, flat, inside, isPlayer, onPlan, placesBy, removeEntity, spawnIn, spotIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** How close a bot gets to catch a chicken. */
@@ -56,9 +57,10 @@ export const CHICKENS: MinigameDef = {
       }
       removeEntity(chicken);
       points.set(who.key, (points.get(who.key) ?? 0) + 1);
-      play.tell(who, `Caught! ${points.get(who.key)}`, 30);
+      play.score(who, `Chickens ${points.get(who.key)}`);
       spawnChicken();
     };
+    for (const who of everyone) play.score(who, "Chickens 0");
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
       if (!isPlayer(damagingEntity)) return;
       const who = everyone.find((one) => one.player?.id === damagingEntity.id);
@@ -100,7 +102,7 @@ export const CHICKENS: MinigameDef = {
         }
         else botStep(play, who, best.location, BOT_RUN * 0.85);
       }
-      if (tick % 5 === 0) play.status(`${everyone.map((who) => `${who.name} ${points.get(who.key)}`).join("  ")}  ${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
     });
     return { places: placesBy(everyone.map((who) => who.key), (key) => points.get(key) ?? 0) };
   },

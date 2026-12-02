@@ -4,11 +4,12 @@
 // up to 10 more for speed); an answer never locked counts for the pad you're on, with no speed
 // points. The right pad lights up. Most points after the questions wins. The questions are the
 // user's, games/blockparty/minigames/quiz.json. Bots are right about 60% of the time, locking in
-// after 2 to 6 seconds (a Medium bot; the lobby's level moves both).
+// after 2 to 6 seconds (a Medium bot; the lobby's level moves both). The answer time shows top left;
+// nobody sees the points while it plays, only their own lock in.
 import { ButtonState, InputButton, world } from "@minecraft/server";
 import file from "../../../minigames/quiz.json";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, blocksOf, botJump, botOdds, botStep, botWait, clock, everyTick, onPlan, placesBy, setBlock, shuffled, spotIn } from "./common.ts";
+import { BOT_WALK, blockId, blocksOf, botJump, botOdds, botStep, botWait, everyTick, onPlan, placesBy, setBlock, shuffled, spotIn } from "./common.ts";
 import { inOrder, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 export const QUESTIONS: readonly { question: string; answers: string[]; right: number }[] = file.questions;
@@ -61,7 +62,7 @@ export const QUIZ: MinigameDef = {
         play.tell(who, `Locked in: ${PADS[pad]}`, 40);
       }
     });
-    for (const [n, q] of shuffled(QUESTIONS, play.random).slice(0, count).entries()) {
+    for (const q of shuffled(QUESTIONS, play.random).slice(0, count)) {
       if (scope.disposed) break;
       locks = new Map();
       open = true;
@@ -82,9 +83,10 @@ export const QUIZ: MinigameDef = {
             locks.set(who.key, { pad: plan.pad, tick });
           }
         }
-        if (tick % 5 === 0) play.status(`Question ${n + 1} of ${count}  ${clock(answerTime - tick)}`);
+        if (tick % 5 === 0) play.clock(answerTime - tick);
       });
       open = false;
+      play.clock(undefined);
       // Score: a right lock 10 and up to 10 for speed; standing on the right pad unlocked, 10.
       for (const who of everyone) {
         const lock = locks.get(who.key);
@@ -99,7 +101,6 @@ export const QUIZ: MinigameDef = {
       const before = floor.map((at) => blockId(dimension, at));
       for (const at of floor) setBlock(dimension, at, "minecraft:sea_lantern");
       play.notice(`${PADS[q.right]}§r: ${q.answers[q.right]}`, REVEAL);
-      play.status(everyone.map((who) => `${who.name} ${points.get(who.key)}`).join("  "));
       await scope.wait(REVEAL);
       floor.forEach((at, i) => setBlock(dimension, at, before[i] || "minecraft:white_concrete"));
     }

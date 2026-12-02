@@ -1,0 +1,31 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "blockparty:skeleton",
+      "materials": {
+        "default": "skeleton"
+      },
+      "textures": {
+        "default": "textures/entity/skeleton/skeleton"
+      },
+      "geometry": {
+        "default": "geometry.skeleton.v1.8"
+      },
+      "render_controllers": [
+        "controller.render.skeleton"
+      ],
+      "animations": {
+        "look_at_target": "animation.humanoid.look_at_target.default",
+        "aim": "animation.humanoid.bow_and_arrow"
+      },
+      "scripts": {
+        "animate": [
+          "look_at_target",
+          "aim"
+        ]
+      },
+      "enable_attachables": true
+    }
+  }
+}

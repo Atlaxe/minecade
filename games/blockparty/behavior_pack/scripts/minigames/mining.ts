@@ -1,14 +1,14 @@
 // Mining Race (FFA; docs/plans/block-party-minigames.md): each player has a cube of stone, filled
 // with ores by the game. Break ores for points (games/blockparty/minigames/mining.json: each ore's
 // points and how often it turns up). Most points wins. A pickaxe that breaks only stone and the ores
-// (an Adventure player breaks only what it allows), with Haste to dig fast; nothing drops. With one
-// Mines box everyone digs the same cube. Bots tunnel toward the nearest ore of their mine, a block
-// every so often.
+// (an Adventure player breaks only what it allows), with Haste to dig fast; nothing drops. Each player
+// sees their own points top right, the time left top left. With one Mines box everyone digs the
+// same cube. Bots tunnel toward the nearest ore of their mine, a block every so often.
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/mining.json";
 import { MARKUP } from "./arenas.ts";
-import { blockId, blocksOf, botArm, botFace, botLook, botStep, botWait, byWeight, clock, everyTick, flat, item, onPlan, placesBy, setBlock } from "./common.ts";
+import { blockId, blocksOf, botArm, botFace, botLook, botStep, botWait, byWeight, everyTick, flat, item, onPlan, placesBy, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 
 export const ORES: readonly { id: string; points: number; weight: number }[] = file.ores;
@@ -45,6 +45,7 @@ export const MINING: MinigameDef = {
     const total = play.setting("playTime") * 20;
     const share = play.setting("oreShare") / 100;
     const points = new Map(everyone.map((who) => [who.key, 0]));
+    for (const who of everyone) play.score(who, "Points 0");
     const pointsOf = new Map(ORES.map((ore) => [ore.id, ore.points]));
     // Fill every mine: stone, ores through it.
     for (const mine of new Set(mineOf.values())) {
@@ -62,8 +63,9 @@ export const MINING: MinigameDef = {
     const score = (who: Who, id: string) => {
       const add = pointsOf.get(id) ?? 0;
       if (add <= 0) return;
-      points.set(who.key, (points.get(who.key) ?? 0) + add);
-      play.tell(who, `+${add}`, 20);
+      const sum = (points.get(who.key) ?? 0) + add;
+      points.set(who.key, sum);
+      play.score(who, `Points ${sum}`);
     };
     // A player's break: its points, and nothing drops.
     scope.subscribe(world.afterEvents.playerBreakBlock, ({ player, brokenBlockPermutation, block }) => {
@@ -94,6 +96,7 @@ export const MINING: MinigameDef = {
     const oreOf = new Map<string, Vector3>();
     const dig = botWait(play, BOT_DIG);
     await everyTick(play, total, (tick) => {
+      if (tick % 5 === 0) play.clock(total - tick);
       for (const who of play.inPlay()) {
         if (who.player) continue;
         const body = play.bodyOf(who);
@@ -142,7 +145,6 @@ export const MINING: MinigameDef = {
           }
         }
       }
-      if (tick % 5 === 0) play.status(`${everyone.map((who) => `${who.name} ${points.get(who.key)}`).join("  ")}  ${clock(total - tick)}`);
     });
     return { places: placesBy(everyone.map((who) => who.key), (key) => points.get(key) ?? 0) };
   },

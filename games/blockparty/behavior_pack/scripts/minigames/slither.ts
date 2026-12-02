@@ -1,12 +1,27 @@
 // Slither (FFA, and 2v2 by its teams; docs/plans/block-party-minigames.md): everyone starts on a
 // small patch of their own color and grows it by walking: the floor block under you takes your color
 // when it's unpainted and next to (side by side, not corner to corner) a block already yours. Nobody
-// paints over anyone else. Most blocks at time wins; it ends early when nobody can grow. Bots walk
-// along their edge toward the most unpainted floor.
+// paints over anyone else. Most blocks at time wins; it ends early when nobody can grow. The time left
+// shows top left, and each player sees their own color's count top right (a team's, in a 2v2).
+// Bots play it like a snake game: a block at a time, each step onto unpainted floor from their own
+// color (never back over their own, which grows nothing), choosing the way by the open floor it leads
+// to, so they keep clear of walls, others' colors and dead ends; a Medium bot also weighs the floor it
+// can reach before anyone else, a Hard bot mostly that, so it cuts the others off; an Easy bot often
+// just picks a way. With no unpainted floor next to it, a bot walks the shortest way to the nearest
+// edge of its color that can still grow.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botStep, clock, everyTick, onPlan, placesBy, setBlock, winnerBy } from "./common.ts";
+import { BOT_WALK, botSlip, botStep, everyTick, onPlan, placesBy, setBlock, winnerBy } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+
+const STEPS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+/** How much a bot weighs the floor it can reach first (cutting the others off) against the open floor a way leads to, by its level. */
+const CUT_OFF = { easy: 0, medium: 0.5, hard: 2 } as const;
 
 const COLORS = [
   { block: "minecraft:red_concrete", name: "§cRed" },
@@ -88,36 +103,104 @@ export const SLITHER: MinigameDef = {
       for (let fx = 0; fx < width; fx++) for (let fz = 0; fz < depth; fz++) if (owner[fx * depth + fz] < 0 && sides.some((_, side) => next(fx, fz, side))) return true;
       return false;
     };
-    const targets = new Map<string, Vector3>();
-    const pickTarget = (from: Vector3, side: number): Vector3 => {
-      // An unpainted block on its edge, the nearest of a few looked at, else anywhere unpainted.
-      let best: { at: Vector3; score: number } | undefined;
-      for (let i = 0; i < 40; i++) {
-        const fx = Math.floor(play.random() * width);
-        const fz = Math.floor(play.random() * depth);
-        if (owner[fx * depth + fz] >= 0 || !next(fx, fz, side)) continue;
-        const at = { x: x0 + fx + 0.5, y: y + 1, z: z0 + fz + 0.5 };
-        const score = Math.hypot(at.x - from.x, at.z - from.z);
-        if (!best || score < best.score) best = { at, score };
+    const cellOf = (at: Vector3): number | undefined => {
+      const fx = Math.floor(at.x) - x0;
+      const fz = Math.floor(at.z) - z0;
+      return fx >= 0 && fz >= 0 && fx < width && fz < depth ? fx * depth + fz : undefined;
+    };
+    const neighbors = (cell: number) =>
+      STEPS.flatMap(([dx, dz]) => {
+        const nx = Math.floor(cell / depth) + dx;
+        const nz = (cell % depth) + dz;
+        return nx >= 0 && nz >= 0 && nx < width && nz < depth ? [nx * depth + nz] : [];
+      });
+    /** Steps from `from` (cells) to every cell, through unpainted floor only, or every floor with `any`; -1 out of reach. */
+    const distances = (from: readonly number[], any = false): Int16Array => {
+      const far = new Int16Array(width * depth).fill(-1);
+      const queue = [...from];
+      for (const cell of from) far[cell] = 0;
+      for (let head = 0; head < queue.length; head++) {
+        const cell = queue[head];
+        for (const near of neighbors(cell)) {
+          if (far[near] >= 0 || (!any && owner[near] >= 0)) continue;
+          far[near] = far[cell] + 1;
+          queue.push(near);
+        }
       }
-      return best?.at ?? { x: x0 + play.random() * width, y: y + 1, z: z0 + play.random() * depth };
+      return far;
+    };
+    /** Each bot's next block to step onto, and the way there when it's walking back to its color's edge. */
+    const plans = new Map<string, number[]>();
+    const cutOff = CUT_OFF[play.skill.level];
+    /** A bot's next steps: onto the best unpainted block beside it, when it's standing on its color; else the shortest way to its color's nearest edge that can grow. */
+    const planFor = (side: number, here: number): number[] => {
+      const ways = owner[here] === side ? neighbors(here).filter((cell) => owner[cell] < 0) : [];
+      if (ways.length > 0) {
+        if (ways.length === 1 || play.random() < botSlip(play, 0.08)) return [ways[Math.floor(play.random() * ways.length)]];
+        // Where the others could get to first: from where they stand, through unpainted floor.
+        const others = play.inPlay().flatMap((one) => {
+          const body = play.bodyOf(one);
+          const cell = body && sideOf.get(one.key) !== side ? cellOf(body.location) : undefined;
+          return cell === undefined ? [] : [cell];
+        });
+        const theirs = cutOff > 0 && others.length > 0 ? distances(others, true) : undefined;
+        let best: { cell: number; score: number } | undefined;
+        for (const cell of ways) {
+          const mine = distances([cell]);
+          let open = 0;
+          let first = 0;
+          for (let i = 0; i < mine.length; i++) {
+            if (mine[i] < 0) continue;
+            open++;
+            if (theirs && (theirs[i] < 0 || mine[i] < theirs[i])) first++;
+          }
+          const score = Math.min(open, 120) + first * cutOff + play.random() * 3;
+          if (!best || score > best.score) best = { cell, score };
+        }
+        return best ? [best.cell] : [];
+      }
+      // Walking back: the nearest unpainted block next to its color, by the shortest way over any floor.
+      const far = distances([here], true);
+      let goal = -1;
+      for (let cell = 0; cell < owner.length; cell++) {
+        if (owner[cell] >= 0 || !next(Math.floor(cell / depth), cell % depth, side) || far[cell] < 0) continue;
+        if (goal < 0 || far[cell] < far[goal]) goal = cell;
+      }
+      if (goal < 0) return [];
+      const way: number[] = [];
+      for (let cell = goal; cell !== here; ) {
+        way.unshift(cell);
+        cell = neighbors(cell).find((near) => far[near] === far[cell] - 1) ?? here;
+      }
+      return way;
     };
     play.notice(sides.map((side, index) => `${COLORS[index % COLORS.length].name}§r ${side.map((who) => who.name).join(" and ")}`).join("   "));
+    const shown = sides.map(() => -1);
     await everyTick(play, total, (tick) => {
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         const side = sideOf.get(who.key);
         if (!body || side === undefined) continue;
-        const fx = Math.floor(body.location.x) - x0;
-        const fz = Math.floor(body.location.z) - z0;
-        if (fx >= 0 && fz >= 0 && fx < width && fz < depth && Math.abs(body.location.y - (y + 1)) < 1.2 && owner[fx * depth + fz] < 0 && next(fx, fz, side)) paint(fx, fz, side);
-        if (!who.player) {
-          const target = targets.get(who.key);
-          const stale = !target || owner[(Math.floor(target.x) - x0) * depth + (Math.floor(target.z) - z0)] >= 0;
-          if (stale || botStep(play, who, target, BOT_WALK, 0.4)) targets.set(who.key, pickTarget(body.location, side));
-        }
+        const here = cellOf(body.location);
+        if (here !== undefined && Math.abs(body.location.y - (y + 1)) < 1.2 && owner[here] < 0 && next(Math.floor(here / depth), here % depth, side)) paint(Math.floor(here / depth), here % depth, side);
+        if (who.player || here === undefined) continue;
+        // A bot: on to its next block; a new plan once it's there, or when someone painted the one it was after.
+        let plan = plans.get(who.key) ?? [];
+        while (plan[0] === here) plan.shift();
+        const stale = plan.length === 0 || (plan.length === 1 && owner[plan[0]] >= 0);
+        if (stale) plans.set(who.key, (plan = planFor(side, here)));
+        const step = plan[0];
+        if (step === undefined) continue;
+        botStep(play, who, { x: x0 + Math.floor(step / depth) + 0.5, y: y + 1, z: z0 + (step % depth) + 0.5 }, BOT_WALK, 0.3);
       }
-      if (tick % 5 === 0) play.status(`${sides.map((_, index) => `${COLORS[index % COLORS.length].name} ${counts[index]}`).join("  ")}  §f${clock(total - tick)}`);
+      if (tick % 5 === 0) {
+        play.clock(total - tick);
+        sides.forEach((side, index) => {
+          if (shown[index] === counts[index]) return;
+          shown[index] = counts[index];
+          for (const who of side) play.score(who, `${COLORS[index % COLORS.length].name}§r ${counts[index]}`);
+        });
+      }
       return tick % 20 === 0 && tick > 0 && !canGrow();
     });
     if (sides.every((side) => side.length === 1)) return { places: placesBy(sides.map((side) => side[0].key), (key) => counts[sideOf.get(key) ?? 0]) };

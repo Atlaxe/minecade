@@ -1605,8 +1605,8 @@ Barnyard Bluff.
 - **Trap Master:** the solo springs traps (drop, vanish, TNT, water) while three cross a gauntlet.
 - **Defend the Core:** three defenders against one raider with high health and strong gear.
 - **Barnyard Bluff:** three players disguised as farm animals among real ones; the farmer finds them.
-- **Labyrinth:** three run a maze to the exit from a hunter who sees over the walls; all three
-  must get out.
+- **Labyrinth:** three run a maze to the exit from a hunter who sees over the walls; every runner
+  not caught must get out.
 - **Boss Fight:** one player is the Wither, losing its powers as its health falls; three take it
   down.
 - **Bomb Disposal:** the bomber plants, and three find the bombs by their ticking and defuse them.

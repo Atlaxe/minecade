@@ -1,0 +1,30 @@
+{
+  "format_version": "1.8.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "blockparty:blaze",
+      "materials": {
+        "body": "blaze_body",
+        "head": "blaze_head"
+      },
+      "textures": {
+        "default": "textures/entity/blaze"
+      },
+      "geometry": {
+        "default": "geometry.blaze"
+      },
+      "animations": {
+        "look_at_target": "animation.common.look_at_target",
+        "move": "animation.blaze.move"
+      },
+      "animation_controllers": [
+        {
+          "move": "controller.animation.blaze.move"
+        }
+      ],
+      "render_controllers": [
+        "controller.render.blaze"
+      ]
+    }
+  }
+}

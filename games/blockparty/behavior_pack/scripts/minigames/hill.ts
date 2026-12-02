@@ -1,10 +1,24 @@
 // King of the Hill (FFA; docs/plans/block-party-minigames.md): hold the Hill. Every second you're on
 // it alone scores a point; a shared second scores nobody. Hits knock others off (Knockback). A fall
-// (Kill Y) puts you back at your spawn a moment later. Most points at time wins. Bots head onto the
-// hill and hit anyone in reach.
+// (Kill Y) puts you back at your spawn a moment later. Most points at time wins. The time shows top
+// left and each player's own points top right, nobody else's (the user, 2026-11-27: nobody sees
+// who's winning). Bots climb onto the hill (a hop up its edge, as a player jumps) and, once on it,
+// hit anyone on or at the hill in reach, holding its middle when nobody is there.
+import type { Vector3 } from "@minecraft/server";
+import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botBrawl, clock, everyTick, fellOut, floorOf, moveTo, onPlan, placesBy } from "./common.ts";
-import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { BOT_RUN, botBrawl, botRun, everyTick, fellOut, floorOf, moveTo, nearestOf, onPlan, placesBy } from "./common.ts";
+import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+
+/** How far round the hill's edge a bot on it still goes after someone (blocks): a climber at its foot. */
+const EDGE = 1.5;
+/** How close a foe is for a bot off the hill to stop and fight rather than climb. */
+const BOT_REACH = 2.4;
+
+/** Whether a spot is on the hill or right at its foot (EDGE blocks round it). */
+function atHill(hill: WorldBox, at: Vector3): boolean {
+  return at.x >= hill.min.x - EDGE && at.x < hill.max.x + 1 + EDGE && at.z >= hill.min.z - EDGE && at.z < hill.max.z + 1 + EDGE && at.y >= hill.min.y - 1 && at.y <= hill.max.y + 4;
+}
 
 export const HILL: MinigameDef = {
   id: "hill",
@@ -42,9 +56,16 @@ export const HILL: MinigameDef = {
     const lastHit = new Map<string, number>();
     const down = new Set<string>();
     play.hits("push", strength);
-    let king: string | undefined;
+    for (const who of everyone) play.score(who, "Points 0");
+    // Those still up, but `who`, and those of them on the hill or at its foot.
+    const others = (who: Who) => play.inPlay().filter((one) => one.key !== who.key && !down.has(one.key));
+    const atHillNow = (list: readonly Who[]) =>
+      list.filter((one) => {
+        const body = play.bodyOf(one);
+        return body !== undefined && atHill(hill, body.location);
+      });
     await everyTick(play, total, (tick) => {
-      const onHill: string[] = [];
+      const onHill: Who[] = [];
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         if (!body || down.has(who.key)) continue;
@@ -58,15 +79,25 @@ export const HILL: MinigameDef = {
           }, Math.max(1, respawn));
           continue;
         }
-        if (over(hill, body.location, 1, 2)) onHill.push(who.key);
-        if (!who.player) botBrawl(play, who, play.inPlay(), strength, lastHit, top);
+        const up = over(hill, body.location, 1, 2);
+        if (up) onHill.push(who);
+        if (who.player) continue;
+        // A bot: off the hill it climbs on (unless someone's in its way), on it it holds it.
+        const foes = others(who);
+        const close = nearestOf(play, body.location, foes);
+        if (up) botBrawl(play, who, atHillNow(foes), strength, lastHit, top);
+        else if (close && close.gap <= BOT_REACH) botBrawl(play, who, foes, strength, lastHit);
+        else botRun(play, who, top, BOT_RUN * 0.85, 1);
       }
-      king = onHill.length === 1 ? onHill[0] : undefined;
-      if (tick % 20 === 19 && king) points.set(king, (points.get(king) ?? 0) + 1);
-      if (tick % 5 === 0) {
-        const kingName = everyone.find((who) => who.key === king)?.name;
-        play.status(`${kingName ? `King: ${kingName}  ` : ""}${everyone.map((who) => `${who.name} ${points.get(who.key)}`).join("  ")}  ${clock(total - tick)}`);
+      const king = onHill.length === 1 ? onHill[0] : undefined;
+      if (tick % 20 === 19 && king) {
+        const now = (points.get(king.key) ?? 0) + 1;
+        points.set(king.key, now);
+        play.score(king, `Points ${now}`);
       }
+      // Whoever is on the hill hears whether it's scoring for them.
+      if (tick % 10 === 0) for (const who of onHill) play.tell(who, king ? "Scoring" : "Shared: nobody scores", 14);
+      if (tick % 5 === 0) play.clock(total - tick);
     });
     return { places: placesBy(everyone.map((who) => who.key), (key) => points.get(key) ?? 0) };
   },

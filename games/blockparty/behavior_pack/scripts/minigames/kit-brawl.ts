@@ -3,10 +3,11 @@
 // time, and fights. Real damage: out at no hearts, or a fall (Kill Y). Last one in wins; at time the
 // rest place by hearts left, then by when they went out. Bots walk at the nearest player and hit
 // about twice a second, as hard as the kit's first item; with a bow in the kit they shoot it from
-// range too (drawn, then let go: botShoot), as many arrows as the kit gives.
+// range too (drawn, then let go: botShoot), as many arrows as the kit gives. The time shows top left;
+// nothing shows who's left (the user, 2026-11-27: nobody sees who's winning).
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/kitbrawl.json";
-import { botAim, botDrawing, botShoot, botStep, botWait, byWeight, clock, everyTick, fellOut, floorOf, Hearts, item, nearestOf, onPlan, placesByOut, sideMap, wear, type Armor } from "./common.ts";
+import { botAim, botDrawing, botShoot, botStep, botWait, byWeight, everyTick, fellOut, floorOf, Hearts, item, nearestOf, onPlan, placesByOut, sideMap, wear, type Armor } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 export interface Kit {
@@ -109,7 +110,7 @@ export const KIT_BRAWL: MinigameDef = {
           botStep(play, who, foe.body.location, 0.22, 1.8);
         }
       }
-      if (t % 5 === 0) play.status(`${play.inPlay().length} left  ${clock(total - t)}`);
+      if (t % 5 === 0) play.clock(total - t);
       return everyone.length > 1 ? sidesLeft() <= 1 : play.inPlay().length === 0;
     });
     if (sides.every((side) => side.length === 1)) return { places: placesByOut(everyone.map((who) => who.key), outAt, (key) => hearts.health(everyone.find((who) => who.key === key)!)) };

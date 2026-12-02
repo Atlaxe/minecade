@@ -3,14 +3,14 @@
 // Press jump as fast as you can: every press is a tug toward your end. Teammates pressing within a
 // moment of each other both pull harder. The flag in the rope's middle slides toward the team pulling
 // harder; pull it far enough your way and the other team is dragged into the water. At time, the team
-// the flag is nearer wins; dead center is a draw. The players are held on the rope and moved with it
-// (their jump is off); the rope is particles and the flag the board's coin, for now. Bots press 6 to
-// 9 times a second, in time with their teammate about half the time (a Medium bot; the lobby's level
-// moves both).
+// the flag is nearer wins; dead center is a draw. Only the time left shows (top left): the flag is the
+// score. The players are held on the rope and moved with it (their jump is off); the rope is
+// particles and the flag the board's coin, for now. Bots press 6 to 9 times a second, in time with
+// their teammate about half the time (a Medium bot; the lobby's level moves both).
 import { ButtonState, InputButton, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
-import { botJump, botOdds, botWait, clock, everyTick, now, onPlan, sideMap, spawnIn } from "./common.ts";
+import { botJump, botOdds, botWait, everyTick, now, onPlan, sideMap, spawnIn } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** How much of the gap to its target the flag closes each tick (it slides). */
@@ -57,7 +57,6 @@ export const TUG_OF_WAR: MinigameDef = {
     let flag = 0;
     let target = 0;
     const lastTug = new Map<string, number>();
-    const tugs = [0, 0];
     const marker = spawnIn(play, "blockparty:coin", pointAt(0), undefined, "");
     // Everyone on the rope, held there; the camera from the side.
     const camera = field.points(MARKUP.tugCamera)[0];
@@ -100,7 +99,6 @@ export const TUG_OF_WAR: MinigameDef = {
       const mate = sides[side].find((one) => one.key !== who.key);
       const inTime = mate !== undefined && now() - (lastTug.get(mate.key) ?? -999) <= together;
       lastTug.set(who.key, now());
-      tugs[side]++;
       const pull = tugPull * (inTime ? boost : 1);
       target += side === 0 ? pull : -pull;
     };
@@ -141,7 +139,7 @@ export const TUG_OF_WAR: MinigameDef = {
         winner = flag > 0 ? 0 : 1;
         return true;
       }
-      if (tick % 5 === 0) play.status(`${PAINTER_TEAMS[0].color}Red ${tugs[0]}  ${PAINTER_TEAMS[1].color}Blue ${tugs[1]}  §f${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
     });
     if (winner !== undefined) {
       // The losers are dragged in.

@@ -2,9 +2,11 @@
 // water. Walls come at them one after another from the Wall start, each with holes (1 wide, 2 tall,
 // at the floor or raised a block to jump into), fewer than players by default. Get in a hole and the
 // wall passes around you; a wall that reaches you outside a hole pushes you off the far edge into the
-// water (Kill Y), out. Each wall comes faster. Last one in wins; the rest place by when they went
-// out. Each wall is blocks moved a layer at a time. Bots walk to the nearest free floor hole's line
-// after a moment.
+// water (Kill Y), out. Each wall comes faster than the last, by the same share each time (the user,
+// 2026-11-27: the later walls a lot faster), from the First wall speed to the Last. Last one in wins;
+// the rest place by when they went out. Each wall is blocks moved a layer at a time, as often as its
+// speed says (a layer a tick at most). The wall's number shows top right; nothing else does. Bots walk
+// to the nearest free floor hole's line after a moment.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, botStep, botWait, everyTick, fellOut, onPlan, placesByOut, setBlock, shuffled } from "./common.ts";
@@ -15,6 +17,17 @@ const WALL = "minecraft:light_blue_concrete";
 const BOT_REACT = 14;
 /** Ticks between walls. */
 const BETWEEN = 30;
+/** Ticks a new wall stands at its start before it moves (its holes in view). */
+const SHOWN = 10;
+
+/**
+ * Wall `n`'s speed (blocks a second) of `walls`: from `first` to `last`, each wall faster than the
+ * one before by the same share, so the early walls stay gentle and the last few come fast.
+ */
+export function wallSpeed(n: number, walls: number, first: number, last: number): number {
+  if (walls <= 1 || first <= 0) return last;
+  return first * Math.pow(last / first, n / (walls - 1));
+}
 
 interface Hole {
   /** Across the wall (x or z), and how high its bottom is over the platform. */
@@ -81,8 +94,9 @@ export const HOLE_IN_WALL: MinigameDef = {
     const along = (spot: Vector3) => (acrossX ? spot.z : spot.x);
     for (let n = 0; n < walls && !scope.disposed; n++) {
       if (everyone.length > 1 ? play.inPlay().length <= 1 : play.inPlay().length === 0) break;
-      const speed = firstSpeed + ((lastSpeed - firstSpeed) * n) / Math.max(1, walls - 1);
-      const every = Math.max(1, Math.round(20 / speed));
+      // Blocks a tick, a layer a tick at most; `moved` gathers it up to each whole layer.
+      const perTick = Math.min(1, wallSpeed(n, walls, firstSpeed, lastSpeed) / 20);
+      let moved = 0;
       const spots = shuffled(
         Array.from({ length: hi - lo + 1 }, (_, i) => lo + i),
         play.random,
@@ -93,7 +107,7 @@ export const HOLE_IN_WALL: MinigameDef = {
       layer(at, holes, WALL);
       const botHole = new Map<string, Hole>();
       const steps = Math.abs(to - from);
-      await everyTick(play, steps * every + 1, (tick) => {
+      await everyTick(play, SHOWN + Math.ceil(steps / perTick) + 2, (tick) => {
         tickAll++;
         for (const who of play.inPlay()) {
           const body = play.bodyOf(who);
@@ -117,7 +131,10 @@ export const HOLE_IN_WALL: MinigameDef = {
           const spot = acrossX ? { x: line, y: body.location.y, z: body.location.z } : { x: body.location.x, y: body.location.y, z: line };
           botStep(play, who, spot, BOT_WALK, 0.15);
         }
-        if (tick % every !== 0 || tick === 0) return;
+        if (tick < SHOWN) return;
+        moved += perTick;
+        if (moved < 1 - 1e-6) return;
+        moved -= 1;
         // The wall steps on: the old layer cleared, the new one laid, anyone it meets outside a hole pushed off.
         layer(at, holes, "minecraft:air");
         at += dir;

@@ -4,12 +4,18 @@
 // on an animal uses one, and a hider hit is found and out. The farmer wins by finding them all; the
 // hiders win if any is still hidden at time, or when the guesses run out. Until the players pack can
 // swap a player's model (piece 22), a hider is invisible inside an animal of their kind that follows
-// them. Bots: hiders wander and stop like the animals; the farmer hits an animal near a hider now and
-// then, finding them with a chance.
+// them. The time left shows top left (the time to blend in, then the time to find them), and the
+// farmer sees their guesses left top right.
+// Bots: hiders wander and stop like the animals. A bot farmer holds a hoe and hunts as a player would:
+// out of the barn and through the herd by the walkable way (common.ts, walkPath), up to an animal
+// (now and then, a hider's disguise: a hunch), a look over it, then a swing at it or on to another;
+// the less time is left, the readier it is to spend a guess. It used to walk straight at the herd's
+// middle from inside the barn, so it stuck in the barn's corner beside the door and guessed from in
+// there, out of sight (the user, 2026-11-27: "couldn't see it").
 import { world, type Entity, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botArm, botLook, botOdds, botStep, botStop, botWait, clock, everyTick, flat, inside, isPlayer, onPlan, pick, removeEntity, setBlock, spawnIn, spotIn, yawToward } from "./common.ts";
+import { BOT_WALK, blockId, botArm, botHold, botLook, botOdds, botStep, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, onPlan, pick, removeEntity, setBlock, spawnIn, spotIn, wholeFloor } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 const ANIMALS = [
@@ -18,9 +24,12 @@ const ANIMALS = [
   { type: "minecraft:sheep", name: "a sheep" },
   { type: "minecraft:chicken", name: "a chicken" },
 ] as const;
-/** Ticks between a bot farmer's guesses, and the chance one finds a hider (a Medium bot's: botWait and botOdds). */
-const BOT_GUESS = 90;
+/** A bot farmer's hunch (the odds the animal it goes to look at is a hider), how long it looks one over, and the odds it hits a hider it's looking at (a Medium bot's: botOdds and botWait). */
 const BOT_FINDS = 0.4;
+const BOT_LOOK = 30;
+const BOT_SURE = 0.75;
+/** What a bot farmer holds (a player farmer keeps their hand: a hoe would hit the animals harder). */
+const HOE = "minecraft:wooden_hoe";
 
 export const BARNYARD: MinigameDef = {
   id: "barnyard",
@@ -97,8 +106,9 @@ export const BARNYARD: MinigameDef = {
       const animal = animals.find((one) => one.isValid && one.id === target.id);
       if (!hider && !animal) return;
       guesses--;
+      play.score(farmer, `Guesses ${guesses}`);
       if (hider) reveal(hider);
-      else play.tell(farmer, `Just an animal. ${guesses} ${guesses === 1 ? "guess" : "guesses"} left.`, 40);
+      else play.tell(farmer, "Just an animal.", 40);
     };
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
       if (!isPlayer(damagingEntity) || play.bodyOf(farmer)?.id !== damagingEntity.id) return;
@@ -134,7 +144,7 @@ export const BARNYARD: MinigameDef = {
     play.notice(`${farmer.name} is the farmer. The rest: blend in with the herd!`, 60);
     await everyTick(play, hideTime, (tick) => {
       follow(tick);
-      if (tick % 5 === 0) play.status(`Blend in!  ${clock(hideTime - tick)}`);
+      if (tick % 5 === 0) play.clock(hideTime - tick);
     });
     // 2. Find them: the barn opens (a doorway two blocks ahead of the farmer's spawn, the way it faces).
     const barn = field.points(MARKUP.farmer)[0];
@@ -148,25 +158,60 @@ export const BARNYARD: MinigameDef = {
     }
     open = true;
     play.notice(`Find them! ${guesses} guesses.`, 40);
-    const guessEvery = botWait(play, BOT_GUESS);
+    play.score(farmer, `Guesses ${guesses}`);
+    botHold(play, farmer, HOE);
+    // A bot farmer's hunt: the animal it's after, and since when it's been looking it over.
+    const walkBox = wholeFloor(field);
+    const standY = Math.floor(barn?.y ?? herd.min.y);
+    const paths = new Map<string, { path: Vector3[]; at: number }>();
+    const passed = new Set<string>();
+    let suspect: { animal: Entity; since?: number } | undefined;
+    const lookFor = botWait(play, BOT_LOOK);
+    const hunt = (body: Entity, tick: number) => {
+      if (!suspect?.animal.isValid) {
+        // A hunch now and then (a hider's disguise), else one of the animals nearest that it hasn't looked over.
+        const left = hiders.filter((who) => !found.has(who.key));
+        let pool = animals.filter((one) => one.isValid && !passed.has(one.id));
+        if (pool.length === 0) {
+          passed.clear();
+          pool = animals.filter((one) => one.isValid);
+        }
+        pool.sort((a, b) => flat(a.location, body.location) - flat(b.location, body.location));
+        const hunch = left.length > 0 && play.random() < botOdds(play, BOT_FINDS) ? disguise.get(pick(left, play.random).key) : undefined;
+        const animal = hunch ?? pick(pool.slice(0, 4), play.random);
+        suspect = animal ? { animal } : undefined;
+        paths.delete(farmer.key);
+        if (!suspect) return;
+      }
+      const at = suspect.animal.location;
+      const gap = flat(body.location, at);
+      if (suspect.since === undefined) {
+        if (gap > 2.2) {
+          botWalkTo(play, farmer, walkBox, standY, at, paths, BOT_WALK);
+          return;
+        }
+        suspect.since = tick;
+      }
+      // Looking it over (a step after it if it wanders off), then a swing, or on to another.
+      botLook(play, farmer, { x: at.x, y: at.y + 0.6, z: at.z });
+      if (gap > 2.8) botStep(play, farmer, at, BOT_WALK * 0.6, 2);
+      else botStop(play, farmer);
+      if (tick - suspect.since < lookFor) return;
+      const animal = suspect.animal;
+      const hider = hiders.some((who) => !found.has(who.key) && disguise.get(who.key)?.id === animal.id);
+      // A plain animal gets a swing only on a wrong hunch, likelier as time runs short (less so on the last guess).
+      const sure = hider ? botOdds(play, BOT_SURE) : (0.1 + 0.5 * (tick / total)) * (guesses > 1 ? 1 : 0.5);
+      if (play.random() < sure) {
+        botArm(play, farmer);
+        guess(animal);
+      } else passed.add(animal.id);
+      suspect = undefined;
+    };
     await everyTick(play, total, (tick) => {
       follow(tick + hideTime);
       const farmerBody = play.bodyOf(farmer);
-      if (farmerBody && !isPlayer(farmerBody) && tick % guessEvery === guessEvery - 1) {
-        const left = hiders.filter((who) => !found.has(who.key));
-        const target = play.random() < botOdds(play, BOT_FINDS) && left.length > 0 ? disguise.get(pick(left, play.random).key) : pick(animals.filter((one) => one.isValid), play.random);
-        if (target) {
-          // The farmer looks the animal over and gives it a poke.
-          botLook(play, farmer, target.location);
-          botArm(play, farmer);
-          guess(target);
-        }
-      } else if (farmerBody && !isPlayer(farmerBody)) {
-        const middle = { x: (herd.min.x + herd.max.x + 1) / 2, y: farmerBody.location.y, z: (herd.min.z + herd.max.z + 1) / 2 };
-        if (flat(farmerBody.location, middle) > 4) botStep(play, farmer, middle, BOT_WALK, 3);
-        else farmerBody.setRotation({ x: 0, y: yawToward(farmerBody.location, middle) + Math.sin(tick / 20) * 90 });
-      }
-      if (tick % 5 === 0) play.status(`Found ${found.size} of ${hiders.length}  ${guesses} guesses  ${clock(total - tick)}`);
+      if (farmerBody && !isPlayer(farmerBody) && guesses > 0) hunt(farmerBody, tick);
+      if (tick % 5 === 0) play.clock(total - tick);
       return found.size >= hiders.length || guesses <= 0;
     });
     for (const who of hiders) {

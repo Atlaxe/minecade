@@ -3,11 +3,13 @@
 // (games/blockparty/minigames/*.json, the user's to fill) hold what their minigames need.
 import { describe, expect, it } from "vitest";
 import { ARENAS } from "../behavior_pack/scripts/minigames/arenas.ts";
-import { placesBy, placesByOut, winnerBy } from "../behavior_pack/scripts/minigames/common.ts";
+import { jumpTicks, placesBy, placesByOut, walkThrough, winnerBy } from "../behavior_pack/scripts/minigames/common.ts";
 import { DISHES } from "../behavior_pack/scripts/minigames/cook.ts";
 import { MINIGAMES } from "../behavior_pack/scripts/minigames/index.ts";
 import { KITS } from "../behavior_pack/scripts/minigames/kit-brawl.ts";
 import { ORES } from "../behavior_pack/scripts/minigames/mining.ts";
+import { wallSpeed } from "../behavior_pack/scripts/minigames/hole-in-wall.ts";
+import { laneKind } from "../behavior_pack/scripts/minigames/snowball.ts";
 import { QUESTIONS } from "../behavior_pack/scripts/minigames/quiz.ts";
 import { TOWER_ITEMS } from "../behavior_pack/scripts/minigames/towers.ts";
 import cook from "../minigames/cook.json";
@@ -43,6 +45,17 @@ describe("Block Party's minigames", () => {
     expect(winnerBy([3, 1])).toBe(0);
     expect(winnerBy([1, 4])).toBe(1);
     expect(winnerBy([2, 2])).toBeUndefined();
+  });
+
+  it("time a bot's jump as a player's flies: 12 ticks level, sooner up a block, later down one, never past its peak", () => {
+    expect(jumpTicks(0)).toBe(12);
+    expect(jumpTicks(1)).toBe(9);
+    expect(jumpTicks(-1)).toBe(14);
+    expect(jumpTicks(1.3)).toBeUndefined();
+    expect(walkThrough("minecraft:water")).toBe(true);
+    expect(walkThrough("minecraft:short_grass")).toBe(true);
+    expect(walkThrough("minecraft:grass_block")).toBe(false);
+    expect(walkThrough("minecraft:oak_log")).toBe(false);
   });
 });
 
@@ -101,5 +114,21 @@ describe("the minigames' files", () => {
       expect(raw).toMatch(ID);
       expect(cooked).toMatch(ID);
     }
+  });
+});
+
+describe("the minigames' own numbers", () => {
+  it("Hole in the Wall: each wall faster by the same share, first to last", () => {
+    expect(wallSpeed(0, 10, 2, 12)).toBeCloseTo(2);
+    expect(wallSpeed(9, 10, 2, 12)).toBeCloseTo(12);
+    const ratio = wallSpeed(1, 10, 2, 12) / wallSpeed(0, 10, 2, 12);
+    expect(wallSpeed(8, 10, 2, 12) / wallSpeed(7, 10, 2, 12)).toBeCloseTo(ratio);
+    expect(wallSpeed(0, 1, 2, 12)).toBe(12);
+  });
+
+  it("Snowball Sniper: the big mobs on the near lanes, the small on the far", () => {
+    expect([0, 1, 2, 3].map((rank) => laneKind(rank, 4))).toEqual([0, 1, 1, 2]);
+    expect(laneKind(0, 1)).toBe(0);
+    expect(laneKind(1, 2)).toBe(2);
   });
 });

@@ -397,16 +397,17 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     ],
     killY: -2,
   },
+  // The hill one block up, so a jump gets anyone onto it (two was too high: the user, 2026-11-27).
   hill: {
     size: [24, 8, 24],
-    fills: [floor(24, 24), fill([9, 1, 9], [14, 2, 14]), fill([9, 2, 9], [14, 2, 14], GOLD)],
+    fills: [floor(24, 24), fill([9, 1, 9], [14, 1, 14], GOLD)],
     spawns: [
       [4, 1, 4, S],
       [19, 1, 4, S],
       [4, 1, 19, N],
       [19, 1, 19, N],
     ],
-    regions: { [MARKUP.hill]: [[[9, 2, 9], [14, 2, 14]]] },
+    regions: { [MARKUP.hill]: [[[9, 1, 9], [14, 1, 14]]] },
     killY: -2,
   },
   sumoduel: {
@@ -420,19 +421,22 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     ],
     killY: -3,
   },
-  // Cactus every other block around the edge (a cactus next to another breaks), on sand.
+  // Cactus every other block around the edge (a cactus next to another breaks), on sand. The sand
+  // lies on sandstone: sand over the void falls away the moment it's laid, and the cactus with it,
+  // which left the arena empty (the user, 2026-11-27: it never loaded).
   cactus: {
     size: [20, 8, 20],
     fills: [
-      floor(20, 20, "minecraft:sand"),
-      ...Array.from({ length: 10 }, (_, i) => [fill([i * 2, 1, 0], [i * 2, 1, 0], "minecraft:cactus"), fill([i * 2, 1, 19], [i * 2, 1, 19], "minecraft:cactus")]).flat(),
-      ...Array.from({ length: 8 }, (_, i) => [fill([0, 1, 2 + i * 2], [0, 1, 2 + i * 2], "minecraft:cactus"), fill([19, 1, 3 + i * 2], [19, 1, 3 + i * 2], "minecraft:cactus")]).flat(),
+      floor(20, 20, "minecraft:sandstone"),
+      floor(20, 20, "minecraft:sand", 1),
+      ...Array.from({ length: 10 }, (_, i) => [fill([i * 2, 2, 0], [i * 2, 2, 0], "minecraft:cactus"), fill([i * 2, 2, 19], [i * 2, 2, 19], "minecraft:cactus")]).flat(),
+      ...Array.from({ length: 8 }, (_, i) => [fill([0, 2, 2 + i * 2], [0, 2, 2 + i * 2], "minecraft:cactus"), fill([19, 2, 3 + i * 2], [19, 2, 3 + i * 2], "minecraft:cactus")]).flat(),
     ],
     spawns: [
-      [5, 1, 5, S],
-      [14, 1, 5, S],
-      [5, 1, 14, N],
-      [14, 1, 14, N],
+      [5, 2, 5, S],
+      [14, 2, 5, S],
+      [5, 2, 14, N],
+      [14, 2, 14, N],
     ],
     killY: -2,
   },
@@ -622,10 +626,11 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
       [MARKUP.defenders]: row(3, [12, 1, 24, N], 3, 0),
     },
   },
-  // A fenced field for the herd, and the barn the farmer waits shut in.
+  // A fenced field for the herd, a gate in its fence by the barn, and the barn the farmer waits shut
+  // in (its door opens on the south side, a step from the gate).
   barnyard: {
     size: [30, 8, 30],
-    fills: [floor(30, 30), ...fence(5, 5, 29, 29), ...room(0, 0, 4, 4, 1, 3)],
+    fills: [floor(30, 30), ...fence(5, 5, 29, 29), fill([5, 1, 6], [5, 1, 7], AIR), ...room(0, 0, 4, 4, 1, 3)],
     points: { [MARKUP.farmer]: [[2, 1, 2, S]], [MARKUP.hiders]: row(3, [15, 1, 15, S], 2, 0) },
     regions: { [MARKUP.herd]: [[[6, 1, 6], [28, 3, 28]]] },
   },

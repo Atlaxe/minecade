@@ -3,14 +3,19 @@
 // lane its own speed and way, now and then a TNT cart that blows when it reaches a player, sending
 // everyone near back; a cart that hits you sends you back to the start. Water lanes: logs float along
 // them, carrying whoever stands on them; falling in the water sends you back. First over the Finish
-// wins; at time the rest place by the furthest lane reached, then by who got there first.
+// wins, and whoever makes it watches the rest (play.finish); at time the rest place by the furthest
+// lane reached, then by who got there first. The time left shows top left.
 // The carts are vanilla's minecarts moved by script (their rail physics can't be told where to go).
 // The logs are blocks moved a block at a time, carrying their riders with them (the plan's fallback
-// for piece 17, which needs its spike for smooth logs). Bots wait for a gap in a track lane and for a
-// log under their next step.
+// for piece 17, which needs its spike for smooth logs). Bots cross as players do: a track lane at a
+// run once no cart will reach them on the way over (now and then misjudged, more often for a weaker
+// bot), else they wait a step short of it, backing out of a lane when a cart comes; over the water
+// they jump from the bank to a log that will be there when they land (common.ts, botLeap), log to
+// log, and on to the far bank, jumping back when their log nears the lane's end.
 import type { Entity, Vector3 } from "@minecraft/server";
+import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botStop, botStep, clock, everyTick, flat, moveTo, onPlan, pick, placesBy, removeEntity, setBlock, spawnIn } from "./common.ts";
+import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botSlip, botStep, botStop, everyTick, flat, jumpTicks, moveTo, onPlan, pick, placesBy, removeEntity, setBlock, spawnIn, walkThrough } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 
 const CARTS = ["minecraft:minecart", "minecraft:chest_minecart", "minecraft:hopper_minecart"] as const;
@@ -19,8 +24,6 @@ const LOG = "minecraft:oak_log";
 const WATER = "minecraft:water";
 /** How close a cart gets to hit a player. */
 const HIT = 0.9;
-/** How far up a lane a bot looks for a coming cart. */
-const BOT_SAFE = 5;
 
 interface Lane {
   box: WorldBox;
@@ -131,6 +134,106 @@ export const MINECARTS: MinigameDef = {
         return { x: Math.floor(at.x), y: log.lane.box.min.y, z: Math.floor(at.z) };
       });
     const onLog = (at: Vector3) => logs.some((log) => logBlocks(log).some((block) => Math.floor(at.x) === block.x && Math.floor(at.z) === block.z && Math.abs(at.y - (block.y + 1)) < 0.4));
+
+    // The bots' crossing. The lanes all run one way (along x or z); the crossing goes across them,
+    // `way` toward the Finish. `across` and `along` read a spot that way; `spot` makes one back.
+    const lanes = [...tracks, ...waters];
+    const alongX = lanes[0]?.alongX ?? true;
+    const across = (v: Vector3) => (alongX ? v.z : v.x);
+    const along = (v: Vector3) => (alongX ? v.x : v.z);
+    const spot = (a: number, c: number, y: number): Vector3 => (alongX ? { x: a, y, z: c } : { x: c, y, z: a });
+    const way = Math.sign(across(goal) - across(startLine)) || 1;
+    const inLane = (lane: Lane, a: number) => a >= (lane.alongX ? lane.box.min.x : lane.box.min.z) && a <= (lane.alongX ? lane.box.max.x : lane.box.max.z);
+    /** Whether a cart in track `index` comes within reach of `a` (along it) between `from` and `to` ticks from now, the next one to come out too. */
+    const cartNear = (index: number, a: number, from: number, to: number, tick: number) => {
+      const lane = tracks[index];
+      const near = (pos: number, after: number, reach: number) => {
+        for (let t = Math.max(from, after); t <= to; t++) if (Math.abs(pos + lane.dir * lane.speed * (t - after) - a) <= reach) return true;
+        return false;
+      };
+      return carts.some((cart) => cart.lane === lane && near(cart.pos, 0, (cart.tnt ? tntRadius : HIT) + 0.6)) || near(laneStart(lane), nextCart[index] - tick, HIT + 0.6);
+    };
+    /** A water lane's log blocks (along it) `ahead` ticks from now, as the logs step. */
+    const logCells = (lane: Lane, ahead: number, tick: number): Set<number> => {
+      const cells = new Set<number>();
+      const period = Math.max(1, Math.round(1 / lane.speed));
+      for (const log of logs) {
+        if (log.lane !== lane) continue;
+        const moves = tick + ahead >= log.next ? 1 + Math.floor((tick + ahead - log.next) / period) : 0;
+        const front = Math.floor(log.pos) + lane.dir * moves;
+        for (let i = 0; i < log.length; i++) if (inLane(lane, front - lane.dir * i)) cells.add(front - lane.dir * i);
+      }
+      return cells;
+    };
+    /** Each bot's lane it's sizing up now, and whether it misjudges this one (a weaker bot more often). */
+    const sizing = new Map<string, { lane: Lane; careless: boolean }>();
+    /**
+     * A jump over the water from where a bot stands, `dir` rows at a time toward the Finish (1) or
+     * back (-1): onto the first row past the water, a log that will be under it when it lands (not at
+     * either end of the log, unless it's careless) or the bank. False when none is in reach.
+     */
+    const jumpOver = (who: Who, at: Vector3, dir: number, careless: boolean, tick: number) => {
+      const a = along(at);
+      const c = across(at);
+      for (let k = 1; k <= 3; k++) {
+        const row = Math.floor(c) + way * dir * k;
+        const lane = waters.find((one) => Math.floor(one.cross) === row);
+        if (lane) {
+          const ticks = jumpTicks(lane.box.min.y + 1 - at.y) ?? 12;
+          const later = logCells(lane, ticks + 1, tick);
+          const cells = [...logCells(lane, careless ? ticks : ticks - 1, tick)].filter((cell) => careless || later.has(cell));
+          const reach = BOT_RUN * ticks;
+          const best = cells.filter((cell) => Math.hypot(cell + 0.5 - a, row + 0.5 - c) <= reach).sort((p, q) => Math.abs(p + 0.5 - a) - Math.abs(q + 0.5 - a))[0];
+          return best !== undefined && botLeap(play, who, spot(best + 0.5, row + 0.5, lane.box.min.y + 1));
+        }
+        const ground = spot(a, row + 0.5, at.y);
+        const id = blockId(dimension, { ...ground, y: at.y - 0.5 });
+        if (!walkThrough(id)) return botLeap(play, who, spot(a + Math.max(-1, Math.min(1, along(goal) - a)), row + 0.5, at.y));
+      }
+      return false;
+    };
+    const botCross = (who: Who, at: Vector3, tick: number) => {
+      if (botFlying(play, who)) return;
+      const a = along(at);
+      // Progress across, growing toward the Finish; the next lane not crossed yet (or the one it's in).
+      const c = across(at) * way;
+      const next = lanes.filter((lane) => lane.cross * way > c - 0.95).sort((p, q) => p.cross * way - q.cross * way)[0];
+      if (!next) {
+        botParkour(play, who, { x: goal.x, y: at.y, z: goal.z }, BOT_WALK, 0.4);
+        return;
+      }
+      let size = sizing.get(who.key);
+      if (size?.lane !== next) sizing.set(who.key, (size = { lane: next, careless: play.random() < botSlip(play, 0.05) }));
+      const dist = next.cross * way - c;
+      const steer = a + Math.max(-0.6, Math.min(0.6, along(goal) - a));
+      const index = tracks.indexOf(next);
+      if (index >= 0) {
+        // A track lane: over it at a run when no cart reaches it on the way, else a step short of it.
+        const over = (dist + 1.05) / BOT_RUN;
+        const out = spot(steer, next.cross + way * 1.05, at.y);
+        const wait = spot(a, next.cross - way * 1.05, at.y);
+        if (dist < 0.95) {
+          // In it: on across, unless a cart gets there first and backing out is quicker.
+          const back = (1.05 - dist) / BOT_RUN;
+          botStep(play, who, back < over && cartNear(index, a, 0, Math.ceil(over) + 1, tick) ? wait : out, BOT_RUN, 0.1);
+        } else if (size.careless || !cartNear(index, a, Math.max(0, Math.floor((dist - 0.95) / BOT_RUN)), Math.ceil(over) + 2, tick)) botStep(play, who, out, BOT_RUN, 0.1);
+        else if (dist < 1.05 || dist > 1.4) botStep(play, who, wait, BOT_WALK, 0.05);
+        else botStop(play, who);
+        return;
+      }
+      // The water: walk while there's ground ahead (not a log: logs move), else jump from where it stands.
+      const ahead = spot(a, across(at) + way * (0.25 + BOT_WALK), at.y - 0.5);
+      const id = blockId(dimension, ahead);
+      if (!walkThrough(id) && !id.includes("log")) {
+        botStep(play, who, spot(a, across(at) + way * 1.5, at.y), BOT_WALK, 0.05);
+        return;
+      }
+      if (jumpOver(who, at, 1, size.careless, tick)) return;
+      // Riding a log near the lane's end: back the way it came, or into the water with it.
+      const riding = waters.find((lane) => Math.floor(lane.cross) === Math.floor(across(at)));
+      if (riding && onLog(at) && (laneEnd(riding) - a) * riding.dir < 3 && jumpOver(who, at, -1, false, tick)) return;
+      botStop(play, who);
+    };
     await everyTick(play, total, (tick) => {
       // Carts come along each track lane, now and then a TNT one.
       tracks.forEach((lane, i) => {
@@ -224,7 +327,8 @@ export const MINECARTS: MinigameDef = {
         }
         if (over(finish, body.location, 1, 2)) {
           finished.push(who.key);
-          play.say(`${who.name} made it across${finished.length === 1 ? " first" : ""}.`);
+          play.tell(who, "You made it across!", 40);
+          play.finish(who);
           continue;
         }
         const at = body.location;
@@ -235,21 +339,10 @@ export const MINECARTS: MinigameDef = {
         const gap = Math.floor(crossing(at));
         const best = furthest.get(who.key)!;
         if (gap > best.gap) furthest.set(who.key, { gap, at: tick });
-        if (who.player) continue;
-        // A bot: forward when the way ahead is clear (no cart coming, a log under its next step).
-        const toward = { x: goal.x - at.x, z: goal.z - at.z };
-        const length = Math.hypot(toward.x, toward.z) || 1;
-        const ahead = { x: at.x + (toward.x / length) * 1.2, y: at.y, z: at.z + (toward.z / length) * 1.2 };
-        const track = tracks.find((lane) => Math.abs((lane.alongX ? ahead.z : ahead.x) - lane.cross) < 1);
-        const water = waters.find((lane) => Math.abs((lane.alongX ? ahead.z : ahead.x) - lane.cross) < 1);
-        const cartComing = track && carts.some((cart) => cart.lane === track && flat(pointOn(track, cart.pos), ahead) < BOT_SAFE && (cart.lane.dir > 0 ? cart.pos < (track.alongX ? ahead.x : ahead.z) + 1 : cart.pos > (track.alongX ? ahead.x : ahead.z) - 1));
-        const below = blockId(dimension, { x: ahead.x, y: at.y - 1, z: ahead.z });
-        const noLog = water !== undefined && !below.includes("log");
-        if (cartComing || noLog) botStop(play, who);
-        else botStep(play, who, { x: ahead.x, y: below.includes("log") ? at.y + 0.6 : at.y, z: ahead.z }, BOT_WALK, 0.1);
+        if (!who.player) botCross(who, at, tick);
       }
-      if (tick % 5 === 0) play.status(`Across ${finished.length}  ${clock(total - tick)}`);
-      return finished.length >= play.inPlay().length;
+      if (tick % 5 === 0) play.clock(total - tick);
+      return play.inPlay().length === 0;
     });
     for (const log of logs) for (const block of logBlocks(log)) setBlock(dimension, block, WATER);
     const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));

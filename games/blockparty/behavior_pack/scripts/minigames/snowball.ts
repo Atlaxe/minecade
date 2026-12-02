@@ -1,20 +1,36 @@
-// Snowball Sniper (FFA; docs/plans/block-party-minigames.md): targets slide back and forth across
+// Snowball Sniper (FFA; docs/plans/block-party-minigames.md): fire mobs slide back and forth across
 // the arena, one in each Target lane (along its long side, at its middle); everyone throws snowballs
-// (kept topped up) from their stand. A hit scores the target's points: 1 for every 10 blocks from the
-// stands. Most points wins. The targets are the board's coin for now. Snowballs do nothing to
-// players. Bots throw where a target will be every second or so, hitting about half the time.
+// (kept topped up) from their stand. A hit scores the lane's points, 1 for every 10 blocks from the
+// stands, and the mob is gone in a puff, back on its lane a moment later. The nearer lanes have the
+// bigger mobs, the farther the smaller (the user, 2026-11-27): a medium magma cube, then blazes, then
+// a small magma cube. Most points wins. Each player sees their own points top right, the time left
+// top left. The mobs are the game's own (blockparty:blaze, blockparty:magma_cube on the vanilla
+// models): the servers play on Peaceful, where vanilla fire mobs are gone as they spawn, and these
+// never move, attack, burn or take a hit by themselves (the script slides them). Snowballs do nothing
+// to players. Bots throw where a target will be every second or so, hitting about half the time.
 import { EntityComponentTypes, ItemStack, world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { botAim, botWait, clock, everyTick, flat, onPlan, placesBy, spawnIn, throwFrom } from "./common.ts";
+import { botAim, botWait, everyTick, flat, onPlan, placesBy, removeEntity, spawnIn, throwFrom, yawToward } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 
 /** Snowballs a player is kept topped up to. */
 const SNOWBALLS = 16;
 /** Ticks between a bot's throws (a Medium bot's: botWait). */
 const BOT_THROW = 22;
+/** Ticks a hit lane stays empty before its next mob. */
+const RESPAWN = 30;
+
+/** The mobs, nearest lane's first: its type, the event that sizes it, its height, how high it floats. */
+const KINDS = [
+  { type: "blockparty:magma_cube", event: "blockparty:medium", height: 1.04, hover: 0 },
+  { type: "blockparty:blaze", height: 1.8, hover: 0.4 },
+  { type: "blockparty:magma_cube", event: "blockparty:small", height: 0.52, hover: 0 },
+] as const;
+type Kind = (typeof KINDS)[number];
 
 interface Target {
   entity: Entity | undefined;
+  kind: Kind;
   lane: WorldBox;
   /** Its way along the lane: x or z, from and to, and where it is now (0 to 1, and which way). */
   alongX: boolean;
@@ -23,23 +39,32 @@ interface Target {
   t: number;
   dir: number;
   points: number;
+  /** The tick it comes back after a hit. */
+  back: number;
 }
 
-function placeOf(target: Target): Vector3 {
+function placeOf(target: Target, tick = 0): Vector3 {
   const { lane } = target;
   const pos = target.from + (target.to - target.from) * target.t;
   const mid = target.alongX ? (lane.min.z + lane.max.z + 1) / 2 : (lane.min.x + lane.max.x + 1) / 2;
-  return target.alongX ? { x: pos, y: lane.min.y, z: mid } : { x: mid, y: lane.min.y, z: pos };
+  // A blaze bobs as it floats.
+  const y = lane.min.y + target.kind.hover * (1 + Math.sin(tick / 6) * 0.5);
+  return target.alongX ? { x: pos, y, z: mid } : { x: mid, y, z: pos };
+}
+
+/** The mob for the lane `rank` of `lanes` (nearest 0): the big ones near, the small ones far. */
+export function laneKind(rank: number, lanes: number): number {
+  return lanes <= 1 ? 0 : Math.round((rank * (KINDS.length - 1)) / (lanes - 1));
 }
 
 export const SNOWBALL: MinigameDef = {
   id: "snowball",
   name: "Snowball Sniper",
   kind: "ffa",
-  rules: "Throw snowballs at the sliding targets. The far ones score more.",
+  rules: "Throw snowballs at the fire mobs sliding across. The far ones score more.",
   tutorial: [
     {
-      objective: "Throw snowballs at the targets sliding across the arena: the further away, the more a hit scores. Most points wins.",
+      objective: "Throw snowballs at the blazes and magma cubes sliding across the arena: the further away, the more a hit scores. Most points wins.",
       controls: [
         { input: "use", what: "Throw a snowball" },
         { input: "move", what: "Get a better angle" },
@@ -54,21 +79,43 @@ export const SNOWBALL: MinigameDef = {
     return inOrder(field.spawns, sides);
   },
   async play(play: Play): Promise<Outcome> {
-    const { field, scope } = play;
+    const { field, scope, dimension } = play;
     const everyone = play.sides.flat();
     const total = play.setting("playTime") * 20;
     const speed = play.setting("targetSpeed") / 20;
     const stands = field.spawns[0] ?? { x: field.min.x, y: field.min.y, z: field.min.z };
     const points = new Map(everyone.map((who) => [who.key, 0]));
-    const targets: Target[] = field.regions(MARKUP.targets).map((lane) => {
-      const alongX = lane.max.x - lane.min.x >= lane.max.z - lane.min.z;
-      const from = alongX ? lane.min.x + 0.5 : lane.min.z + 0.5;
-      const to = alongX ? lane.max.x + 0.5 : lane.max.z + 0.5;
+    for (const who of everyone) play.score(who, "Points 0");
+    const lanes = field.regions(MARKUP.targets).map((lane) => {
       const middle = { x: (lane.min.x + lane.max.x + 1) / 2, y: lane.min.y, z: (lane.min.z + lane.max.z + 1) / 2 };
-      const target: Target = { entity: undefined, lane, alongX, from, to, t: play.random(), dir: play.random() < 0.5 ? 1 : -1, points: Math.max(1, Math.round(flat(middle, stands) / 10)) };
-      target.entity = spawnIn(play, "blockparty:coin", placeOf(target), undefined, `${target.points}`);
-      return target;
+      return { lane, gap: flat(middle, stands) };
     });
+    const ranks = [...lanes].sort((a, b) => a.gap - b.gap);
+    const targets: Target[] = lanes.map(({ lane, gap }) => {
+      const alongX = lane.max.x - lane.min.x >= lane.max.z - lane.min.z;
+      return {
+        entity: undefined,
+        kind: KINDS[laneKind(ranks.findIndex((one) => one.lane === lane), lanes.length)],
+        lane,
+        alongX,
+        from: alongX ? lane.min.x + 0.5 : lane.min.z + 0.5,
+        to: alongX ? lane.max.x + 0.5 : lane.max.z + 0.5,
+        t: play.random(),
+        dir: play.random() < 0.5 ? 1 : -1,
+        points: Math.max(1, Math.round(gap / 10)),
+        back: 0,
+      };
+    });
+    const spawn = (target: Target) => {
+      const at = placeOf(target);
+      target.entity = spawnIn(play, target.kind.type, at, yawToward(at, stands), `${target.points}`);
+      try {
+        if ("event" in target.kind) target.entity?.triggerEvent(target.kind.event);
+      } catch {
+        // gone
+      }
+    };
+    for (const target of targets) spawn(target);
     const topUp = () => {
       for (const who of everyone) {
         try {
@@ -81,17 +128,33 @@ export const SNOWBALL: MinigameDef = {
       }
     };
     topUp();
+    let tickNow = 0;
     scope.subscribe(world.afterEvents.projectileHitEntity, (event) => {
       const hit = event.getEntityHit()?.entity;
       const target = targets.find((one) => hit && one.entity?.isValid && one.entity.id === hit.id);
       const who = target && everyone.find((one) => play.bodyOf(one)?.id === event.source?.id);
-      if (!target || !who) return;
-      points.set(who.key, (points.get(who.key) ?? 0) + target.points);
-      play.tell(who, `Hit! +${target.points}`, 20);
-      play.dimension.playSound("random.orb", target.entity!.location);
+      if (!target?.entity || !who) return;
+      const sum = (points.get(who.key) ?? 0) + target.points;
+      points.set(who.key, sum);
+      play.score(who, `Points ${sum}`);
+      play.tell(who, "Hit!", 20);
+      // Gone in a puff, back on its lane in a moment.
+      const at = target.entity.location;
+      try {
+        dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + target.kind.height / 2, z: at.z });
+        dimension.playSound("random.orb", at);
+        dimension.playSound("random.fizz", at, { volume: 0.6 });
+      } catch {
+        // unloaded
+      }
+      removeEntity(target.entity);
+      target.entity = undefined;
+      target.back = tickNow + RESPAWN;
     });
     const nextThrow = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, botWait(play, 10 + Math.floor(play.random() * 20))]));
     await everyTick(play, total, (tick) => {
+      tickNow = tick;
+      if (tick % 5 === 0) play.clock(total - tick);
       for (const target of targets) {
         const length = Math.abs(target.to - target.from) || 1;
         target.t += (target.dir * speed) / length;
@@ -99,27 +162,32 @@ export const SNOWBALL: MinigameDef = {
           target.t = Math.max(0, Math.min(1, target.t));
           target.dir *= -1;
         }
+        if (!target.entity?.isValid) {
+          if (tick >= target.back) spawn(target);
+          continue;
+        }
         try {
-          if (target.entity?.isValid) target.entity.teleport(placeOf(target));
+          const at = placeOf(target, tick);
+          target.entity.teleport(at, { rotation: { x: 0, y: yawToward(at, stands) } });
         } catch {
           // gone
         }
       }
       if (tick % 20 === 0) topUp();
+      const standing = targets.filter((one) => one.entity?.isValid);
       for (const who of everyone) {
         if (who.player || tick < (nextThrow.get(who.key) ?? 0)) continue;
         const body = play.bodyOf(who);
-        if (!body || targets.length === 0) continue;
+        if (!body || standing.length === 0) continue;
         nextThrow.set(who.key, tick + botWait(play, BOT_THROW + Math.floor(play.random() * 10)));
-        // Leads the target by its travel over the flight.
-        const target = targets[Math.floor(play.random() * targets.length)];
-        const now = placeOf(target);
+        // Leads the target by its travel over the flight, at its middle.
+        const target = standing[Math.floor(play.random() * standing.length)];
+        const now = placeOf(target, tick);
         const flight = flat(body.location, now) / 1.5;
         const ahead = { ...target, t: Math.max(0, Math.min(1, target.t + (target.dir * speed * flight) / (Math.abs(target.to - target.from) || 1))) };
-        const aim = placeOf(ahead);
-        throwFrom(play, body, { x: aim.x, y: aim.y + 0.6, z: aim.z }, { error: botAim(play, 1.4) });
+        const aim = placeOf(ahead, tick);
+        throwFrom(play, body, { x: aim.x, y: aim.y + target.kind.height / 2, z: aim.z }, { error: botAim(play, 1.4) });
       }
-      if (tick % 5 === 0) play.status(`${everyone.map((who) => `${who.name} ${points.get(who.key)}`).join("  ")}  ${clock(total - tick)}`);
     });
     return { places: placesBy(everyone.map((who) => who.key), (key) => points.get(key) ?? 0) };
   },

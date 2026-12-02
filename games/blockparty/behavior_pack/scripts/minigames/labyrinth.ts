@@ -1,13 +1,15 @@
 // Labyrinth (1v3; docs/plans/block-party-minigames.md): a maze with walls 2 blocks tall. The trio
 // start at one side and must reach the Exit; the hunter chases them with a camera high over their own
-// head that sees over every wall, and catches a runner with a hit (out). The trio win only if enough
-// of them (all, by default) get out before time, so a single catch can win it for the hunter. The
-// game builds a random maze in the Maze box each time (a map with Maze off keeps its own). Bots: the
-// hunter takes the maze's shortest way to the nearest runner; runners take it to the exit.
+// head that sees over every wall, and catches a runner with a hit (out). A runner who gets out watches
+// the rest (play.finish). The trio win once every runner still free has got out, at least one of them
+// (the user, 2026-11-27: so a caught runner, a bot's too, doesn't lose it for the others); the hunter
+// wins by catching them all, or when time runs out with a runner still inside. The time left shows top
+// left. The game builds a random maze in the Maze box each time (a map with Maze off keeps its own).
+// Bots: the hunter takes the maze's shortest way to the nearest runner; runners take it to the exit.
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, botArm, botLook, botWalkTo, clock, everyTick, flat, isPlayer, onPlan, setBlock, shuffled } from "./common.ts";
+import { BOT_RUN, BOT_WALK, botArm, botLook, botWalkTo, everyTick, flat, isPlayer, onPlan, setBlock, shuffled } from "./common.ts";
 import { middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 
 const WALL = "minecraft:stone_bricks";
@@ -76,17 +78,17 @@ export const LABYRINTH: MinigameDef = {
   id: "labyrinth",
   name: "Labyrinth",
   kind: "1v3",
-  rules: "Runners: all of you out of the maze before time. Hunter: catch one with a hit.",
+  rules: "Runners: out of the maze before time, everyone not caught. Hunter: catch them all, or keep one in till time.",
   tutorial: [
     {
-      objective: "You see the maze from high over your head. Catch a runner with a hit before they all get out.",
+      objective: "You see the maze from high over your head. Catch the runners with a hit: catch them all, or keep one inside till time, and you win.",
       controls: [
         { input: "move", what: "Chase them; you see over the walls" },
         { input: "attack", what: "Catch" },
       ],
     },
     {
-      objective: "Find the way out of the maze: all of you must get out before time, and the hunter sees over the walls.",
+      objective: "Find the way out of the maze before time; the hunter sees over the walls. Once everyone not caught is out, you win.",
       controls: [
         { input: "move", what: "Find the exit" },
         { input: "sprint", what: "Run" },
@@ -110,7 +112,6 @@ export const LABYRINTH: MinigameDef = {
     const maze = field.regions(MARKUP.maze)[0];
     const total = play.setting("playTime") * 20;
     const headStart = play.setting("headStart") * 20;
-    const needed = Math.min(play.setting("needed"), runners.length);
     const height = play.setting("cameraHeight");
     const standY = Math.floor(field.points(MARKUP.runners)[0]?.y ?? field.min.y + 1);
     if (maze) {
@@ -121,6 +122,8 @@ export const LABYRINTH: MinigameDef = {
     const area: WorldBox = maze ?? { min: field.min, max: { x: field.min.x + field.size[0] - 1, y: field.min.y, z: field.min.z + field.size[2] - 1 } };
     const out = new Set<string>();
     const free = new Set<string>();
+    /** Runners still in the maze: neither caught nor out of it (one who left the game isn't). */
+    const inside = () => runners.filter((who) => !out.has(who.key) && !free.has(who.key) && play.bodyOf(who) !== undefined).length;
     const catchRunner = (who: Who) => {
       if (out.has(who.key) || free.has(who.key)) return;
       out.add(who.key);
@@ -134,7 +137,7 @@ export const LABYRINTH: MinigameDef = {
     });
     play.freeze(hunter, headStart);
     const paths = new Map<string, { path: Vector3[]; at: number }>();
-    play.notice(`Run! ${needed === runners.length ? "All of you" : `${needed} of you`} must get out.`);
+    play.notice("Run! Everyone not caught must get out.");
     await everyTick(play, total, (tick) => {
       // The hunter's camera, high over their head.
       const hunterBody = play.bodyOf(hunter);
@@ -153,6 +156,7 @@ export const LABYRINTH: MinigameDef = {
         if (over(exit, body.location, 1, 3)) {
           free.add(who.key);
           play.say(`${who.name} got out.`);
+          play.finish(who);
           continue;
         }
         if (!isPlayer(body)) botWalkTo(play, who, area, standY, goal, paths, BOT_WALK * 0.95);
@@ -168,9 +172,9 @@ export const LABYRINTH: MinigameDef = {
           else botWalkTo(play, hunter, area, standY, prey.body.location, paths, BOT_RUN * 0.9);
         }
       }
-      if (tick % 5 === 0) play.status(`Out ${free.size} of ${needed}  ${clock(total - tick)}`);
-      return free.size >= needed || runners.length - out.size < needed;
+      if (tick % 5 === 0) play.clock(total - tick);
+      return out.size >= runners.length || (free.size > 0 && inside() === 0);
     });
-    return { winner: free.size >= needed ? 1 : 0 };
+    return { winner: free.size > 0 && inside() === 0 ? 1 : 0 };
   },
 };

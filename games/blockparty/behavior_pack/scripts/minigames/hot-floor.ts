@@ -5,13 +5,15 @@
 // the color after a moment's reaction, now and then a wrong one. A bot off the color when the tiles
 // go is out by the tile it stood on, not by waiting to see it fall: in the user's first games no bot
 // ever dropped (two Hot Floors, the three bots tied first both times).
+// The round and its color show top right for everyone (everyone needs the color), and the countdown
+// to the drop top left; nobody sees who's still in.
 // Its arena map (arenas.ts) marks the Floor box: the tiles go in its lowest layer, as many 3 x 3
 // tiles as fit each way from its lowest corner (at least 2 each way). Its spawns stand on the floor.
 import { system, type Dimension, type Vector3 } from "@minecraft/server";
 import { BOT_WALK, isPlayer, stepToward, thinkTicks, type Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { botPace, botSlip, botWait } from "./common.ts";
-import { at, fill, inOrder, secondsText, spread, testField, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { at, fill, inOrder, spread, testField, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 const COLORS = [
   { block: "minecraft:red_concrete", name: "§cRed" },
@@ -123,15 +125,15 @@ export const HOT_FLOOR: MinigameDef = {
     let round = 0;
     /** Bots that stood off the color when the tiles went, by key. */
     const dropping = new Set<string>();
-    const fell = (who: Who, said: boolean) => {
+    const fell = (who: Who) => {
       fellIn.set(who.key, round);
+      play.tell(who, "You fell!");
       play.out(who);
-      if (said) play.say(`${who.name} fell.`);
     };
     const checkFalls = () => {
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
-        if (!body || body.location.y < floorY - 1.5) fell(who, body !== undefined);
+        if (!body || body.location.y < floorY - 1.5) fell(who);
       }
     };
     for (round = 1; round <= MAX_ROUNDS; round++) {
@@ -175,10 +177,11 @@ export const HOT_FLOOR: MinigameDef = {
             if (!tile || colors[tile[0] * tiles.along + tile[1]] !== color) dropping.add(who.key);
           }
         }
-        if (tick === countdown + BOT_DROP) for (const who of play.inPlay()) if (dropping.has(who.key)) fell(who, true);
-        // The round and the color on the action bar line only (the user, 2026-11-18: no notice in the dialogue box).
-        const colorName = COLORS[color].name.slice(2);
-        play.status(tick < countdown ? `Round ${round}: ${colorName} in ${secondsText(countdown - tick)}` : `Round ${round}: ${colorName}`);
+        if (tick === countdown + BOT_DROP) for (const who of play.inPlay()) if (dropping.has(who.key)) fell(who);
+        // The round and the color top right only (the user, 2026-11-18: no notice in the dialogue box), the countdown top left.
+        if (tick === 0) play.status(`Round ${round}: ${COLORS[color].name.slice(2)}`);
+        if (tick < countdown && (tick === 0 || (countdown - tick) % 5 === 0)) play.clock(countdown - tick);
+        if (tick === countdown) play.clock(undefined);
         for (const who of play.inPlay()) {
           const target = targets.get(who.key);
           if (target && system.currentTick >= target.from) stepToward(who.body, target.at, botPace(play, BOT_WALK));

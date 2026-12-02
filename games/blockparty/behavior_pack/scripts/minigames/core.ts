@@ -2,11 +2,13 @@
 // hearts, must break the Core (hits on it). The three defenders, each with a few hearts and back at
 // their spawn a moment after going down, fight the raider off. Real damage. The raider wins by
 // breaking the Core; the defenders by taking the raider down or holding until time. Bots: the raider
-// heads for the core and fights back when a defender is close; defenders chase the raider.
+// heads for the core and fights back when a defender is close; defenders chase the raider. The time
+// shows top left and the raider's own hits on the Core top right; nothing else shows who's ahead (the
+// user, 2026-11-27).
 import { world } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botArm, botFace, botStep, botWait, clock, everyTick, flat, Hearts, isPlayer, item, moveTo, now, onPlan, setBlock, wear } from "./common.ts";
+import { botArm, botFace, botStep, botWait, everyTick, flat, Hearts, isPlayer, item, moveTo, now, onPlan, setBlock, wear } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 const CORE_BLOCK = "minecraft:beacon";
@@ -83,8 +85,10 @@ export const CORE: MinigameDef = {
       wear(who, { chest: "minecraft:leather_chestplate" });
       hearts.setMax(who, 10);
     }
+    play.score(raider, `Core hits 0 of ${needed}`);
     const hitCore = () => {
       coreHits++;
+      play.score(raider, `Core hits ${coreHits} of ${needed}`);
       dimension.playSound("random.anvil_land", coreAt, { volume: 0.6, pitch: 1 + coreHits / needed });
       if (coreHits >= needed) {
         setBlock(dimension, coreBlock, "minecraft:air");
@@ -119,7 +123,7 @@ export const CORE: MinigameDef = {
         if (!body || isPlayer(body) || resting.has(who.key) || !raiderBody) continue;
         if (!hearts.botSwing(who, [raider], 3, down)) botStep(play, who, raiderBody.location, 0.22, 1.8);
       }
-      if (tick % 5 === 0) play.status(`Core ${needed - coreHits} hits left  ${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
       return raiderDown || coreHits >= needed;
     });
     return { winner: coreHits >= needed && !raiderDown ? 0 : 1 };

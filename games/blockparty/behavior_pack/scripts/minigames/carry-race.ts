@@ -4,12 +4,12 @@
 // Straight and Back (a use shows that word on the walker's own line, with a sound). First team to the
 // Finish wins; at time, the team nearer the Finish wins. The rider rides the walker with the players
 // pack (private_packs/players) when both are players and it's installed; otherwise the game keeps
-// the rider over the walker's head itself. Bots: a walker takes the maze's shortest way; a rider calls
-// the next turn.
+// the rider over the walker's head itself. The time left shows top left. Bots: a walker takes the
+// maze's shortest way; a rider calls the next turn.
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botArm, botWait, botWalkTo, clock, everyTick, flat, inside, isPlayer, item, onPlan, tilesOf, walkPath, yawToward } from "./common.ts";
+import { BOT_WALK, botArm, botWait, botWalkTo, everyTick, flat, inside, isPlayer, item, onPlan, tilesOf, walkPath, yawToward } from "./common.ts";
 import { middleOf, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 const CALLS = ["Left", "Right", "Straight", "Back"] as const;
@@ -131,7 +131,7 @@ export const CARRY_RACE: MinigameDef = {
         }
         if (!isPlayer(body)) botWalkTo(play, walker, floor, standY, target, paths, BOT_WALK * 0.8);
       });
-      if (tick % 5 === 0) play.status(`${sides.map((side, s) => `${side.map((who) => who.name).join("+")}`).join("  vs  ")}  ${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
       return winner !== undefined;
     });
     if (winner !== undefined) return { winner };

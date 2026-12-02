@@ -4,8 +4,10 @@
 // little faster. When it blows the holder is out, anyone within the Out distance too, and anyone
 // further in the blast loses hearts (more the closer) and is thrown back. A new TNT then goes to a
 // random player still in. When 2 are left it's over: more health wins, equal health ties. A game
-// that starts with 2 ends at the first blast. The rest place by when they went out. Bots: the holder
-// chases the nearest player; the others keep away from it.
+// that starts with 2 ends at the first blast. The rest place by when they went out. Nothing on screen
+// says who has it or who's left (the user, 2026-11-27: nobody sees who's winning): the holder is told,
+// the smoke shows the rest, and a player a blast hurt sees their own hearts top right. Bots: the
+// holder chases the nearest player; the others keep away from it.
 import { EntityComponentTypes, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { BOT_RUN, BOT_WALK, botArm, botHold, botLook, botStep, everyTick, flat, isPlayer, item, nearestOf, now, onPlan, pick, placesBy } from "./common.ts";
@@ -144,7 +146,6 @@ export const HOT_TNT: MinigameDef = {
             if (flat(me.location, body.location) < 7) botStep(play, who, clamp, BOT_WALK, 0.5);
           }
         }
-        if (tick % 5 === 0) play.status(`${holder ? `${holder.name} has it` : ""}  ${play.inPlay().length} left`);
       });
       if (scope.disposed || !holder) break;
       // The blast.
@@ -167,6 +168,7 @@ export const HOT_TNT: MinigameDef = {
         } else if (gap <= blastRadius) {
           const share = 1 - (gap - killRadius) / (blastRadius - killRadius);
           setHealth(who, healthOf(who) - Math.max(1, Math.round(blastHearts * share)));
+          play.score(who, `Hearts ${Math.max(0.5, Math.ceil(healthOf(who)) / 2)}`);
           play.push(who, center, 1 + share * 1.5);
         }
       }

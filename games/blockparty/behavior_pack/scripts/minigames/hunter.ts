@@ -1,9 +1,9 @@
 // Hunter (1v3, a small version of the plan's Hunter vs. Runners): the runners start at one end, the
 // hunter in the middle, who waits 2 seconds after Go. A runner the hunter hits is caught and out; a
 // runner who reaches the goal is safe. The runners win if at least half of them (2 of 3, 1 of 2) get
-// to the goal before the time runs out; otherwise the hunter wins. A bot hunter catches whoever it
-// gets close to; bot runners head for the goal, swerving away from the hunter when it's near and
-// ahead of them.
+// to the goal before the time runs out; otherwise the hunter wins. The time left shows top left. A
+// bot hunter catches whoever it gets close to; bot runners head for the goal, swerving away from the
+// hunter when it's near and ahead of them.
 // Its arena map (arenas.ts) marks the Hunter spawn, 3 Runner spawns (1v2 uses the first 2) and the
 // Goal box (a runner standing over it is home). Its test arena is a walled field with a gold goal at
 // the far end.
@@ -11,7 +11,7 @@ import { world, type Entity, type Vector3 } from "@minecraft/server";
 import { BOT_RUN, BOT_WALK, isPlayer, stepBot, stepToward, thinkTicks, type Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { botArm, botLook, botPace, botWait } from "./common.ts";
-import { at, fill, middleOf, over, secondsText, spread, testField, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { at, fill, middleOf, over, spread, testField, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 
 /** The test arena: length (x) and width (z) inside the walls, and where the gold starts from the near end. */
 const LENGTH = 40;
@@ -139,11 +139,10 @@ export const HUNTER: MinigameDef = {
         if (!body || isPlayer(body) || safe.has(who.key) || caught.has(who.key) || tick < (starts.get(who.key) ?? 0)) continue;
         stepToward(body, runnerTarget(body.location, goalMiddle, hunterBody?.location, lane.get(who.key) ?? 1, field), botPace(play, RUNNER_SPEED), 0.1);
       }
-      if (tick % 5 === 0) play.status(`Home ${safe.size} of ${needed}, ${secondsText(PLAY_TICKS - tick)}`);
+      if (tick % 5 === 0) play.clock(PLAY_TICKS - tick);
       await scope.wait(1);
     }
     const home = [...safe].filter((key) => runnerKeys.has(key)).length;
-    play.say(`${home} of ${runners.length} runners got home.`);
     return { winner: home >= needed ? 1 : 0 };
   },
 };

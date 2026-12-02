@@ -1,11 +1,11 @@
 // Climb the Ladder (FFA; docs/plans/block-party-minigames.md): a tall wall of ladders. Everyone
 // climbs; hit the others to knock them off (a push out from the wall). A fall lands you at the bottom
 // to climb again (no fall damage). First to the Top wins; at time the rest place by how high they
-// got. Bots climb the column in front of their spawn (moved up by script while they're in a ladder)
-// and hit anyone in reach.
+// got. The time left shows top left; nobody sees who's highest. Bots climb the column in front of
+// their spawn (moved up by script while they're in a ladder) and hit anyone in reach.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botBrawl, botPace, botStep, clock, everyTick, isPlayer, moveBot, onPlan, placesBy } from "./common.ts";
+import { BOT_WALK, blockId, botBrawl, botPace, botStep, everyTick, isPlayer, moveBot, onPlan, placesBy } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** A bot's climb, blocks a tick (a player's is about 0.12; a Medium bot's: botPace). */
@@ -66,7 +66,7 @@ export const LADDER: MinigameDef = {
         if (height > (best.get(who.key) ?? 0)) best.set(who.key, height);
         if (over(top, body.location, 0, 2) && body.location.y >= top.min.y + 0.9) {
           finished.push(who.key);
-          play.say(`${who.name} reached the top${finished.length === 1 ? " first" : ""}.`);
+          play.tell(who, "You reached the top!", 40);
           continue;
         }
         if (isPlayer(body)) continue;
@@ -80,7 +80,7 @@ export const LADDER: MinigameDef = {
         else if (inLadder) moveBot(body, 0, botPace(play, BOT_CLIMB), 0);
         else if (column) botStep(play, who, column, BOT_WALK, 0.2);
       }
-      if (tick % 5 === 0) play.status(`${everyone.map((who) => `${who.name} ${Math.floor(best.get(who.key) ?? 0)}`).join("  ")}  ${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
       return finished.length >= play.inPlay().length;
     });
     const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));

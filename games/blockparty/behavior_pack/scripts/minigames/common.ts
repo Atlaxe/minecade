@@ -12,6 +12,7 @@
 import { BlockPermutation, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, setPose, stepBot, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
+import { dyedLeather, dyeName, type LeatherPiece } from "@minecade/minigame-core/config";
 import { TEST_ARENAS, layTestArena, testArenaCopies, testArenaField } from "./test-arenas.ts";
 import { middleOf, secondsText, type Field, type MinigameDef, type Play, type Spot, type WorldBox } from "./kit.ts";
 
@@ -282,11 +283,8 @@ export function botFace(body: Entity, at: Vector3): void {
 
 /** Whether a body is on the ground (a bot's fall has stopped, a player's on ground). */
 export function grounded(body: Entity): boolean {
-  try {
-    return isPlayer(body) ? body.isOnGround : Math.abs(body.getVelocity().y) < 0.01;
-  } catch {
-    return false;
-  }
+  // A bot's vertical speed never reads 0 on the ground (gravity's pull is read back each tick), so it's standing()'s test.
+  return standing(body);
 }
 
 /** A bot's jump, if it's on the ground. */
@@ -514,6 +512,209 @@ export function botRun(play: Play, who: Who, target: Vector3, speed = BOT_WALK, 
   return false;
 }
 
+/** Blocks with no ground to stand on and nothing to bump into: liquids, plants, rails, torches, signs, ladders. */
+const WALK_THROUGH = /water|lava|bubble_column|rail|_grass$|fern|flower|tulip|dandelion|poppy|orchid|allium|bluet|daisy|lily_of_the_valley|sapling|torch|redstone_wire|button|lever|sign|vine|ladder|pressure_plate|light_block|structure_void|web|snow_layer|deadbush|seagrass|kelp/;
+const LIQUID = /water|lava|bubble_column/;
+
+/** Whether a block (by id) is walked through: air, a liquid, a plant, a rail; "" (unloaded) too. */
+export function walkThrough(id: string): boolean {
+  return id === "" || id === "minecraft:air" || WALK_THROUGH.test(id);
+}
+
+/** Where under a body its feet are looked for ground (it's 0.6 across). */
+const FEET = [
+  [0, 0],
+  [0.25, 0.25],
+  [-0.25, 0.25],
+  [0.25, -0.25],
+  [-0.25, -0.25],
+] as const;
+
+/**
+ * Whether a body stands on the ground: a player's isOnGround; a bot not on its way up, on the
+ * ground by its isOnGround or with a block right under its feet.
+ */
+export function standing(body: Entity): boolean {
+  try {
+    if (isPlayer(body)) return body.isOnGround;
+    if (body.getVelocity().y > 0.01) return false;
+    if (body.isOnGround) return true;
+    const { x, y, z } = body.location;
+    if (y - Math.floor(y) > 0.06) return false;
+    return FEET.some(([ox, oz]) => !walkThrough(blockId(body.dimension, { x: x + ox, y: y - 0.06, z: z + oz })));
+  } catch {
+    return false;
+  }
+}
+
+/** A jump's speed up (a player's, as hop() gives a bot), and gravity and drag on it each tick. */
+const JUMP_UP = 0.42;
+const GRAVITY = 0.08;
+const DRAG = 0.98;
+
+/**
+ * Ticks a jump is in the air when it lands `dy` blocks over where it took off (under it when less
+ * than 0), counting the tick it lands in; undefined when a jump doesn't get that high.
+ */
+export function jumpTicks(dy: number): number | undefined {
+  if (dy > 1.2) return undefined;
+  let y = 0;
+  let vy = JUMP_UP;
+  for (let tick = 1; tick <= 80; tick++) {
+    y += vy;
+    vy = (vy - GRAVITY) * DRAG;
+    if (vy < 0 && y <= dy) return tick;
+  }
+  return undefined;
+}
+
+/** Bots in the air on a jump of botLeap's, by body id: each tick's step (the way and speed it jumped) and the tick it jumped. */
+const flights = new Map<string, { x: number; z: number; at: number }>();
+
+/**
+ * A bot on a jump of botLeap's keeps the way and speed it jumped at until it lands, as a player's
+ * jump does. True while it's in the air (it has moved this tick); false once it's down, or when it
+ * never jumped.
+ */
+export function botFlying(play: Play, who: Who): boolean {
+  const body = play.bodyOf(who);
+  if (!body || isPlayer(body)) return false;
+  const flight = flights.get(body.id);
+  if (!flight) return false;
+  const age = system.currentTick - flight.at;
+  if ((age >= 3 && standing(body)) || age > 60 || play.pushed(who)) {
+    flights.delete(body.id);
+    return false;
+  }
+  stepBot(body, flight.x, flight.z);
+  return true;
+}
+
+/**
+ * A bot standing jumps to come down on `to` (where its feet land), as a player jumps: a jump's
+ * height, at the speed that lands it there, then that way and speed until it's down (botFlying, each
+ * tick after). No faster than `maxSpeed` (a sprint, whatever its level: anyone can sprint jump).
+ * False when it isn't standing, or `to` is out of a jump's reach.
+ */
+export function botLeap(play: Play, who: Who, to: Vector3, maxSpeed = BOT_RUN): boolean {
+  const body = play.bodyOf(who);
+  if (!body || isPlayer(body) || play.pushed(who) || !standing(body)) return false;
+  const at = body.location;
+  const ticks = jumpTicks(to.y - at.y);
+  if (ticks === undefined) return false;
+  const x = (to.x - at.x) / ticks;
+  const z = (to.z - at.z) / ticks;
+  if (Math.hypot(x, z) > maxSpeed * 1.001) return false;
+  flights.set(body.id, { x, z, at: system.currentTick });
+  stepBot(body, x, z, 1);
+  return true;
+}
+
+/**
+ * The ground at a column, by where a body's feet are: 1 a block up (with room over it), 0 level, -1
+ * and -2 down; undefined for a gap (nothing, or water or lava, within 2 down), null for a wall.
+ */
+function groundLevel(dimension: Dimension, x: number, z: number, feet: number): number | null | undefined {
+  const id = (dy: number) => blockId(dimension, { x, y: feet + dy, z });
+  const level = id(0.5);
+  if (!walkThrough(level)) return !/fence|_wall$|border_block/.test(level) && walkThrough(id(1.5)) && walkThrough(id(2.5)) ? 1 : null;
+  if (LIQUID.test(level)) return undefined;
+  for (const down of [0, 1, 2]) {
+    const under = id(-0.5 - down);
+    if (!walkThrough(under)) return -down;
+    if (LIQUID.test(under)) return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Where a bot at `at` lands a jump the way (`wx`, `wz`): onto the first ground past the gap, toward
+ * its middle (at least a little onto it, at most a block), within a jump's reach at `maxSpeed`.
+ */
+function landingAlong(dimension: Dimension, at: Vector3, wx: number, wz: number, maxSpeed: number): Vector3 | undefined {
+  const reach = maxSpeed * (jumpTicks(-2) ?? 15);
+  let first: { d: number; level: number } | undefined;
+  let last = 0;
+  for (let d = 0.5; d <= reach; d += 0.1) {
+    const level = groundLevel(dimension, at.x + wx * d, at.z + wz * d, at.y);
+    if (level === null) break;
+    if (!first) {
+      if (level !== undefined) first = { d, level };
+      last = d;
+      continue;
+    }
+    if (level !== first.level || d > first.d + 1.5) break;
+    last = d;
+  }
+  if (!first) return undefined;
+  const ticks = jumpTicks(first.level);
+  if (ticks === undefined) return undefined;
+  let aim = Math.max(first.d + 0.3, Math.min((first.d + last) / 2, first.d + 1));
+  if (aim / ticks > maxSpeed) aim = first.d + 0.1;
+  if (aim / ticks > maxSpeed) return undefined;
+  return { x: at.x + wx * aim, y: at.y + first.level, z: at.z + wz * aim };
+}
+
+/** Degrees off its way a bot at a gap looks for somewhere to jump to, its own way first. */
+const JUMP_FAN = [0, 20, -20, 40, -40, 60, -60, 80, -80];
+/** Bots waiting at an edge with nowhere to jump, by body id: the tick they look again. */
+const edgeWait = new Map<string, number>();
+
+/**
+ * A bot running a parkour course's tick, as a player runs one: toward `target` at `speed` (a Medium
+ * bot's: botPace), hopping up a step, and at the edge of a gap jumping it (botLeap) onto the nearest
+ * ground ahead, or a little to a side when that's closer to `target`; with nowhere to jump it waits at
+ * the edge (a gap that comes back, a trap's floor, is looked at again every few ticks). A jump now and
+ * then falls short, more often for a weaker bot (botSlip). True once it's within `near` of `target`.
+ */
+export function botParkour(play: Play, who: Who, target: Vector3, speed = BOT_WALK, near = 0.5): boolean {
+  const body = play.bodyOf(who);
+  if (!body || isPlayer(body) || play.pushed(who) || botFlying(play, who)) return false;
+  const at = body.location;
+  const dx = target.x - at.x;
+  const dz = target.z - at.z;
+  const gap = Math.hypot(dx, dz);
+  if (gap <= near) {
+    stepBot(body, 0, 0);
+    return true;
+  }
+  const ux = dx / gap;
+  const uz = dz / gap;
+  const step = Math.min(botPace(play, speed), gap);
+  // Off the ground (walked off, or a push's end): it steers as it falls.
+  if (!standing(body)) {
+    stepBot(body, ux * step, uz * step);
+    return false;
+  }
+  const { dimension } = play;
+  const front = groundLevel(dimension, at.x + ux * 0.55, at.z + uz * 0.55, at.y);
+  if (front === 1 || front === null) {
+    // A step: hop up it. A wall: push on, sliding along it.
+    stepBot(body, ux * step, uz * step, front === 1 ? 1 : 0);
+    return false;
+  }
+  const ahead = groundLevel(dimension, at.x + ux * (step + 0.1), at.z + uz * (step + 0.1), at.y);
+  if (ahead === 0 || ahead === -1) {
+    stepBot(body, ux * step, uz * step);
+    return false;
+  }
+  // A gap at its feet: jump it, or wait at the edge.
+  if ((edgeWait.get(body.id) ?? 0) <= system.currentTick) {
+    for (const turn of JUMP_FAN) {
+      const rad = (turn * Math.PI) / 180;
+      const wx = ux * Math.cos(rad) - uz * Math.sin(rad);
+      const wz = ux * Math.sin(rad) + uz * Math.cos(rad);
+      let to = landingAlong(dimension, at, wx, wz, BOT_RUN);
+      if (!to || (turn !== 0 && flat(to, target) > gap - 0.5)) continue;
+      if (play.random() < botSlip(play, 0.03)) to = { x: at.x + (to.x - at.x) * 0.75, y: to.y, z: at.z + (to.z - at.z) * 0.75 };
+      if (botLeap(play, who, to)) return false;
+    }
+    edgeWait.set(body.id, system.currentTick + 5);
+  }
+  stepBot(body, 0, 0);
+  return false;
+}
+
 /** A hand item's hit on a bot, in half hearts (a bot's hearts are the script's: bots take no vanilla hits). */
 function hitDamage(itemId: string | undefined): number {
   if (!itemId) return 1;
@@ -675,6 +876,25 @@ export function wear(who: Who, armor: Armor): void {
   } catch {
     // gone
   }
+}
+
+/**
+ * A team's leather armor in its color, for wear(): the shared armor pack's pieces in the team's dye
+ * (dyedLeather, from its § color), since a script can't dye vanilla leather; vanilla leather on a
+ * server without the pack.
+ */
+export function teamLeather(teamColor: string): Armor {
+  const dye = dyeName(teamColor);
+  const piece = (name: LeatherPiece): string => {
+    const id = dyedLeather(name, dye);
+    try {
+      new ItemStack(id);
+      return id;
+    } catch {
+      return `minecraft:leather_${name}`;
+    }
+  };
+  return { head: piece("helmet"), chest: piece("chestplate"), legs: piece("leggings"), feet: piece("boots") };
 }
 
 /** One of a list by weight. */

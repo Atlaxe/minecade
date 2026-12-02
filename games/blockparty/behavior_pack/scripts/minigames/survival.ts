@@ -4,12 +4,15 @@
 // closes in toward the middle, and outside it costs a heart a second. Last one standing wins; at time
 // the rest place by hearts left. The game places a chest at each Chests point and fills it from
 // games/blockparty/minigames/survival.json (Middle ones with the better loot). Bots go to the
-// nearest chest not yet opened (and get its best weapon's hit), then fight the nearest player.
+// nearest chest not yet opened (and get its best weapon's hit), then fight the nearest player. The
+// clock top left counts down the no-fighting moments (the line top right says so meanwhile), then the
+// game's time; the border's start is said in the dialogue box, and anyone outside it is told so.
+// Nothing shows who's left (the user, 2026-11-27: nobody sees who's winning).
 import { BlockPermutation, ItemStack, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/survival.json";
 import { MARKUP } from "./arenas.ts";
-import { blockAt, botStep, byWeight, clock, everyTick, flat, Hearts, isPlayer, nearestOf, onPlan, placesByOut, sideMap } from "./common.ts";
+import { blockAt, botStep, byWeight, everyTick, flat, Hearts, isPlayer, nearestOf, onPlan, placesByOut, sideMap } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 
 type Loot = { id: string; amount?: number; weight?: number };
@@ -94,13 +97,20 @@ export const SURVIVAL: MinigameDef = {
     const botLoot = new Map<string, string[]>();
     const foesOf = (who: Who) => play.inPlay().filter((one) => sideOf.get(one.key) !== sideOf.get(who.key));
     const sidesLeft = () => new Set(play.inPlay().map((who) => sideOf.get(who.key))).size;
-    if (grace > 0) play.notice(`No fighting for ${Math.round(grace / 20)} seconds: grab what you can!`);
+    if (grace > 0) {
+      play.notice(`No fighting for ${Math.round(grace / 20)} seconds: grab what you can!`);
+      play.status("No fighting yet");
+    }
     await everyTick(play, total, (t) => {
       tick = t;
       if (t === grace) {
         play.hits("real");
-        if (grace > 0) play.notice("Fight!");
+        if (grace > 0) {
+          play.notice("Fight!");
+          play.status("");
+        }
       }
+      if (t === borderStart && borderStart > 0) play.notice("The border is closing in!");
       // The border: from the arena's edge to its end size, over the time after it starts closing.
       const radius = t < borderStart ? startRadius : startRadius - ((startRadius - borderEnd) * Math.min(1, (t - borderStart) / Math.max(1, total - borderStart)));
       if (t >= borderStart && t % BORDER_SHOW === 0) {
@@ -116,7 +126,10 @@ export const SURVIVAL: MinigameDef = {
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         if (!body) continue;
-        if (t >= borderStart && t % BORDER_HURT === 0 && flat(body.location, middle) > radius) hearts.hurt(who, 2, undefined, "border", (one) => out(one, "was caught by the border"));
+        if (t >= borderStart && t % BORDER_HURT === 0 && flat(body.location, middle) > radius) {
+          hearts.hurt(who, 2, undefined, "border", (one) => out(one, "was caught by the border"));
+          play.tell(who, "Outside the border! Get back in.", BORDER_HURT + 5);
+        }
         if (isPlayer(body)) continue;
         // A bot: chests first, then the fight (always back inside the border).
         const loot = botLoot.get(who.key) ?? [];
@@ -133,7 +146,7 @@ export const SURVIVAL: MinigameDef = {
         const target: Vector3 = flat(body.location, middle) > radius - 1 ? middle : (foe?.body.location ?? middle);
         botStep(play, who, target, 0.22, 1.8);
       }
-      if (t % 5 === 0) play.status(`${play.inPlay().length} left  ${t < grace ? `fight in ${clock(grace - t)}` : clock(total - t)}`);
+      if (t % 5 === 0) play.clock(t < grace ? grace - t : total - t);
       return everyone.length > 1 ? sidesLeft() <= 1 : play.inPlay().length === 0;
     });
     // The chests go with the arena; empty them so nothing spills.

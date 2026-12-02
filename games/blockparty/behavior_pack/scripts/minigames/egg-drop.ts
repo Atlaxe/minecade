@@ -1,11 +1,12 @@
 // Egg Drop (FFA; docs/plans/block-party-minigames.md): eggs drift down over the drop area, slowly,
 // each with a shadow under it; catch them before they land by walking into them. Rare ones count
 // more: a brown egg 2 (a smoke trail) and a blue egg 3 (a flame trail). An egg that lands breaks with
-// a splat. Most points wins. The eggs are vanilla's thrown egg moved down by script at the fall speed
-// (taken away before it lands, so no chicks hatch). Bots run to the nearest egg's landing spot.
+// a splat. Most points wins. Each player sees their own points top right, the time left top left.
+// The eggs are vanilla's thrown egg moved down by script at the fall speed (taken away before it
+// lands, so no chicks hatch). Bots run to the nearest egg's landing spot.
 import { world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, blockId, botLook, botStep, clock, everyTick, flat, onPlan, placesBy, removeEntity, spawnIn } from "./common.ts";
+import { BOT_RUN, blockId, botLook, botStep, everyTick, flat, onPlan, placesBy, removeEntity, spawnIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 interface Egg {
@@ -47,6 +48,7 @@ export const EGG_DROP: MinigameDef = {
     const fall = play.setting("eggSpeed") / 20;
     const rare = play.setting("rareShare") / 100;
     const points = new Map(everyone.map((who) => [who.key, 0]));
+    for (const who of everyone) play.score(who, "Points 0");
     const eggs: Egg[] = [];
     const landing = (x: number, z: number): number => {
       for (let y = drop.max.y - 1; y >= drop.min.y - 1; y--) if (blockId(dimension, { x, y, z }) !== "minecraft:air") return y + 1;
@@ -56,8 +58,9 @@ export const EGG_DROP: MinigameDef = {
       if (!eggs.includes(egg)) return;
       eggs.splice(eggs.indexOf(egg), 1);
       removeEntity(egg.entity);
-      points.set(who.key, (points.get(who.key) ?? 0) + egg.points);
-      play.tell(who, `+${egg.points}`, 20);
+      const sum = (points.get(who.key) ?? 0) + egg.points;
+      points.set(who.key, sum);
+      play.score(who, `Points ${sum}`);
       dimension.playSound("random.pop", egg.at);
     };
     // An egg that touches a player first is a catch too.
@@ -69,6 +72,7 @@ export const EGG_DROP: MinigameDef = {
     });
     let owed = 0;
     await everyTick(play, total, (tick) => {
+      if (tick % 5 === 0) play.clock(total - tick);
       owed += rate;
       while (owed >= 1) {
         owed--;
@@ -133,7 +137,6 @@ export const EGG_DROP: MinigameDef = {
           if (best.entity?.isValid) botLook(play, who, best.entity.location);
         }
       }
-      if (tick % 5 === 0) play.status(`${everyone.map((who) => `${who.name} ${points.get(who.key)}`).join("  ")}  ${clock(total - tick)}`);
     });
     for (const egg of eggs) removeEntity(egg.entity);
     return { places: placesBy(everyone.map((who) => who.key), (key) => points.get(key) ?? 0) };

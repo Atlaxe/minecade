@@ -1,10 +1,11 @@
 // TNT Run (FFA; docs/plans/block-party-minigames.md): every floor block a player steps on vanishes a
 // moment after. Layers under it catch a fall; below the last (Kill Y), a player is out. Last one in
 // wins; the rest place by when they fell. The blocks under all four corners of a player's feet go,
-// so edges hold nobody up. Bots keep walking toward blocks nobody has stepped on.
+// so edges hold nobody up. Bots keep walking toward blocks nobody has stepped on. The time left shows
+// top left; nobody sees how many are left.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botStep, clock, everyTick, fellOut, inside, onPlan, placesByOut, setBlock } from "./common.ts";
+import { BOT_WALK, blockId, botStep, everyTick, fellOut, inside, onPlan, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** How far from a player's middle their feet's corners reach. */
@@ -64,8 +65,8 @@ export const TNT_RUN: MinigameDef = {
         const at = body.location;
         if (fellOut(field, body, bottom, 1)) {
           outAt.set(who.key, tick);
+          play.tell(who, "You fell!");
           play.out(who);
-          play.say(`${who.name} fell.`);
           continue;
         }
         // The blocks under each corner of their feet go a moment after.
@@ -92,7 +93,7 @@ export const TNT_RUN: MinigameDef = {
         const [x, y, z] = key.split(",").map(Number);
         setBlock(dimension, { x, y, z }, "minecraft:air");
       }
-      if (tick % 5 === 0) play.status(`${play.inPlay().length} left  ${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
       return everyone.length > 1 ? play.inPlay().length <= 1 : play.inPlay().length === 0;
     });
     return { places: placesByOut(everyone.map((who) => who.key), outAt) };

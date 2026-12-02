@@ -1,6 +1,7 @@
 // Co-op Painters (2v2): a floor to paint. Every block of it a player walks over takes their team's
 // color, Red or Blue, and the team with the most floor when time runs out wins. Bots head for floor
-// that isn't their color yet, the nearest of a few spots they look at.
+// that isn't their color yet, the nearest of a few spots they look at. The time left (its Time
+// setting) shows top left; nobody sees the teams' counts while it plays.
 // Its arena map (arenas.ts) marks the Floor box (its lowest layer is what gets painted: build it
 // in any one block, flat) and Red and Blue team spawns, 2 each. Its test arena is a white floor
 // inside a low glass wall.
@@ -8,7 +9,7 @@ import type { Vector3 } from "@minecraft/server";
 import { BOT_WALK, isPlayer, stepToward } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { botPace } from "./common.ts";
-import { at, fill, secondsText, spread, testField, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { at, fill, spread, testField, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 
 /** The test arena: the floor's width each way, its corner from the arena's, and its height. */
 const FLOOR = 20;
@@ -20,7 +21,6 @@ const TEAMS = [
   { block: "minecraft:red_concrete", name: "§cRed" },
   { block: "minecraft:blue_concrete", name: "§9Blue" },
 ] as const;
-const PLAY_TICKS = 600;
 /** Spots a bot looks at before picking where to paint next. */
 const LOOKS = 6;
 
@@ -68,6 +68,7 @@ export const PAINTERS: MinigameDef = {
     const z0 = floor.min.z;
     const width = floor.max.x - x0 + 1;
     const depth = floor.max.z - z0 + 1;
+    const total = play.setting("playTime") * 20;
     // One notice for everyone (no titles): who paints for which team.
     play.notice(`Paint!\n${sides.map((members, side) => `${TEAMS[side].name}§r: ${members.map((who) => who.name).join(" and ")}`).join("   ")}`);
     /** Each floor block's team (by x * depth + z), -1 while unpainted. */
@@ -88,7 +89,7 @@ export const PAINTERS: MinigameDef = {
       targets.set(key, spot);
       return spot;
     };
-    for (let tick = 0; tick < PLAY_TICKS && !scope.disposed; tick++) {
+    for (let tick = 0; tick < total && !scope.disposed; tick++) {
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         const side = sideOf.get(who.key);
@@ -111,10 +112,9 @@ export const PAINTERS: MinigameDef = {
           // unloaded
         }
       }
-      if (tick % 5 === 0) play.status(`${TEAMS[0].name} ${counts[0]}  ${TEAMS[1].name} ${counts[1]}  §f${secondsText(PLAY_TICKS - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
       await scope.wait(1);
     }
-    play.say(`Red painted ${counts[0]} blocks, Blue ${counts[1]}.`);
     return { winner: counts[0] === counts[1] ? undefined : counts[0] > counts[1] ? 0 : 1 };
   },
 };

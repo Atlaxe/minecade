@@ -2,12 +2,16 @@
 // lead and cross a parkour course, each team on its own copy; when one falls (Kill Y), both go back
 // to their last checkpoint. First team with both over the Finish wins; at time the team further along
 // wins, and equal is a draw. The lead is the players pack's (private_packs/players) between two
-// players; without it, or with a bot, the game pulls the further one back past 5 blocks. Bots hop
-// along the course from checkpoint to checkpoint.
+// players; without it, or with a bot, a player further along than 5 blocks is tugged back toward their
+// teammate, and a bot that far ahead waits. The time left shows top left, and each player sees their
+// own team's checkpoints top right. Bots run the course from checkpoint to checkpoint as players do
+// (common.ts, botParkour: jumping its gaps), sprinting to catch up when their teammate is ahead.
+// The tug was a push once (play.push): a bot's push is an impulse up as well as along, and with it
+// every tick a bot rose into the sky (the user, 2026-11-27: bots "not visible").
 import type { Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botRun, clock, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, tilesOf } from "./common.ts";
+import { BOT_RUN, BOT_WALK, botFlying, botParkour, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, tilesOf } from "./common.ts";
 import { middleOf, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** How far apart the lead lets teammates get. */
@@ -67,14 +71,20 @@ export const PARKOUR: MinigameDef = {
     const done = sides.map(() => new Set<string>());
     const tied = sides.map((side) => side.length === 2 && leash(side[1], side[0]));
     scope.add(() => sides.flat().forEach(unleash));
-    const restart = (s: number) => {
+    /** Until when each team is being put back; its bots go a tick after its players (bots.ts: a body teleported in the same tick as a player can drop off that player's screen). */
+    const restarting = sides.map(() => 0);
+    const restart = (s: number, tick: number) => {
+      restarting[s] = tick + 3;
       const course = courses[s];
       const checkpoint = course.regions(MARKUP.checkpoints)[reached[s]];
       sides[s].forEach((who, i) => {
         const spot = checkpoint ? { ...middleOf(checkpoint), x: middleOf(checkpoint).x + (i === 0 ? -0.6 : 0.6) } : (course.spawns[i] ?? course.spawns[0]);
-        moveTo(who, play.bodyOf(who), spot);
+        if (who.player) moveTo(who, play.bodyOf(who), spot);
+        else scope.timeout(() => moveTo(who, play.bodyOf(who), spot), 1);
       });
     };
+    /** Each team's checkpoints as its players last saw them top right. */
+    const shown = sides.map(() => -2);
     let winner: number | undefined;
     await everyTick(play, total, (tick) => {
       sides.forEach((side, s) => {
@@ -82,9 +92,10 @@ export const PARKOUR: MinigameDef = {
         const checkpoints = course.regions(MARKUP.checkpoints);
         const finish = course.regions(MARKUP.finish)[0];
         const bodies = side.map((who) => play.bodyOf(who));
+        if (tick < restarting[s]) return;
         // One falls: both back.
         if (bodies.some((body) => body && fellOut(course, body, course.min.y, 3))) {
-          restart(s);
+          restart(s, tick);
           for (const who of side) play.tell(who, "A fall! Back to your checkpoint.", 30);
           return;
         }
@@ -96,24 +107,38 @@ export const PARKOUR: MinigameDef = {
           });
           if (finish && inside(finish, body.location, 0.5)) done[s].add(who.key);
           else done[s].delete(who.key);
-          if (isPlayer(body)) return;
-          // A bot: the next checkpoint, then the Finish, waiting for its teammate past the lead.
+          if (isPlayer(body) || botFlying(play, who)) return;
+          // A bot: the next checkpoint, then the Finish; waiting for its teammate past the lead, running to catch them up.
           const mate = bodies[1 - i];
-          if (mate && flat(mate.location, body.location) > LEAD - 1 && reachedAhead(course, body.location, mate.location)) return;
-          const next = checkpoints[reached[s] + 1] ?? finish;
-          if (next) botRun(play, who, middleOf(next), BOT_WALK * 0.9, 0.4);
-        });
-        // No lead: pull the one ahead back toward the other past the lead's length.
-        if (!tied[s] && bodies.length === 2 && bodies[0] && bodies[1]) {
-          const gap = flat(bodies[0].location, bodies[1].location);
-          if (gap > LEAD) {
-            const lead = bodies[0].location.y >= bodies[1].location.y ? 0 : 1;
-            play.push(side[lead], bodies[1 - lead]!.location, -Math.min(1.2, (gap - LEAD) * 0.3));
+          if (mate && flat(mate.location, body.location) > LEAD - 1 && reachedAhead(course, body.location, mate.location)) {
+            botStop(play, who);
+            return;
           }
+          const behind = mate !== undefined && flat(mate.location, body.location) > 2 && reachedAhead(course, mate.location, body.location);
+          const next = checkpoints[reached[s] + 1] ?? finish;
+          if (next) botParkour(play, who, middleOf(next), behind ? BOT_RUN : BOT_WALK, 0.4);
+        });
+        // No lead: a player too far ahead is tugged back toward their teammate, along the ground (a bot that far ahead waits, above).
+        if (!tied[s] && tick % 4 === 0 && bodies.length === 2 && bodies[0] && bodies[1] && flat(bodies[0].location, bodies[1].location) > LEAD) {
+          const ahead = reachedAhead(course, bodies[0].location, bodies[1].location) ? 0 : 1;
+          const player = side[ahead].player;
+          const from = bodies[ahead]!.location;
+          const to = bodies[1 - ahead]!.location;
+          const gap = flat(from, to);
+          const pull = Math.min(1, (gap - LEAD) * 0.5) / gap;
+          try {
+            if (player?.isOnGround) player.applyKnockback({ x: (to.x - from.x) * pull, z: (to.z - from.z) * pull }, 0);
+          } catch {
+            // gone
+          }
+        }
+        if (shown[s] !== reached[s] && checkpoints.length > 0) {
+          shown[s] = reached[s];
+          for (const who of side) play.score(who, `Checkpoints ${reached[s] + 1} of ${checkpoints.length}`);
         }
         if (done[s].size >= side.length && winner === undefined) winner = s;
       });
-      if (tick % 5 === 0) play.status(`${sides.map((side, s) => `${side.map((who) => who.name).join("+")} ${reached[s] + 1}`).join("  ")}  ${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
       return winner !== undefined;
     });
     if (winner !== undefined) return { winner };

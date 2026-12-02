@@ -129,7 +129,9 @@ The third round, the same day, with the entries and test arenas:
   carts, sheep, farm animals) at the marks its map has.
 - **Team colors** in a 2v2 are Red and Blue (`PAINTER_TEAMS`, to be shared by every 2v2). Team
   armor is `teamArmor` with vanilla leather (packs/armor's dyed pieces), never dyed by a script.
-- **The status line** top right (`play.status`) carries its clock and score.
+- **The HUD:** the time left of a timed minigame shows top left (`play.clock`); a player's own score or
+  progress shows top right in the core's bubble (`play.score`, word first); `play.status` is only for
+  shared information that isn't a score. Nobody sees standings, others' scores or "N left" counts.
 
 ## What every arena map has (built)
 
@@ -409,16 +411,18 @@ one standing wins; the rest place by when they fell (falling together is a tie).
 ### Mob Freeze
 
 Red Light, Green Light. Everyone starts on a line facing a mob at the far end. While it looks away,
-players creep toward it; it turns around after a warning sound, and anyone moving while it watches
-goes back to the start line and starts again (the user). First over the Finish wins; when time runs
+players creep toward it; it turns around after a warning stage (the status reads Go in green, Turning in yellow, Freeze in
+red; the Warden's charging sound and heartbeat play at the warning and it turns slowly over it), and
+anyone moving while it watches goes back to the start line and starts again (the user), at most once
+per look. First over the Finish wins; when time runs
 out, the rest place by how close they got.
 
 - **Marks:** 4 spawns on the start line, facing the mob; **Warden** (point, 1, key `mob`): where it
   stands, facing the players; **Finish** (region, 1): a player over it has made it.
 - **Game settings:** `playTime`, **Time limit**, 30 s (15 to 90); `awayMin` and `awayMax`, **Looks
   away for**, 10 to 40 tenths of a second (5 to 100); `watch`, **Watches for**, 25 tenths (10 to
-  60); `warning`, **Warning before it turns**, 5 tenths (0 to 20); `grace`, **Reaction time**, 3
-  tenths (0 to 10): moving this soon after it turns doesn't count.
+  60); `warning`, **Warning before it turns**, 15 tenths (0 to 30); `grace`, **Reaction time**, 5
+  tenths (0 to 10): moving this soon after it faces them doesn't count.
 - **Spawns:** the Warden (the user), an entity of the game's own on vanilla's Warden model like the
   board's NPCs (the board has a hidden Warden already), turned by script.
 - **Controls:** move, "Creep toward the mob while it looks away"; sprint, "Go faster".
@@ -430,40 +434,37 @@ out, the rest place by how close they got.
 ### Simon Says (with Do the Opposite)
 
 Each player stands on a small fenced pad facing a station of 4 colored blocks. Commands come one at a
-time, each with a short answer time:
+time, each with a short answer time. A command that starts with "Simon says" is to be done; one that
+doesn't is a trap, and doing it costs a life. The actions: hit a color, jump, sneak, spin around
+(270 degrees one way, at least 2.5 seconds), look up and look down; never the same twice in a row.
+Presses in a command's first 4 ticks are ignored.
 
-- **Colors:** "Hit red!", or "Don't hit red!", which means hit one of the other three.
-- **Actions:** "Jump!", "Sneak!", "Spin around!" (a full turn), "Look up!", "Look down!", "Keep
-  moving!" and "Freeze!" (both held for the whole answer time).
-- **Don'ts:** "Don't jump!", "Don't sneak!", "Don't look up!" and the like are traps: doing it is
-  wrong.
-
-A wrong answer, or none to a command that wants one, costs a heart; out at none. The answer time
-shortens as it goes. Last one in wins; the rest place by when they went out.
+A wrong answer, or none to a command that wants one, costs a life; out at none. Lives show top right
+as "Lives 3" in green, then 2 in yellow, then 1 in red. The answer time shortens as it goes. Last one
+in wins; the rest place by when they went out.
 
 - **Marks:** 4 spawns, each on its own pad; **Stations** (point, 4, in spawn order): the middle of
   each player's 2 x 2 of colors, facing them (the game lays the colors); **Display** (point, 1): a
   big 2 x 2 everyone sees, which lights the called color.
-- **Game settings:** `hearts`, **Hearts**, 2 (1 to 5); `firstWindow`, **First answer time**, 30
+- **Game settings:** `hearts`, **Lives**, 3 (1 to 5); `firstWindow`, **First answer time**, 30
   tenths of a second (10 to 60); `lastWindow`, **Shortest answer time**, 12 tenths (5 to 30);
-  `commands`, **Most commands**, 20 (5 to 40); `dontShare`, **Don't commands**, 35% (0 to 70).
+  `commands`, **Most commands**, 20 (5 to 40); `dontShare`, **Commands without Simon says**, 35% (0 to 70).
 - **Checklist Features:** Display can be off.
-- **Controls:** attack, "Hit the color it calls"; look, "Spin, look up or down" (piece 11); move,
-  "Keep moving or freeze". Jump and sneak are named in the commands themselves.
-- **Bots:** right about 85% of the time.
-- **Notes:** each command's words are texts in the dialogue tool. A hit on a color is
-  `entityHitBlock`; if Adventure mode stops it firing, the colors are entities of the game's own, hit
-  like Button Mash's buttons. Unlit, a color is its terracotta; lit, its concrete. A spin is a turn
-  of 330 degrees or more one way within the answer time; looking up or down is past 60 degrees.
-  Keep moving is movement input every tick after the first half second; Freeze is none, and no
-  jump. Moving is the movement input, not where the player is, so a small pad works.
+- **Controls:** attack, "Hit the color it calls"; look, "Spin, look up or down" (piece 11). Jump and
+  sneak are named in the commands themselves.
+- **Bots:** follow a "Simon says" command about 85% of the time and fall for one without it about
+  15%, by level.
+- **Notes:** each command's words are texts in the dialogue tool. A hit on a color is read from a
+  swing while looking at the color, a block hit or a use. Unlit, a color is its terracotta; lit, its
+  concrete. A spin is a turn of 270 degrees one way, taking at least 2.5 seconds; looking up or down
+  is past 60 degrees.
 - **Test arena:** 4 pads in a row, each with its station.
 
 ### Enderman Roulette (replaces Don't Look)
 
 An Enderman stands in front of everyone. Each round, everyone stares at it, and it grows restless:
 shaking, then humming, then trembling. At a hidden moment it snaps, screaming with its jaw open:
-anyone still looking at it is out. Looking away first is safe, and the longer you stared, the more
+anyone still looking at it is out. Looking away first is safe (it tells the player "You looked away: safe"), and the longer you stared, the more
 you score: in each round the safe players score in the order they looked away, the last to look
 away the most (as many points as players), the first 1. Once you look away, you're done for the
 round. Players out place below everyone still in, by when they went out; those still in after the
@@ -476,7 +477,8 @@ last round place by points.
   angry face for the snap and a scream animation.
 - **Controls:** look, "Stare, and look away before it snaps" (piece 11).
 - **Bots:** look away at a random moment in the round's window, now and then too late.
-- **Notes:** players are held where they stand and only turn. Looking at it is the angle between the
+- **Notes:** no clock shows. Its portal particles get the `variable.direction` they need (the console
+  errors and the lag came from that), and there are fewer of them. Players are held where they stand and only turn. Looking at it is the angle between the
   player's view and the line to its head, with nothing solid between. A player not looking at it
   when a round starts counts as looking away first.
 - **Test arena:** a plain platform with the Enderman at one end.
@@ -494,17 +496,18 @@ the winner last and highest. Then the podium. Most hits wins; equal counts tie.
 - **Spawns:** 4 buttons, a model of the game's own that presses in on a hit.
 - **Controls:** attack, "Hit your button".
 - **Bots:** a hit every 3 to 5 ticks.
-- **Notes:** a vanilla button has a cooldown and a held use repeats by itself, so the count is hits
-  on the button entity (`entityHitEntity`), only its own player's. Players are held in place while
-  it plays. Each launch is about 2 seconds, shot from in front of the player's button looking up
-  (piece 20); the launch is a push straight up, and the player is put back before they land.
+- **Notes:** a vanilla button has a cooldown and a held use repeats by itself, so a hit counts on any
+  left-click swing or a hit on the button, at most once a tick, only its own player's. Each hit plays a
+  click and the player's own "Hits N" shows top right. Players are held in place while
+  it plays. Each launch is about 2 seconds, shot from a camera 6 blocks out on the button side that rises
+  with the player (piece 20); the sparkler particles get their color; the launch is a push straight up, and the player is put back before they land.
 - **Test arena:** a plain platform, 4 buttons in a row.
 
 ### Anvil Rain
 
 Anvils fall over the floor, each marked by a shadow a moment before it lands, faster as time goes.
 The safe area shrinks: ring by ring from the edge, the floor fills with anvils. A falling anvil that
-lands on you is out. Last one in wins; the rest place by when they went out.
+lands on you is out. Anvils never stay on the floor: a landed anvil is removed at once with a puff. Last one in wins; the rest place by when they went out.
 
 - **Marks:** 4 spawns on the floor; **Floor** (region, 1): anvils drop from its top layer onto
   whatever is under them, and the rings close from its edge to its middle (build the floor inside
@@ -515,9 +518,10 @@ lands on you is out. Last one in wins; the rest place by when they went out.
   to 120).
 - **Spawns:** anvils placed in the air (vanilla falling blocks), shadow particles.
 - **Controls:** move, "Dodge the shadows"; sprint.
-- **Bots:** step off a shadow after a reaction delay.
-- **Notes:** with no damage, the game takes out whoever a falling anvil reaches (the falling block
-  within a player's box). Landed anvils stay as blocks until the arena is cleared.
+- **Bots:** step off a shadow after a reaction delay, and leave red floor.
+- **Notes:** anvils hurt only: the game takes out whoever a falling anvil reaches (the falling block
+  within a player's box). A closing ring's floor turns red concrete as its anvils land, and anyone
+  standing on red gets an anvil dropped over them until they step off.
 - **Test arena:** a plain platform with room above.
 
 ### TNT Run
@@ -583,19 +587,20 @@ random player still in.
 Players stand on a platform over water. Walls come at them one after another, each with holes shaped
 for a player, fewer holes than players. Get in a hole: the wall passes around you. A wall that
 reaches a player outside a hole pushes them off the far edge into the water, out. Each wall comes
-faster. Last one in wins; the rest place by when they went out.
+faster than the last by the same share. Last one in wins; the rest place by when they went out.
 
 - **Marks:** 4 spawns on the platform; **Platform** (region, 1): where players stand, which the wall
   sweeps across; **Wall start** (region, 1): the wall's shape where it starts, a box one block thick
   across the platform's width at one end; the wall moves from there across the Platform to its far
   side; Kill Y.
 - **Game settings:** `walls`, **Walls**, 10 (3 to 30); `firstSpeed`, **First wall speed**, 2 blocks
-  a second (1 to 8); `lastSpeed`, **Last wall speed**, 5 (1 to 12); `holes`, **Holes**, 3 (1 to 6).
+  a second (1 to 8); `lastSpeed`, **Last wall speed**, 12 (1 to 20); `holes`, **Holes**, 3 (1 to 6).
 - **Spawns:** each wall as blocks, moved a layer at a time (the new layer placed, the old cleared),
   its holes cut at random: 1 wide and 2 tall at the floor, some raised a block to jump into.
 - **Controls:** move, "Get in a hole"; jump, "Jump into the high ones".
 - **Bots:** walk to the nearest free hole's line after a reaction delay.
-- **Notes:** blocks moved by script don't push players, so the game pushes anyone the wall's new
+- **Notes:** a wall moves up to a layer a tick, and a new wall stands still for 10 ticks first so its
+  holes show. Blocks moved by script don't push players, so the game pushes anyone the wall's new
   layer would overlap who isn't inside a hole.
 - **Test arena:** a plain platform over water, the wall start at one end.
 
@@ -630,7 +635,9 @@ reached it first.
   models, moved by script (vanilla's rail physics can't be told where to go or how fast); logs, the
   game's own entities a player can stand on, carrying them (piece 17).
 - **Controls:** move; jump, "Hop onto logs and leaves"; sprint.
-- **Bots:** wait for a gap in a track lane and cross; step onto a log as it comes (piece 21).
+- **Bots:** cross a lane only when no cart will reach them, waiting one step short or backing out
+  otherwise; over water they jump bank to log (predicting where logs will be), log to log, and to the
+  far bank (piece 21). A finisher watches without counting as out (`play.finish`).
 - **Notes:** the TNT cart's blast is a look and a push, breaking no blocks. Spike piece 17 first: the
   logs are the risky part.
 - **Test arena:** a plain strip with 3 track lanes and 2 water lanes.
@@ -693,11 +700,13 @@ first.
 - **Game settings:** `playTime`, **Time limit**, 60 s (30 to 120); `rightDoors`, **Right doors per
   hallway**, 1 (1 to 2); `backAfter`, **Back after a wrong door**, 10 tenths of a second (0 to 40).
 - **Controls:** use, "Open a door"; move, "Go through".
-- **Bots:** try a door they haven't tried in this hallway, a few seconds each.
-- **Notes:** the doors are vanilla wooden doors (Adventure opens them), or open doorways. Stepping
-  into a door's box decides it: a right door moves you to the next hallway's start (or the Finish),
-  a wrong one drops you through a trapdoor look and back to this hallway's start. Nothing behind a
-  door needs building.
+- **Bots:** open doors and go through right ones, trying a door they haven't tried in this hallway, a
+  few seconds each.
+- **Notes:** every doorway gets a real oak door (on build and at the start). A right door stays open
+  and moves you to the next hallway's start (or the Finish). A wrong door, opened or walked into,
+  freezes the player, a creeper or skeleton stand-in appears behind it and "kills" them (a blast or
+  bow sound, a shove, a red fade), the door shuts and they go back to this hallway's start. The
+  player's own "Hallway N of M" shows top right. Nothing behind a door needs building.
 - **Test arena:** a plain tile, 4 hallways of 3 doors.
 
 ### Climb the Ladder (new)
@@ -720,9 +729,9 @@ they got.
 
 ### Item Scramble (changed: search the chests)
 
-Each player starts in a ring of 8 chests of their own (the user). An item is called ("Find a golden
-carrot!"), and everyone searches their chests, full of random items, for it: having it in your
-inventory is a find. Finds score by order, 3 for the first, then 2 and 1. A new item each round, the
+Each player starts in a ring of 8 chests of their own (the user). An item is called as a title ("Find
+it in your chests" under it), and everyone searches their chests, full of random items (each a full
+stack, its max stack size), for it: having it in your inventory is a find. Finds score by order, 3 for the first, then 2 and 1. A new item each round, the
 chests refilled. Most points after the rounds wins.
 
 - **Marks:** 4 spawns, each with room around it for its ring.
@@ -735,21 +744,25 @@ chests refilled. Most points after the rounds wins.
 - **Controls:** use, "Open a chest"; move.
 - **Bots:** open a chest every 2 to 3 seconds, finding the item when they open its chest.
 - **Notes:** players are kept within their own ring (put back as Build Swap does past its padding).
-  Every round the inventory is cleared and the chests are refilled. A find shows to that player
-  (piece 19) and the scores to all.
+  Each round everyone, bots too, goes back to their start spot with an emptied inventory and the
+  chests are refilled. No dialogue box, status or chat: a find tells that player "Found it!" (piece
+  19).
 - **Test arena:** a plain platform, 4 spawns far apart.
 
 ### Snowball Sniper
 
 Targets slide back and forth across the arena; everyone throws snowballs (as many as they like) from
-their stand. A hit scores the target's points, more for the far ones. Most points wins.
+their stand. A hit scores the target's points, more for the far ones, and the target vanishes in a
+puff and comes back 30 ticks later. Most points wins.
 
 - **Marks:** 4 spawns, the stands, facing the targets; **Target lanes** (region, 4): a target slides
   along each box's long side, at its middle.
 - **Game settings:** `playTime`, **Time**, 40 s (20 to 90); `targetSpeed`, **Target speed**, 4
   blocks a second (1 to 15).
 - **Checklist Features:** Target lanes' count, 2 to 8.
-- **Spawns:** a target per lane (a model of the game's own), snowballs kept topped up.
+- **Spawns:** a target per lane by distance: the nearest a medium magma cube, the middle lanes
+  blazes, the farthest a small magma cube (the game's stand-ins on vanilla models, as Peaceful removes
+  vanilla's mobs; points per lane unchanged), snowballs kept topped up.
 - **Controls:** use, "Throw a snowball"; move.
 - **Bots:** throw where a target will be every second or so, hitting about half the time.
 - **Notes:** a hit is `projectileHitEntity` on a target; a lane's points are 1 for every 10 blocks
@@ -798,7 +811,9 @@ cut the others off. Most blocks at time wins.
   blocks across (1 to 4).
 - **Plays as 2v2:** each team one color, growing from any of its blocks.
 - **Controls:** move, "Grow your color from its edge"; sprint.
-- **Bots:** walk along their edge toward the most unpainted blocks.
+- **Bots:** step onto an unpainted block next to their own color, scored by the open floor it leads
+  to; Medium also counts floor it reaches first, Hard weighs that heavily to cut others off; Easy
+  often just picks a way. Own color's count shows top right.
 - **Notes:** shares Co-op Painters' floor painting (`painters.ts`). Colors: each player's concrete
   (red, blue, green, yellow); Red and Blue in a 2v2. It ends early when nobody can grow.
 - **Test arena:** a plain platform.
@@ -806,24 +821,24 @@ cut the others off. Most blocks at time wins.
 ### Hook the Mob (new)
 
 Mobs wander a pen in the middle; each player stands at the edge of their own pit. Cast your fishing
-rod, hook a mob, and reel it in: it flies up in an arc to where you're looking. Land it in your pit to
-score (chickens 1, pigs 2, sheep 2, cows 3). Creepers are bad: one in a pit blows, and that pit's
+rod, hook a mob, and reel it in: a reel pulls it toward you, over your head, landing 3 blocks behind you (stand with your pit at
+your back). Land it in your pit to score (chickens 1, pigs 2, sheep 2, cows 3). Creepers are bad: one in a pit blows, and that pit's
 player loses 3. Aim one at someone else's pit. Most points wins.
 
 - **Marks:** 4 spawns, each at its pit; **Pits** (region, 4, in spawn order); **Pool** (region, 1):
   where the mobs wander.
 - **Game settings:** `playTime`, **Time**, 45 s (20 to 120); `mobs`, **Mobs at once**, 10 (4 to 30);
-  `creeperShare`, **Creepers**, 15% (0 to 50); `reach`, **Throws up to**, 12 blocks (6 to 30).
+  `creeperShare`, **Creepers**, 15% (0 to 50); `reach`, **Reels in from up to**, 12 blocks (6 to 30).
 - **Plays as 2v2:** each team's two pits count for the team.
 - **Spawns:** the mobs, entities of the game's own on vanilla's models, walked about the pool by
   script and thrown on an arc by script.
 - **Gives:** a fishing rod.
 - **Controls:** use, "Cast, then reel in"; look, "Aim at your pit" (piece 11).
-- **Bots:** cast at the nearest good mob and aim at their pit; now and then a creeper at the
-  leader's.
+- **Bots:** cast at the nearest good mob and reel it in; now and then a creeper into the leading
+  other side's pit. Each side sees its own "Points N".
 - **Notes:** a hook landing on a mob hooks it (`projectileHitEntity` with the fishing hook); the
-  second use reels it in, and it flies toward the block the player looks at, as far as the reach.
-  One that lands outside every pit walks back to the pool.
+  second use reels it in, toward the reeler and over their head, as far as the reach. The creeper is
+  the game's own (`blockparty:creeper`) and swells as it flies. One that lands outside every pit walks back to the pool.
 - **Test arena:** a plain platform, a pen in the middle and 4 pits around it.
 
 ### Cook's Request (new, tiled)
@@ -839,12 +854,14 @@ requests wins.
 - **The interactables** (the user):
   - **Crops** (the map's own, any of them in the tile): breaking one gives its crop, and the crop
     isn't destroyed: it goes back to its first stage (seeds) and grows back in a few seconds. The
-    break itself is cancelled (`playerBreakBlock`'s before event) and the stage set by script.
+    break itself is canceled (`playerBreakBlock`'s before event) and the stage set by script.
   - **Animals** at the Animal spots: hitting one "kills" it, giving its meat (raw beef, porkchop,
     chicken, mutton, rabbit); a use with a bucket milks a cow, and a chicken gives an egg on a use.
     A killed animal comes back at its spot a few seconds later. They're the game's own (Block
     Party's hits hurt no mob), on vanilla's models.
   - **Pantry** chests for the rest.
+  - The custom blocks' own right-click changes are canceled in the kitchens: the game does its action
+    instead.
 - **The dishes** (the user): the custom blocks pack's kitchen foods (`packs/blocks`, Minecade:
   Kitchen): Apple Pie, Chocolate Pie, Gleaming Salad, Honey Glazed Ham, Pumpkin Pie, Rice Roll
   Medley, Roast Chicken, Shepherd's Pie, Stuffed Pumpkin and Sweet Berry Cheesecake
@@ -852,15 +869,19 @@ requests wins.
   rabbit stew. A dish is handed over as its item, with a use on the villager.
 - **The kitchen** (the user: it works), the pack's blocks run by the game's script:
   - **Stove:** the heat; a cooking pot or skillet cooks only on top of one.
-  - **Cooking pot:** a use with an ingredient puts it in (up to 6, shown floating over the pot). When
-    they make a dish and the pot is on a stove, it bubbles for a few seconds, and a use takes the
-    dish out (with a bowl, for the stews). A mix that makes nothing is tipped out with a hit.
+  - **Cooking pot:** an invisible container entity (`blockparty:pot_storage`, opened by using it). It
+    cooks when its items match a recipe in any order and it is on a stove: smoke and flame while it
+    cooks, a sound and sparkles when done, and a use takes the dish out (with a bowl, for the
+    stews). A mix that makes nothing is tipped out with a hit.
+  - **Name tags:** every station (pot, skillet, cutting board, sink, trash bin) has a floating name tag
+    showing what's in it.
   - **Skillet:** a use with something raw puts it in; on a stove it's cooked in 3 seconds (meat and
     fish, potato to baked potato, kelp to dried kelp), and a use takes it out.
-  - **Cutting board:** a use puts an item on it, and three hits chop it: a carrot, apple, pumpkin or
-    melon comes back chopped (the same item renamed "Chopped ...", which a recipe can ask for).
+  - **Cutting board:** use it holding a carrot, apple, pumpkin or melon slice to put it on, hit or use
+    3 times, and the chopped item (the same item renamed "Chopped ...", which a recipe can ask for)
+    goes to your inventory.
   - **Sink:** a use with an empty bucket or bottle fills it with water.
-  - **Trash bin:** a use throws away what's in your hand.
+  - **Trash bin:** a use deletes the held stack.
   - Crafting tables and furnaces are vanilla's (cake and rabbit stew are crafted).
 - **Marks** (one kitchen): 2 spawns (a 2v2 team's two; FFA uses the first); **Villager** (point):
   where the customer stands; **Pantry** (point, 2, 1 to 6): the game places a chest at each and fills
@@ -874,13 +895,15 @@ requests wins.
   after**, 5 s (1 to 30).
 - **Its file** (`cook.json`, piece 12): the dishes, their recipes, what the skillet cooks and the
   cutting board chops, and what the pantry holds.
-- **Gives:** a hoe that can break only the crops (piece 15; the break is cancelled as above), a
-  bucket and bowls.
+- **Gives:** the Recipes book (a signed book in hotbar slot 8), a bucket and bowls. No hoe: crops are
+  harvested by hand and go back to seeds.
 - **Controls:** use, "Harvest, cook and hand it over"; attack, "Break crops, chop on the board";
   move.
 - **Bots:** deliver after a time drawn around a good player's, now and then late.
 - **Notes:** the kitchen resets by placing its copy again. The villager is the board's Villager NPC
-  model. If a use on a custom
+  model; the recipe is always on the status line and the villager's name tag, and coming within 2.5
+  blocks of your villager with the dish serves it. Animals are held still (Slowness 255, teleported
+  back if pushed). Eating and drinking are blocked. If a use on a custom
   block doesn't reach the script in Adventure, Cook's Request plays in Survival like Towers of
   Fortune (piece 15).
 - **Test arena:** a plain tile with a row each of wheat, carrots, potatoes and beetroot (watered
@@ -925,23 +948,25 @@ no speed points. The right pad lights up. Most points after the questions wins.
 
 ### Count the Mobs (changed: count the sheep)
 
-Everyone looks through one fixed camera at a pen. Sheep in grays (white, light gray, gray, black)
-come into the pen and leave it through gates on the left and the right, in groups. The round names a
-color ("Count the black sheep!") or all sheep. Count with jump: each press adds one, and sneak takes
-one off. When the round ends the sheep stop, the right ones are counted out one by one, and the
-counts show: the closest scores most (3, 2, 1; spot on, 1 more). Most points after the rounds wins.
+Everyone looks through one fixed camera at a pen. One round: a fixed flock (the pen's most plus 8, up
+to 40) waits outside the gates and is reused, in grays (white, light gray, gray, black). Something
+comes in or goes out every 0.5 to 1.4 seconds, 1 to 4 sheep filing through a gate, walking from gate
+to doorway to spot. The round names a color ("Count the black sheep!") or all sheep. Count with jump:
+each press adds one, and sneak takes one off. Nothing new starts in the last 4.5 seconds. At the end
+the sheep stop, "There were N." shows and each player's own count; the closest scores most (3, 2, 1;
+spot on, 1 more).
 
 - **Marks:** 4 spawns, out of sight (the players' bodies wait there); **Pen** (region, 1); **Pen
   camera** (point, 1): where the camera goes, placed with Take my facing; **Gates** (point, 2): the
   left and right ways in and out.
-- **Game settings:** `rounds`, **Rounds**, 3 (1 to 5); `roundTime`, **Round time**, 20 s (10 to 60);
-  `mostSheep`, **Most sheep in the pen**, 12 (4 to 30).
+- **Game settings:** `roundTime`, **Time**, 30 s (10 to 90); `mostSheep`, **Most sheep in the pen**,
+  16 (4 to 30).
 - **Spawns:** sheep, entities of the game's own on vanilla's sheep model in the four grays, walked by
-  script from a gate into the pen and out again (vanilla sheep wander where they like).
+  script (Slowness stops vanilla wandering); counts follow real crossings.
 - **Controls:** jump, "Count one"; sneak, "Take one off".
 - **Bots:** their count lands within 2 of the right one.
-- **Notes:** everyone sees their own count on their own status line, nobody else's (piece 19). The
-  camera is piece 20.
+- **Notes:** each player sees their own "Count N" top right, nobody else's (piece 19). The camera is
+  piece 20.
 - **Test arena:** a plain fenced pen with a gate on each side.
 
 ## Fights and knock-offs
@@ -974,8 +999,10 @@ Hits knock others off. A fall puts you back at your spawn a moment later. Most p
   of vanilla's (10 to 40); `respawn`, **Back after a fall**, 2 s (0 to 10).
 - **Checklist Features:** Kill Y can be off (a hill with no drop).
 - **Controls:** move; attack, "Knock them off"; jump.
-- **Bots:** head onto the hill and hit anyone in reach.
-- **Test arena:** a plain platform with a raised middle.
+- **Bots:** climb the hill with a hop, hold the middle and hit anyone in reach.
+- **Notes:** each player sees their own "Points N"; whoever stands on the hill sees "Scoring" or
+  "Shared: nobody scores".
+- **Test arena:** a plain platform with a middle raised 1 block.
 
 ### Sumo Duel
 
@@ -1007,7 +1034,8 @@ still in ties first. Proposed for the sudden death's pool.
 - **Bots:** walk at the nearest player and slap, keeping away from the cactus.
 - **Notes:** touching is a cactus block within a hair of the player's box, checked each tick (with
   damage off, vanilla's cactus hurts nobody).
-- **Test arena:** a plain platform ringed by cactus on sand.
+- **Test arena:** a plain platform ringed by cactus: sandstone at y 0, sand at y 1, cactus at y 2,
+  spawns at y 2.
 
 ### Towers of Fortune (new)
 
@@ -1088,16 +1116,22 @@ time, the team the flag is nearer wins; dead center is a draw.
 ### Capture the Wool
 
 Each team's wool stands at its base. Walk into the other team's wool to take it and bring it to your
-own base. A rival's hit on the carrier sends the wool home and the carrier back to their spawn. First
-capture wins; at time, a draw.
+own base. Hits are real between the teams all game (script hearts for bots). Going down, a fall
+included, drops the wool (it returns to its base) and sends you to your spawn, held there for "Back
+after a tag" (no hurting or being hurt), then back healed. First capture wins; at time, a draw. Each
+player sees their own team's "Captures N of M" when more than one is needed.
 
 - **Marks:** **Wool** (point, per team): where the team's wool stands; **Base** (region, per team): a
   carrier over their own base captures.
 - **Game settings:** `playTime`, **Time**, 60 s (30 to 120); `captures`, **Captures to win**, 1 (1 to
   3); `respawn`, **Back after a tag**, 2 s (0 to 10).
-- **Gives:** team leather armor; the carrier holds the wool.
-- **Controls:** move; attack, "Tag the carrier"; sprint.
-- **Bots:** one goes for the wool, one stays home.
+- **Gives:** everyone a stone sword and team leather armor (the armor pack's dyed pieces, `common.ts`
+  `teamLeather`); the carrier keeps the sword and gets the wool in hotbar slot 1, and a green sparkle
+  trail shows the carrier.
+- **Controls:** move; attack, "Fight and tag the carrier"; sprint.
+- **Bots:** a raider goes for the wool, runs it home and fights back when hit; a guard patrols 2 to 4
+  blocks round its own wool, goes after anyone within 9 blocks of it, and chases its wool's carrier
+  anywhere.
 - **Test arena:** a plain platform, a base at each end.
 
 ### Spleef Duo (changed: snowballs)
@@ -1114,6 +1148,8 @@ team, or knock them into a hole; a fall is out. The last team with someone stand
 - **Gives:** a shovel that breaks only snow (piece 15); a snowball for every block broken.
 - **Controls:** attack, "Break the snow"; use, "Throw a snowball"; move.
 - **Bots:** walk at a rival and break the blocks under them; throw now and then.
+- **Notes:** a start notice names the teams, each player sees their teammate top right, and "The floor
+  crumbles!" shows when time runs out.
 - **Test arena:** a plain platform over the void.
 
 ### Paired Parkour (tiled)
@@ -1130,7 +1166,9 @@ wins, and equal is a draw.
 - **Needs:** the players pack's leads (piece 18): the lead pulls at 5 blocks and holds about 5.9
   behind; the game can't make it shorter.
 - **Controls:** move; jump; sprint.
-- **Bots:** follow the course (piece 21).
+- **Bots:** parkour and sprint when their teammate is ahead; without the lead, a bot ahead waits and a
+  player ahead gets a gentle ground-level tug every 4 ticks (the old every-tick push lifted bots into
+  the sky). Own team's checkpoints show top right (piece 21).
 - **Test arena:** a plain tile with a few gaps to jump.
 
 ### Carry Race (changed: the rider guides; tiled)
@@ -1156,18 +1194,21 @@ team to the Finish wins; at time, the team nearer the Finish wins.
 
 Each team has a cannon. The loader fetches cannonballs from the team's ammo pile and loads the
 cannon (use on each); the aimer sits in the cannon, turns it by looking, and fires (attack). A ball
-that lands in the other team's target scores. First to 3 wins; at time, more hits wins, and equal is
+(a primed TNT flown by script on an arc, going off where it lands or in the target box) that lands in
+the other team's target scores. The blast is scripted: particles, sound and a shove within 3.5
+blocks, nothing breaks. Each team sees "Hits N of M". First to 3 wins; at time, more hits wins, and equal is
 a draw.
 
 - **Marks:** **Cannon** (point, per team): where it stands, facing its target; **Ammo** (point, per
   team); **Target** (region, per team): the box that team shoots at.
 - **Game settings:** `playTime`, **Time**, 60 s (30 to 120); `hitsToWin`, **Hits to win**, 3 (1 to
   10); `reload`, **Reload**, 2 s (0 to 10).
-- **Spawns:** the cannons (a model of the game's own with a seat) and cannonballs (a projectile of the
-  game's own, flying by script from the cannon's aim).
+- **Spawns:** the cannons (a model of the game's own with a seat) and cannonballs (primed TNT, flown
+  by script from the cannon's aim).
 - **Controls:** use, "Pick up and load a cannonball, or sit in the cannon"; look, "Aim" (piece 11);
   attack, "Fire".
-- **Bots:** the loader walks between pile and cannon; the aimer fires with some error.
+- **Bots:** the loader (who carries TNT) walks between pile and cannon; the aimer fires with some
+  error.
 - **Test arena:** a plain platform, a cannon and a target at each end.
 
 ## 1v3
@@ -1210,8 +1251,9 @@ the start. The runners win if at least half get through before time; otherwise t
   count as its traps).
 - **Spawns:** a lever model at each Lever point; the TNT.
 - **Controls:** master: attack, "Hit a lever to spring its trap". Runners: move; jump; sprint.
-- **Bots:** the master springs the trap a runner is on after a reaction delay; runners walk the
-  course (piece 21; until then, straight at the Finish).
+- **Bots:** the master springs a trap when a runner will be in it as it goes off (TNT aimed ahead);
+  runner bots parkour and fake at ready traps (step in, hold, back out) about 40% on Medium (piece
+  21). Runners who reach the Finish watch (`play.finish`).
 - **Notes:** water poured by the game is source blocks on the box's top layer, cleared when the trap
   ends, flow and all.
 - **Test arena:** a plain strip with one trap of each kind.
@@ -1232,7 +1274,8 @@ until time.
   Health Boost.
 - **Controls:** raider: attack, "Hit the core and the defenders"; move. Defenders: attack, "Hit the
   raider"; move.
-- **Bots:** the raider heads for the core and fights back when hit; defenders chase the raider.
+- **Bots:** the raider heads for the core and fights back when hit; defenders chase the raider. The
+  raider sees their own "Core hits N of M".
 - **Test arena:** a plain platform, the core in the middle.
 
 ### Barnyard Bluff (new, replaces Prop Hunt)
@@ -1253,23 +1296,25 @@ three; the hiders win if any is still hidden at time, or when the guesses run ou
   and named in their tutorial, name tag hidden.
 - **Controls:** hiders: move, "Act like an animal". Farmer: attack, "Hit the animal you think is a
   player"; move.
-- **Bots:** hiders wander and stop like the animals; the farmer hits an animal near a hider now and
-  then, finding them with a chance.
+- **Bots:** hiders wander and stop like the animals; a farmer bot holds a wooden hoe, walks out of the
+  barn through the gate, looks over an animal about 1.5 s, then swings or moves on, readier to guess
+  as time runs out. The farmer's guesses left show top right.
 - **Notes:** a hider's hitbox and eye height stay a player's, a tell for a sharp farmer.
-- **Test arena:** a plain fenced field and a barn.
+- **Test arena:** a plain fenced field and a barn, the fence with a 2-wide gate.
 
 ### Labyrinth (new)
 
 A maze with walls 2 blocks tall. The trio start at one side and must reach the Exit; the hunter
 chases them with a camera high over their own head that sees over every wall (the user's custom
-view), and catches a runner with a hit (out). The trio win only if all of them get out before time
-(the user), so a single catch wins it for the hunter.
+view), and catches a runner with a hit (out). The trio win once every runner still uncaught has got
+out, at least one of them (the user, 2026-11-27, changing "all three must get out": caught runners,
+bots' too, no longer lose it for the rest); a runner who gets out watches the rest. The hunter wins
+by catching all the runners, or when time runs out with an uncaught runner still inside.
 
 - **Marks:** **Hunter spawn** (point); **Runner spawns** (point, 3); **Exit** (region, 1); **Maze**
   (region, 1): the game builds a random maze with 2-tall walls inside it each time.
 - **Game settings:** `playTime`, **Time**, 60 s (30 to 120); `headStart`, **Hunter waits**, 3 s (0
-  to 10); `needed`, **Runners who must get out**, 3 (1 to 3; 1v2: both); `cameraHeight`,
-  **Hunter's camera height**, 8 blocks (4 to 20).
+  to 10); `cameraHeight`, **Hunter's camera height**, 8 blocks (4 to 20).
 - **Checklist Features:** Maze can be off: the map's own maze stays as it is.
 - **Needs:** the hunter's camera (piece 20), a `follow_orbit` preset raised over them; the hunter
   can look like a big mob (piece 22, a look only).
@@ -1294,8 +1339,11 @@ nothing; the Wither wins when the trio are all out or time runs out.
 - **Checklist Features:** Kill Y can be off.
 - **Needs:** real damage (piece 13), knockback (14), the Wither form (22) and the boss bar (23).
   Flying is hovering by script (Adventure can't fly): jump to rise, as Sumo's double jump pushes.
-  The skulls are vanilla's own (`wither_skull`, `wither_skull_dangerous`) shot by script, their
-  blasts breaking no blocks.
+  Skulls try vanilla's wither skull first; if the server won't spawn or shoot it, the log warns once
+  and a stand-in flies (a snowball trailing smoke, blue flame for a blue skull) that blasts where it
+  lands. Blasts break no blocks. The Wither plays its hurt sound with sparks and red dust on every
+  hit; bots that lose hearts play the player hurt sound with red dust. Each power lost is a notice.
+  Status "Wither N of M" for everyone, each trio player's own "Lives N".
 - **Controls:** Wither: use, "Fire a skull"; jump, "Rise"; attack, "Hit". Trio: attack, "Hit"; use,
   "Shoot"; move.
 - **Bots:** the Wither hovers and fires at the nearest player; the trio shoot from range.
@@ -1307,23 +1355,28 @@ nothing; the Wither wins when the trio are all out or time runs out.
 
 The user asked for better mechanics and kept this design (2026-11-26):
 
-1. **Plant** (15 s): the trio wait shut in a room while the Bomber walks the arena and plants 3
-   bombs, each at any of the map's Bomb sites (use on a site).
-2. **Defuse:** the trio hunt for the bombs, which tick (louder closer). Standing at a bomb defuses
-   it over 4 seconds, twice as fast with two; the progress shows to the defusers (piece 19). The
-   Bomber's hit freezes a defuser for 2 seconds and loses that bomb's progress, so the trio guard
-   each other.
+1. **Plant** (15 s): the trio wait in a room while the Bomber walks the arena and plants 3 bombs,
+   each at any of the map's Bomb sites (use on a site). There is no freeze: the room's walls keep the
+   squad in, and anyone leaving the Squad room region while planting goes back to their spawn. A map
+   with no room holds the squad only until planting ends.
+2. **Defuse:** once the room opens, damage is real both ways: the Bomber has an iron sword, each
+   defuser a wooden sword. The trio hunt for the bombs, which tick (louder closer). Standing at a bomb
+   defuses it over 4 seconds, twice as fast with two; progress shows to the defusers (piece 19). A
+   defuser who goes down loses that bomb's progress and goes to their spawn, the Bomber to theirs,
+   both held for "Back after going down".
 3. **End:** the trio win by defusing all 3 before the fuse runs out; otherwise the bombs go off and
    the Bomber wins.
 
 - **Marks:** **Bomber spawn** (point); **Squad spawns** (point, 3); **Squad room** (region): where
   the trio wait; **Bomb sites** (point, 6 to 12).
 - **Game settings:** `plantTime`, **Time to plant**, 15 s (5 to 30); `fuse`, **Fuse**, 60 s (30 to
-  120); `bombs`, **Bombs**, 3 (1 to 5); `defuseTime`, **Defusing takes**, 4 s (1 to 10); `freeze`,
-  **Frozen for**, 2 s (1 to 5).
+  120); `bombs`, **Bombs**, 3 (1 to 5); `defuseTime`, **Defusing takes**, 4 s (1 to 10); `respawn`,
+  **Back after going down**, 3 s (0 to 10); `bomberHearts`, **Bomber's hearts**, 20 (10 to 60).
 - **Spawns:** the bombs, a model of the game's own.
-- **Controls:** Bomber: use, "Plant a bomb"; attack, "Freeze a defuser". Squad: move, "Find the
-  bombs by their ticking"; stand at a bomb to defuse it.
+- **Gives:** the Bomber an iron sword, each defuser a wooden sword.
+- **Controls:** Bomber: use, "Plant a bomb"; attack, "Fight the squad". Squad: move, "Find the bombs by
+  their ticking"; stand at a bomb to defuse it; attack, "Fight the Bomber".
+- **HUD:** the Bomber's "Planted N of M", the squad's "Defused N of M" and "Defusing 40%".
 - **Bots:** the Bomber plants at random sites; squad bots head for the nearest bomb they can hear.
 - **Test arena:** a plain walled platform with sites and the room.
 
@@ -1361,16 +1414,30 @@ The user asked for the remaining minigame logic, for testing. Every minigame of 
 test arena (or a published arena map) with bots, from Tests' Play a minigame now (the minigame, then
 its format). Built in commits e325693 and after.
 
+**After the user's first look (2026-11-27):** no minigame shows standings, scores of others, "N left"
+counts or who is ahead. The time left in every timed minigame shows top left (`play.clock`); a
+player's own score or progress shows top right in the core's bubble (`play.score`, word first);
+`play.status` is only for shared information that isn't a score (Hot Floor's round and color, Mob
+Freeze's Go, Turning and Freeze, Cook's recipe, and Boss Fight's Wither health, the one shared number
+allowed). `play.finish` sends a player who reached the goal to watch without counting as out (Trap
+Master, Minecart Dodge, Labyrinth). Most "X did it first" chat lines became a private note to that
+player. Bots now really jump: `common.ts` `grounded()` was never true for impulse-moved bots, and now
+uses `standing()`; new `botParkour` (hops steps and gaps, picks a landing ahead or to the side, waits
+at an edge, sometimes falls short for weaker bots), `botLeap` and `botFlying`. The network's servers
+run on Peaceful, which removes vanilla hostile mobs, so the game has its own stand-ins on vanilla
+models: `blockparty:blaze`, `blockparty:magma_cube` (small or medium), `blockparty:creeper` (swells
+when lit) and `blockparty:skeleton` (aiming pose with a bow).
+
 **What every minigame now gets** (the runner, `minigame-runner.ts`; `minigames/kit.ts` Play):
 - **Game settings** (piece 1): `play.setting(key)`, the arena map's value when it fits, else the
   default in `arenas.ts`.
 - **Kill Y** (piece 2): `field.killY`, from the map or the test arena.
 - **Tiled arenas** (piece 9): a tiled arena map is placed once for each player or side, side by side
   east, never turned; each copy's markup is in `field.tiles`.
-- **Words for one player** (piece 19): `play.tell(who, text)`, their own line top right over the
-  status.
+- **Words for one player** (piece 19): `play.tell(who, text)`, their own line top right under
+  their own score.
 - **Hits** (pieces 13 and 14): `play.hits("none" | "push" | "real", strength)`. Block Party's combat
-  is now `damage: "normal"` with every hit cancelled unless the minigame playing now lets it
+  is now `damage: "normal"` with every hit canceled unless the minigame playing now lets it
   through, teammates never. A push keeps vanilla's knockback (and a push on top past 1x); a player's
   hit on a bot pushes it by script. Real damage keeps every cause, falls too; a lethal hit goes to
   `play.onDown`, `play.onHurt` can change a hit (the Wither's own health). Vanilla's hearts and armor
@@ -1393,12 +1460,13 @@ teams when they're given them), Pot point, Rules camera end, Covered arena and P
 map (pieces 5 to 8), the look input on the tutorial (11), Hot Floor's 1 x 1 tiles, and the art below.
 
 **What stands in for now** (each minigame's file says so too):
-- **Models of the game's own** (piece 16) are vanilla's or the board's: Button Mash's buttons and
-  Snowball Sniper's targets are the board's coin, Tug of War's flag the coin and its rope particles,
+- **Models of the game's own** (piece 16) are vanilla's or the board's: Button Mash's buttons
+  are the board's coin, Snowball Sniper's targets the game's blaze and magma cube stand-ins, Tug of War's flag the coin and its rope particles,
   Egg Drop's eggs vanilla's thrown egg moved by script, Minecart Dodge's carts vanilla's minecarts
-  moved by script, Bomb Disposal's bombs TNT blocks, Cannon Duel's balls snowballs and its cannon
-  the spot itself, Count the Mobs' sheep vanilla sheep walked by script, Hook the Mob's mobs
-  vanilla's.
+  moved by script, Bomb Disposal's bombs TNT blocks, Cannon Duel's balls primed TNT flown by script
+  with a scripted blast (no blocks break) and its cannon the spot itself, Count the Mobs' sheep vanilla sheep walked by script, Hook the Mob's mobs
+  vanilla's (its creeper is `blockparty:creeper`), Montecarlo's doors real oak doors with a creeper or
+  skeleton stand-in behind a wrong one, and Cook's stations show their contents on floating name tags.
 - **Minecart Dodge's logs** (piece 17) move a block at a time with their riders, the plan's fallback;
   the smooth logs still need their spike.
 - **Riding and leads** (piece 18) use the players pack when both are players and it's installed;
@@ -1418,8 +1486,8 @@ map (pieces 5 to 8), the look input on the tutorial (11), Hot Floor's 1 x 1 tile
   with a jump (or a use) at a site, and its squad room opens by clearing its walls' two lowest layers;
   Barnyard Bluff's barn opens two blocks ahead of the farmer's spawn; Cannon Duel fires with a use of
   a Fire stick (an attack at the air reaches no script), its first player aims and the second loads;
-  Carry Race's calls are four named sticks; Montecarlo holds a player a moment after a wrong door
-  instead of a trapdoor drop; Mining Race gives Haste; Hot TNT's blast takes health straight off.
+  Carry Race's calls are four named sticks; Montecarlo's wrong door freezes the player and a stand-in "kills"
+  them instead of a trapdoor drop; Mining Race gives Haste; Hot TNT's blast takes health straight off.
 
 ## Calls made without a question
 

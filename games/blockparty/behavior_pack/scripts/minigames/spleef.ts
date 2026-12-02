@@ -4,10 +4,13 @@
 // a hole; a fall (Kill Y) is out. The last team with someone standing wins (each alone: places by
 // when they fell). After the time, the floor crumbles by itself. Bots walk at a rival, break the snow
 // under them now and then, and throw.
+// In a 2v2 the first two spawns are one team's and the last two the other's; the teams show in the
+// dialogue box at the start, and each player's teammate top right. The time left shows top left, then
+// "The floor crumbles!" for everyone.
 import { EntityComponentTypes, ItemStack, world } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, blocksOf, botAim, botArm, botFace, botLook, botStep, botWait, clock, everyTick, fellOut, floorOf, isPlayer, item, nearestOf, onPlan, placesByOut, setBlock, sideMap, throwFrom } from "./common.ts";
+import { BOT_WALK, blockId, blocksOf, botAim, botArm, botFace, botLook, botStep, botWait, everyTick, fellOut, floorOf, isPlayer, item, nearestOf, onPlan, placesByOut, setBlock, sideMap, throwFrom } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 const SNOW = "minecraft:snow";
@@ -51,6 +54,11 @@ export const SPLEEF: MinigameDef = {
     for (const at of snow) setBlock(dimension, at, SNOW);
     for (const who of everyone) play.give(who, item("minecraft:diamond_shovel", { canDestroy: [SNOW] }), 0);
     play.hits("push", 1);
+    // Teams: who's with whom.
+    if (sides.some((side) => side.length > 1)) {
+      play.notice(`Teams\n${sides.map((side) => side.map((who) => who.name).join(" and ")).join("   against   ")}`);
+      for (const side of sides) for (const who of side) play.score(who, `Teammate ${side.filter((one) => one.key !== who.key).map((one) => one.name).join(", ")}`);
+    }
     const outAt = new Map<string, number>();
     const snowball = (who: Who) => {
       try {
@@ -81,13 +89,17 @@ export const SPLEEF: MinigameDef = {
     // Past the time limit the floor crumbles until someone's out.
     await everyTick(play, total + order.length * CRUMBLE_EVERY, (tick) => {
       if (tick >= total && tick % CRUMBLE_EVERY === 0 && crumbled < order.length) setBlock(dimension, order[crumbled++], "minecraft:air");
+      if (tick === total) {
+        play.clock(undefined);
+        play.status("The floor crumbles!");
+      }
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         if (!body) continue;
         if (fellOut(field, body, floorY, 2)) {
           outAt.set(who.key, tick);
+          play.tell(who, "You fell!");
           play.out(who);
-          play.say(`${who.name} fell.`);
           continue;
         }
         if (isPlayer(body)) continue;
@@ -116,9 +128,11 @@ export const SPLEEF: MinigameDef = {
         }
         if (rival.gap > 2.6) botStep(play, who, rival.body.location, BOT_WALK * 0.8, 2.4);
       }
-      if (tick % 5 === 0) play.status(tick < total ? `${play.inPlay().length} left  ${clock(total - tick)}` : "The floor crumbles!");
+      if (tick < total && tick % 5 === 0) play.clock(total - tick);
       return everyone.length > 1 ? sidesLeft() <= 1 : play.inPlay().length === 0;
     });
+    play.clock(undefined);
+    play.status("");
     if (sides.every((side) => side.length === 1)) return { places: placesByOut(everyone.map((who) => who.key), outAt) };
     const standing = sides.map((side) => side.filter((who) => !play.isOut(who)).length);
     return { winner: standing[0] === standing[1] ? undefined : standing[0] > standing[1] ? 0 : 1 };

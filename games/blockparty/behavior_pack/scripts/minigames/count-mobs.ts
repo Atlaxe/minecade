@@ -1,15 +1,19 @@
 // Count the Mobs (FFA; docs/plans/block-party-minigames.md): everyone looks through one fixed camera
-// (the Pen camera) at a pen. Sheep in grays (white, light gray, gray, black) come into the pen and
-// leave it through the gates, in groups, walked by script. The round names a color or all sheep.
-// Count with jump (each press adds one) and sneak (takes one off); each player sees only their own
-// count. When the round ends the sheep stop and the counts show: the closest scores most (3, 2, 1;
-// spot on, 1 more). Most points after the rounds wins. Bots' counts land within 2 of the right one
-// (a Medium bot's: botAim).
+// (the Pen camera) at a pen. Sheep in grays (white, light gray, gray, black) wait outside its gates
+// and keep coming in and going out again, a few at a time, walked by script through a gate. One
+// round (the user, 2026-11-27: one round, and far more sheep coming and going): it names a color or
+// all sheep. Count with jump (each press adds one) and sneak (takes one off); each player sees only
+// their own count, top right. When time's up the sheep stop: the right count is the named sheep in
+// the pen then, and the closest count places first. Bots' counts land within 2 of the right one (a
+// Medium bot's: botAim).
+// The sheep are a fixed flock (no new ones as it plays): a sheep that leaves waits outside its gate
+// until it comes in again. Vanilla sheep, slowed to a stop so they never wander on their own. No new
+// comings or goings start in the last seconds, so every sheep is in or out when it ends.
 // The players' bodies wait at their spawns, held.
 import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { botAim, botCrouch, botJump, botLook, botWait, clock, everyTick, inside, onPlan, pick, placesBy, removeEntity, spawnIn, spotIn, yawToward } from "./common.ts";
-import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { botAim, botCrouch, botJump, botLook, botWait, everyTick, onPlan, pick, placesBy, spawnIn, spotIn, yawToward } from "./common.ts";
+import { inOrder, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** Vanilla's sheep colors by its color index: white 0, light gray 8, gray 7, black 15. */
 const GRAYS = [
@@ -18,29 +22,47 @@ const GRAYS = [
   { name: "gray", color: 7 },
   { name: "black", color: 15 },
 ] as const;
-/** A walked sheep's step, blocks a tick. */
-const SHEEP_STEP = 0.12;
-/** Ticks the counts show after a round. */
+/** A walked sheep's step, blocks a tick (a trot). */
+const SHEEP_STEP = 0.16;
+/** The flock: the pen's most, and this many more waiting outside; never more than FLOCK_MAX. */
+const FLOCK_SPARE = 8;
+const FLOCK_MAX = 40;
+/** Ticks between comings or goings, at random between these. */
+const GAP_MIN = 10;
+const GAP_MAX = 28;
+/** Ticks before the end when no new coming or going starts, so every walk is over by then. */
+const SETTLE = 90;
+/** Ticks between the sheep of a group setting off, so they file through the gate. */
+const FILE_GAP = 6;
+/** How far a waiting sheep stands from its gate, at most. */
+const WAIT_SPREAD = 1.2;
+/** The odds a sheep in the pen ambles to another spot in it, a tick. */
+const AMBLE = 0.004;
+/** Ticks the count shows after time's up. */
 const SHOW = 70;
+
+type SheepState = "out" | "entering" | "in" | "leaving";
 
 interface Sheep {
   entity: Entity;
   gray: number;
-  /** Where it walks to next, and whether it leaves after (out through a gate). */
-  to: Vector3;
-  leaving: boolean;
-  /** Ticks it grazes in the pen before it leaves (leavers only). */
-  stay: number;
+  state: SheepState;
+  /** Where it walks, in order. */
+  path: Vector3[];
+  /** The tick it sets off (a group files through one at a time). */
+  from: number;
+  /** Whether it's over the pen now (its crossings are what the counts follow). */
+  penned: boolean;
 }
 
 export const COUNT_MOBS: MinigameDef = {
   id: "countmobs",
   name: "Count the Mobs",
   kind: "ffa",
-  rules: "Count the sheep the round names as they come and go. Jump adds one, sneak takes one off.",
+  rules: "Count the sheep it names as they come and go. Jump adds one, sneak takes one off.",
   tutorial: [
     {
-      objective: "Sheep come into the pen and leave again. Count the ones the round names: when it ends, the closest count scores the most.",
+      objective: "Sheep keep coming into the pen and leaving again. Count the ones named: when time's up, the closest count to how many are in the pen wins.",
       controls: [
         { input: "jump", what: "Count one" },
         { input: "sneak", what: "Take one off" },
@@ -62,21 +84,22 @@ export const COUNT_MOBS: MinigameDef = {
     const gates = field.points(MARKUP.gates);
     const camera = field.points(MARKUP.penCamera)[0];
     const everyone = play.sides.flat();
-    const rounds = play.setting("rounds");
-    const roundTime = play.setting("roundTime") * 20;
-    const most = play.setting("mostSheep");
-    const points = new Map(everyone.map((who) => [who.key, 0]));
+    const time = play.setting("roundTime") * 20;
+    const most = Math.max(1, play.setting("mostSheep"));
     // Everyone held, looking through the pen camera.
     for (const who of everyone) {
-      play.freeze(who, (roundTime + SHOW + 40) * rounds + 100);
+      play.freeze(who, time + SHOW + 100);
       try {
         who.player?.camera.setCamera("minecraft:free", { location: camera, rotation: { x: camera.pitch ?? 30, y: camera.yaw ?? 0 } });
       } catch {
         // gone
       }
     }
+    const named = play.random() < 0.3 ? -1 : Math.floor(play.random() * GRAYS.length);
+    const label = named < 0 ? "all the sheep" : `the ${GRAYS[named].name} sheep`;
     const counts = new Map(everyone.map((who) => [who.key, 0]));
-    let counting = false;
+    for (const who of everyone) play.score(who, "Count 0");
+    let counting = true;
     scope.subscribe(world.afterEvents.playerButtonInput, ({ player, button, newButtonState }) => {
       if (!counting || newButtonState !== ButtonState.Pressed) return;
       const who = everyone.find((one) => one.player?.id === player.id);
@@ -84,94 +107,146 @@ export const COUNT_MOBS: MinigameDef = {
       const add = button === InputButton.Jump ? 1 : button === InputButton.Sneak ? -1 : 0;
       if (add === 0) return;
       counts.set(who.key, Math.max(0, (counts.get(who.key) ?? 0) + add));
-      play.tell(who, `Your count: ${counts.get(who.key)}`, 400);
+      play.score(who, `Count ${counts.get(who.key)}`);
     });
-    for (let round = 1; round <= rounds && !scope.disposed; round++) {
-      const named = play.random() < 0.3 ? -1 : Math.floor(play.random() * GRAYS.length);
-      const label = named < 0 ? "all the sheep" : `the ${GRAYS[named].name} sheep`;
-      for (const who of everyone) counts.set(who.key, 0);
-      const sheep: Sheep[] = [];
-      counting = true;
-      play.notice(`Round ${round}: count ${label}!`, 60);
-      const waveEvery = Math.max(20, Math.floor(roundTime / 6));
-      // Bots count the way players do, for show (their count is worked out at the end): a jump for each
-      // sheep that comes in and a quick crouch for each that leaves, a moment after, eyes on the pen.
-      const bots = everyone.filter((who) => !who.player);
-      const penMiddle = { x: (pen.min.x + pen.max.x + 1) / 2, y: pen.min.y + 1, z: (pen.min.z + pen.max.z + 1) / 2 };
-      for (const who of bots) botLook(play, who, penMiddle);
-      const countUp = () => {
-        for (const who of bots) {
-          scope.timeout(() => {
-            const body = play.bodyOf(who);
-            if (body) botJump(body);
-          }, botWait(play, 6 + Math.floor(play.random() * 14)));
-        }
-      };
-      const countDown = () => {
-        for (const who of bots) {
-          const at = botWait(play, 6 + Math.floor(play.random() * 14));
-          scope.timeout(() => botCrouch(play, who, true), at);
-          scope.timeout(() => botCrouch(play, who, false), at + 5);
-        }
-      };
-      await everyTick(play, roundTime, (tick) => {
-        // A group comes in now and then; some leave again after grazing.
-        if (tick % waveEvery === 0 && tick < roundTime - 40) {
-          const room = most - sheep.filter((one) => !one.leaving).length;
-          const group = Math.min(room, 1 + Math.floor(play.random() * 4));
-          for (let i = 0; i < group; i++) {
-            const gate = pick(gates, play.random);
-            const gray = Math.floor(play.random() * GRAYS.length);
-            const entity = spawnIn(play, "minecraft:sheep", gate);
-            if (!entity) continue;
-            try {
-              const color = entity.getComponent(EntityComponentTypes.Color);
-              if (color) color.value = GRAYS[gray].color;
-            } catch {
-              // a sheep that keeps its own color
-            }
-            sheep.push({ entity, gray, to: spotIn(pen, play.random, 1), leaving: play.random() < 0.35, stay: 30 + Math.floor(play.random() * 60) });
-            if (named < 0 || gray === named) countUp();
-          }
-        }
-        for (const one of [...sheep]) {
-          if (!one.entity.isValid) continue;
-          const at = one.entity.location;
-          const dx = one.to.x - at.x;
-          const dz = one.to.z - at.z;
-          const gap = Math.hypot(dx, dz);
-          if (gap > 0.2) {
-            const step = Math.min(SHEEP_STEP, gap);
-            try {
-              one.entity.teleport({ x: at.x + (dx / gap) * step, y: at.y, z: at.z + (dz / gap) * step }, { rotation: { x: 0, y: yawToward(at, one.to) } });
-            } catch {
-              // gone
-            }
-          } else if (one.leaving && inside(pen, at, 1)) {
-            if (--one.stay <= 0) one.to = pick(gates, play.random);
-          } else if (one.leaving) {
-            if (named < 0 || one.gray === named) countDown();
-            removeEntity(one.entity);
-            sheep.splice(sheep.indexOf(one), 1);
-          }
-        }
-        if (tick % 5 === 0) play.status(`Count ${label}  ${clock(roundTime - tick)}`);
-      });
-      counting = false;
-      // The right count: the named sheep in the pen now.
-      const right = sheep.filter((one) => one.entity.isValid && inside(pen, one.entity.location, 1) && (named < 0 || one.gray === named)).length;
-      const spread = Math.round(botAim(play, 2));
-      for (const who of everyone) if (!who.player) counts.set(who.key, Math.max(0, right + Math.floor(play.random() * (spread * 2 + 1)) - spread));
-      const off = (key: string) => Math.abs((counts.get(key) ?? 0) - right);
-      const order = placesBy(everyone.map((who) => who.key), off, true);
-      order.forEach((group, place) => {
-        for (const key of group) points.set(key, (points.get(key) ?? 0) + Math.max(0, 3 - place) + (off(key) === 0 ? 1 : 0));
-      });
-      play.notice(`There were ${right}.\n${everyone.map((who) => `${who.name} ${counts.get(who.key)}`).join("   ")}`, SHOW);
-      play.status(everyone.map((who) => `${who.name} ${points.get(who.key)}`).join("  "));
-      await scope.wait(SHOW);
-      for (const one of sheep) removeEntity(one.entity);
+    const penMiddle = { x: (pen.min.x + pen.max.x + 1) / 2, y: pen.min.y + 1, z: (pen.min.z + pen.max.z + 1) / 2 };
+    // Each gate's way into the pen: the pen's edge nearest it.
+    const clamp = (value: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, value));
+    const doorways = gates.map((gate) => ({ x: clamp(gate.x, pen.min.x + 0.5, pen.max.x + 0.5), y: gate.y, z: clamp(gate.z, pen.min.z + 0.5, pen.max.z + 0.5) }));
+    /** A spot to wait at outside a gate: beside it, a little further from the pen. */
+    const waitAt = (g: number): Vector3 => {
+      const gate = gates[g];
+      const dx = gate.x - penMiddle.x;
+      const dz = gate.z - penMiddle.z;
+      const length = Math.hypot(dx, dz) || 1;
+      const away = play.random() * WAIT_SPREAD;
+      const across = (play.random() * 2 - 1) * WAIT_SPREAD;
+      return { x: gate.x + (dx / length) * away - (dz / length) * across, y: gate.y, z: gate.z + (dz / length) * away + (dx / length) * across };
+    };
+    // The flock, waiting outside the gates in turn.
+    const flock: Sheep[] = [];
+    const size = Math.min(FLOCK_MAX, most + FLOCK_SPARE);
+    for (let i = 0; i < size; i++) {
+      const g = i % gates.length;
+      const gray = Math.floor(play.random() * GRAYS.length);
+      const at = waitAt(g);
+      const entity = spawnIn(play, "minecraft:sheep", at, yawToward(at, penMiddle));
+      if (!entity) continue;
+      try {
+        const color = entity.getComponent(EntityComponentTypes.Color);
+        if (color) color.value = GRAYS[gray].color;
+        // Slowed to a stop: only the script walks it.
+        entity.addEffect("slowness", time + SHOW + 200, { amplifier: 9, showParticles: false });
+      } catch {
+        // a sheep that keeps its own color, or wanders a little
+      }
+      flock.push({ entity, gray, state: "out", path: [], from: 0, penned: false });
     }
-    return { places: placesBy(everyone.map((who) => who.key), (key) => points.get(key) ?? 0) };
+    // Bots count the way players do, for show (their count is worked out at the end): a jump for each
+    // named sheep that comes in and a quick crouch for each that leaves, a moment after, eyes on the pen.
+    const bots = everyone.filter((who) => !who.player);
+    for (const who of bots) botLook(play, who, penMiddle);
+    const countUp = () => {
+      for (const who of bots) {
+        scope.timeout(() => {
+          const body = play.bodyOf(who);
+          if (body) botJump(body);
+        }, botWait(play, 6 + Math.floor(play.random() * 14)));
+      }
+    };
+    const countDown = () => {
+      for (const who of bots) {
+        const at = botWait(play, 6 + Math.floor(play.random() * 14));
+        scope.timeout(() => botCrouch(play, who, true), at);
+        scope.timeout(() => botCrouch(play, who, false), at + 5);
+      }
+    };
+    /** Sends up to `group` sheep in through one gate, or out through one, filing one after another. */
+    const comeIn = (tick: number, group: number) => {
+      const g = Math.floor(play.random() * gates.length);
+      // The ones waiting at that gate first, then any waiting.
+      const waiting = flock.filter((one) => one.state === "out").sort((a, b) => distance(a.entity, gates[g]) - distance(b.entity, gates[g]));
+      waiting.slice(0, group).forEach((one, i) => {
+        one.state = "entering";
+        one.path = [{ ...gates[g] }, { ...doorways[g] }, spotIn(pen, play.random, 1)];
+        one.from = tick + i * FILE_GAP;
+      });
+    };
+    const goOut = (tick: number, group: number) => {
+      const g = Math.floor(play.random() * gates.length);
+      const inside = flock.filter((one) => one.state === "in");
+      for (let i = 0; i < group && inside.length > 0; i++) {
+        const one = inside.splice(Math.floor(play.random() * inside.length), 1)[0];
+        one.state = "leaving";
+        one.path = [{ ...doorways[g] }, { ...gates[g] }, waitAt(g)];
+        one.from = tick + i * FILE_GAP;
+      }
+    };
+    play.notice(`Count ${label}!`, 60);
+    play.status(`Count ${label}`);
+    let nextEvent = 10;
+    await everyTick(play, time, (tick) => {
+      // Comings and goings, often: in while the pen has room, out while it has sheep.
+      if (tick >= nextEvent && tick < time - SETTLE) {
+        nextEvent = tick + GAP_MIN + Math.floor(play.random() * (GAP_MAX - GAP_MIN));
+        const group = 1 + Math.floor(play.random() * 3) + (play.random() < 0.1 ? 1 : 0);
+        const headed = flock.filter((one) => one.state === "in" || one.state === "entering").length;
+        const settled = flock.filter((one) => one.state === "in").length;
+        const room = most - headed;
+        const waiting = flock.some((one) => one.state === "out");
+        const goIn = waiting && room > 0 && (settled === 0 || play.random() < 0.55);
+        if (goIn) comeIn(tick, Math.min(group, room));
+        else if (settled > 0) goOut(tick, group);
+      }
+      for (const one of flock) {
+        if (!one.entity.isValid) continue;
+        const at = one.entity.location;
+        // A crossing: into the pen or out of it.
+        const penned = over(pen, at);
+        if (penned !== one.penned) {
+          one.penned = penned;
+          if (named < 0 || one.gray === named) (penned ? countUp : countDown)();
+        }
+        if (one.state === "in" && one.path.length === 0 && play.random() < AMBLE) one.path = [spotIn(pen, play.random, 1)];
+        const to = one.path[0];
+        if (!to || tick < one.from) continue;
+        const dx = to.x - at.x;
+        const dz = to.z - at.z;
+        const gap = Math.hypot(dx, dz);
+        if (gap > 0.2) {
+          const step = Math.min(SHEEP_STEP, gap);
+          try {
+            one.entity.teleport({ x: at.x + (dx / gap) * step, y: at.y, z: at.z + (dz / gap) * step }, { rotation: { x: 0, y: yawToward(at, to) } });
+          } catch {
+            // gone
+          }
+          continue;
+        }
+        one.path.shift();
+        if (one.path.length > 0) continue;
+        if (one.state === "entering") one.state = "in";
+        else if (one.state === "leaving") one.state = "out";
+      }
+      if (tick % 5 === 0) play.clock(time - tick);
+    });
+    counting = false;
+    play.clock(undefined);
+    play.status("");
+    // The right count: the named sheep in the pen now.
+    const right = flock.filter((one) => one.entity.isValid && over(pen, one.entity.location) && (named < 0 || one.gray === named)).length;
+    const spread = Math.round(botAim(play, 2));
+    for (const who of everyone) if (!who.player) counts.set(who.key, Math.max(0, right + Math.floor(play.random() * (spread * 2 + 1)) - spread));
+    play.notice(`There were ${right}.`, SHOW);
+    for (const who of everyone) play.tell(who, `You counted ${counts.get(who.key) ?? 0}`, SHOW);
+    await scope.wait(SHOW);
+    return { places: placesBy(everyone.map((who) => who.key), (key) => Math.abs((counts.get(key) ?? 0) - right), true) };
   },
 };
+
+function distance(entity: Entity, to: Vector3): number {
+  try {
+    return Math.hypot(entity.location.x - to.x, entity.location.z - to.z);
+  } catch {
+    return Infinity;
+  }
+}

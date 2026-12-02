@@ -3,11 +3,12 @@
 // towers.json, by weight): blocks, tools, weapons, armor, food, ender pearls, spawn eggs. Build,
 // bridge and fight; real damage, and a fall (Kill Y) is out. Last one standing wins; at time the
 // rest place by hearts left. Plays in Survival, so everything places and breaks; what's spawned or
-// dropped in the arena goes with it. Bots bridge toward the nearest player and hit in reach.
+// dropped in the arena goes with it. The time shows top left; nothing shows who's left (the user,
+// 2026-11-27). Bots bridge toward the nearest player and hit in reach.
 import { EntityComponentTypes, GameMode, ItemStack, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/towers.json";
-import { BOT_WALK, blockId, botArm, botCrouch, botLook, botStep, botWait, byWeight, clock, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock } from "./common.ts";
+import { BOT_WALK, blockId, botArm, botCrouch, botLook, botStep, botWait, byWeight, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 export const TOWER_ITEMS: readonly { id: string; amount?: number; weight?: number }[] = file.items;
@@ -106,7 +107,7 @@ export const TOWERS: MinigameDef = {
         }
         botStep(play, who, { x: ahead.x + 0.5, y: body.location.y, z: ahead.z + 0.5 }, BOT_WALK * 0.6, 0.2);
       }
-      if (t % 5 === 0) play.status(`${play.inPlay().length} left  ${clock(total - t)}`);
+      if (t % 5 === 0) play.clock(total - t);
       return everyone.length > 1 ? play.inPlay().length <= 1 : play.inPlay().length === 0;
     });
     // What was spawned or dropped in the arena goes.

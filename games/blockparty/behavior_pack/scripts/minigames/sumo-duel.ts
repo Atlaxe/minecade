@@ -1,10 +1,11 @@
 // Sumo Duel (FFA; docs/plans/block-party-minigames.md): knock everyone else off the platform. Hits
 // push twice vanilla's by default (the Knockback setting, Sumo's measured numbers). Last one on wins;
-// the rest place by when they fell. In the sudden death's pool. Bots walk at the nearest player and
-// hit. Cactus Slap (cactus.ts) plays the same way with cactus that put you out.
+// the rest place by when they fell. In the sudden death's pool. The time left shows top left, and
+// nothing says who's left (the user, 2026-11-27: nobody sees who's winning). Bots walk at the nearest
+// player and hit. Cactus Slap (cactus.ts) plays the same way with cactus that put you out.
 import type { Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
-import { botBrawl, clock, everyTick, fellOut, floorOf, onPlan, placesByOut } from "./common.ts";
+import { botBrawl, everyTick, fellOut, floorOf, onPlan, placesByOut } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /**
@@ -33,7 +34,7 @@ export async function knockOff(play: Play, outBy?: (who: Who, at: Vector3) => st
       }
       if (!who.player) botBrawl(play, who, play.inPlay(), strength, lastHit);
     }
-    if (tick % 5 === 0) play.status(`${play.inPlay().length} left  ${clock(total - tick)}`);
+    if (tick % 5 === 0) play.clock(total - tick);
     return everyone.length > 1 ? play.inPlay().length <= 1 : play.inPlay().length === 0;
   });
   return { places: placesByOut(everyone.map((who) => who.key), outAt) };

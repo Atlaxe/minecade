@@ -1,21 +1,106 @@
 // Montecarlo (FFA, tiled; docs/plans/block-party-minigames.md): a run of hallways, each ending in a
-// wall of doors: one (or two) lead on to the next hallway, the rest drop you back to the start of the
-// hallway you're in. Through the last hallway's right door is the Finish. Fastest through wins; at
-// time the rest place by hallways passed, then by who got there first. Each player plays their own
-// copy, each copy with its own right doors at random. Stepping into a door's box decides it. Bots try
-// a door they haven't tried in this hallway.
-import type { Vector3 } from "@minecraft/server";
+// wall of doors: one (or two) lead on to the next hallway. Through the last hallway's right door is
+// the Finish. Fastest through wins; at time the rest place by hallways passed, then by who got there
+// first. Each player plays their own copy, each copy with its own right doors at random.
+// The doors are real oak doors (the user, 2026-11-27), hung in every doorway that has none (the test
+// arena's, an arena map's open doorways): open one and a right door stays open, so you walk through
+// and on to the next hallway; a wrong one has a creeper or a skeleton behind it that "kills" you (the
+// creeper blows, the skeleton shoots: a red flash, a shove) and you're back at the hallway's start,
+// the door shut behind it, so a wrong door never lets anyone through. The mobs are the game's own
+// (blockparty:creeper, blockparty:skeleton: the servers play on Peaceful, where vanilla ones are gone
+// as they spawn), harmless, gone once they've struck; the blast and the shot are the script's. Each
+// player sees which hallway they're in top right, the time left top left. Bots walk up to a door they
+// haven't tried in this hallway and open it.
+import { BlockPermutation, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botArm, botStep, clock, everyTick, inside, moveTo, onPlan, placesBy, shuffled, tilesOf } from "./common.ts";
+import { BOT_WALK, blockAt, botArm, botFace, botStep, everyTick, inside, moveTo, onPlan, placesBy, removeEntity, shuffled, spawnIn, tilesOf, yawToward } from "./common.ts";
 import { middleOf, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
+
+const DOOR = "minecraft:wooden_door";
+const CREEPER = "blockparty:creeper";
+const SKELETON = "blockparty:skeleton";
+/** Ticks from a wrong door opening to its mob striking. */
+const STRIKE = 14;
+
+interface Door {
+  /** The space just behind it (the Doors mark), and the doorway's lower blocks, one a column. */
+  region: WorldBox;
+  cells: Vector3[];
+  /** Where to stand to open it (a block before the doorway), and where its mob stands (behind it). */
+  front: Vector3;
+  behind: Vector3;
+  /** The way through it, as a door's facing. */
+  facing: string;
+}
 
 interface Course {
   hallways: WorldBox[];
   starts: Spot[];
   /** Each hallway's doors, and which of them lead on. */
-  doors: WorldBox[][];
-  right: Set<WorldBox>;
+  doors: Door[][];
+  right: Set<Door>;
   finish: WorldBox;
+}
+
+/** A Doors mark's door: its doorway is the block before it, toward its hallway's start. */
+function doorOf(region: WorldBox, start: Vector3): Door {
+  const cx = (region.min.x + region.max.x + 1) / 2;
+  const cz = (region.min.z + region.max.z + 1) / 2;
+  const alongX = Math.abs(start.x - cx) > Math.abs(start.z - cz);
+  const back = Math.sign(alongX ? start.x - cx : start.z - cz) || -1;
+  const sx = alongX ? back : 0;
+  const sz = alongX ? 0 : back;
+  const cells: Vector3[] = [];
+  for (let x = region.min.x + sx; x <= region.max.x + sx; x++) for (let z = region.min.z + sz; z <= region.max.z + sz; z++) cells.push({ x, y: region.min.y, z });
+  return {
+    region,
+    cells,
+    front: { x: cx + sx * 2, y: region.min.y, z: cz + sz * 2 },
+    behind: { x: cx, y: region.min.y, z: cz },
+    facing: alongX ? (back < 0 ? "east" : "west") : back < 0 ? "south" : "north",
+  };
+}
+
+/** Each hallway's doors on a field (the Doors marks inside each Hallways box). */
+function doorsOf(field: Field): Door[][] {
+  const starts = field.points(MARKUP.hallwayStarts);
+  const all = field.regions(MARKUP.doors);
+  return field.regions(MARKUP.hallways).map((hall, h) => all.filter((box) => inside(hall, middleOf(box), 0.6)).map((box) => doorOf(box, starts[h] ?? middleOf(hall))));
+}
+
+/** Hangs a shut oak door in each of a door's doorway columns that's open two blocks high. */
+function hang(dimension: Dimension, door: Door): void {
+  for (const cell of door.cells) {
+    try {
+      const lower = blockAt(dimension, cell);
+      const upper = blockAt(dimension, { x: cell.x, y: cell.y + 1, z: cell.z });
+      if (lower?.typeId !== "minecraft:air" || upper?.typeId !== "minecraft:air") continue;
+      const states = { "minecraft:cardinal_direction": door.facing, open_bit: false, door_hinge_bit: false };
+      lower.setPermutation(BlockPermutation.resolve(DOOR, { ...states, upper_block_bit: false }));
+      upper.setPermutation(BlockPermutation.resolve(DOOR, { ...states, upper_block_bit: true }));
+    } catch {
+      // unloaded
+    }
+  }
+}
+
+/** Whether a door is open (its lower block says so). */
+function isOpen(dimension: Dimension, door: Door): boolean {
+  return door.cells.some((cell) => blockAt(dimension, cell)?.permutation.getState("open_bit") === true);
+}
+
+/** Opens or shuts a door, both halves. */
+function setOpen(dimension: Dimension, door: Door, open: boolean): void {
+  for (const cell of door.cells) {
+    for (const dy of [0, 1]) {
+      try {
+        const block = blockAt(dimension, { x: cell.x, y: cell.y + dy, z: cell.z });
+        if (block?.typeId === DOOR) block.setPermutation(block.permutation.withState("open_bit", open));
+      } catch {
+        // unloaded
+      }
+    }
+  }
 }
 
 function courseOf(field: Field, rightDoors: number, random: () => number): Course | undefined {
@@ -23,28 +108,34 @@ function courseOf(field: Field, rightDoors: number, random: () => number): Cours
   const starts = field.points(MARKUP.hallwayStarts);
   const finish = field.regions(MARKUP.finish)[0];
   if (hallways.length === 0 || !finish) return undefined;
-  const all = field.regions(MARKUP.doors);
-  const doors = hallways.map((hall) => all.filter((door) => inside(hall, middleOf(door), 0.6)));
-  const right = new Set<WorldBox>();
+  const doors = doorsOf(field);
+  const right = new Set<Door>();
   for (const group of doors) for (const door of shuffled(group, random).slice(0, Math.min(rightDoors, Math.max(1, group.length - 1)))) right.add(door);
   return { hallways, starts, doors, right, finish };
 }
+
+const PLAN = onPlan("montecarlo");
 
 export const MONTECARLO: MinigameDef = {
   id: "montecarlo",
   name: "Montecarlo",
   kind: "ffa",
-  rules: "Pick a door at the end of each hallway: the right one leads on, the rest send you back. Fastest through wins.",
+  rules: "Open a door at the end of each hallway: the right one leads on, a wrong one has a mob behind it that sends you back. Fastest through wins.",
   tutorial: [
     {
-      objective: "Each hallway ends in doors: one leads on, the rest send you back to the hallway's start. Remember which you tried. Fastest through wins.",
+      objective: "Each hallway ends in doors: one leads on, the others hide a creeper or a skeleton that sends you back to the hallway's start. Remember which you tried. Fastest through wins.",
       controls: [
-        { input: "move", what: "Go through a door" },
         { input: "use", what: "Open a door" },
+        { input: "move", what: "Go through" },
       ],
     },
   ],
-  ...onPlan("montecarlo"),
+  ...PLAN,
+  // The test arena's doorways get their doors as it's laid.
+  build(dimension, min, random) {
+    PLAN.build(dimension, min, random);
+    for (const tile of tilesOf(PLAN.testField(min))) for (const door of doorsOf(tile).flat()) hang(dimension, door);
+  },
   problem(field) {
     if (field.regions(MARKUP.hallways).length === 0) return "its arena map has no Hallways";
     if (field.points(MARKUP.hallwayStarts).length < field.regions(MARKUP.hallways).length) return "its arena map needs a Hallway start for each hallway";
@@ -55,32 +146,86 @@ export const MONTECARLO: MinigameDef = {
     return sides.map((count, i) => (tiles[i] ?? tiles[0]).spawns.slice(0, count));
   },
   async play(play: Play): Promise<Outcome> {
-    const { field } = play;
+    const { field, dimension } = play;
     const everyone = play.sides.flat();
     const tiles = tilesOf(field);
     const total = play.setting("playTime") * 20;
     const rightDoors = play.setting("rightDoors");
     const backAfter = play.setting("backAfter") * 2;
     const courses = new Map(everyone.map((who, i) => [who.key, courseOf(tiles[i] ?? tiles[0], rightDoors, play.random)]));
+    // An arena map's open doorways get doors too.
+    for (const course of courses.values()) for (const door of course?.doors.flat() ?? []) hang(dimension, door);
     const hall = new Map(everyone.map((who) => [who.key, 0]));
     const reachedAt = new Map(everyone.map((who) => [who.key, 0]));
     const finished: string[] = [];
+    const showHall = (who: (typeof everyone)[number]) => {
+      const count = courses.get(who.key)?.hallways.length ?? 0;
+      play.score(who, finished.includes(who.key) ? "Through" : `Hallway ${(hall.get(who.key) ?? 0) + 1} of ${count}`);
+    };
+    for (const who of everyone) showHall(who);
     /** A wrong door's way back: when it happens. */
     const goingBack = new Map<string, number>();
-    const tried = new Map(everyone.map((who) => [who.key, new Set<WorldBox>()]));
-    const target = new Map<string, Vector3>();
-    /** Bots that have pushed the door they're headed for (a new door, a new push). */
-    const pushed = new Set<string>();
+    const tried = new Map(everyone.map((who) => [who.key, new Set<Door>()]));
+    /** The door each bot is headed for. */
+    const aim = new Map<string, Door>();
+    const back = STRIKE + Math.max(10, backAfter);
+    /** A wrong door: its mob behind it strikes, the door shuts, and they're back at the hallway's start. */
+    const strike = (who: (typeof everyone)[number], body: Entity, door: Door, tick: number) => {
+      goingBack.set(who.key, tick + back);
+      aim.delete(who.key);
+      play.freeze(who, back);
+      play.tell(who, "Wrong door!", 30);
+      const creeper = play.random() < 0.5;
+      const mob = spawnIn(play, creeper ? CREEPER : SKELETON, door.behind, yawToward(door.behind, body.location));
+      try {
+        if (creeper) {
+          mob?.setProperty("blockparty:lit", true);
+          dimension.playSound("random.fuse", door.behind);
+        } else {
+          mob?.runCommand("replaceitem entity @s slot.weapon.mainhand 0 minecraft:bow");
+          dimension.playSound("mob.skeleton.say", door.behind);
+        }
+      } catch {
+        // gone
+      }
+      play.scope.timeout(() => {
+        const at = mob?.isValid ? mob.location : door.behind;
+        try {
+          if (creeper) {
+            dimension.spawnParticle("minecraft:huge_explosion_emitter", { x: at.x, y: at.y + 1, z: at.z });
+            dimension.playSound("random.explode", at);
+          } else {
+            dimension.playSound("random.bow", at);
+            dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + 1, z: at.z });
+          }
+        } catch {
+          // unloaded
+        }
+        removeEntity(mob);
+        setOpen(dimension, door, false);
+        const hit = play.bodyOf(who);
+        if (!hit) return;
+        play.push(who, at, 1.5);
+        try {
+          dimension.playSound("game.player.hurt", hit.location);
+          dimension.spawnParticle("minecraft:critical_hit_emitter", { x: hit.location.x, y: hit.location.y + 1, z: hit.location.z });
+          who.player?.camera.fade({ fadeColor: { red: 0.55, green: 0, blue: 0 }, fadeTime: { fadeInTime: 0.1, holdTime: (back - STRIKE) / 20, fadeOutTime: 0.5 } });
+        } catch {
+          // gone
+        }
+      }, STRIKE);
+    };
     await everyTick(play, total, (tick) => {
+      if (tick % 5 === 0) play.clock(total - tick);
       for (const who of play.inPlay()) {
         if (finished.includes(who.key)) continue;
         const body = play.bodyOf(who);
         const course = courses.get(who.key);
         if (!body || !course) continue;
         const h = hall.get(who.key) ?? 0;
-        const back = goingBack.get(who.key);
-        if (back !== undefined) {
-          if (tick >= back) {
+        const backAt = goingBack.get(who.key);
+        if (backAt !== undefined) {
+          if (tick >= backAt) {
             goingBack.delete(who.key);
             const start = course.starts[h];
             if (start) moveTo(who, body, start);
@@ -89,54 +234,50 @@ export const MONTECARLO: MinigameDef = {
         }
         if (inside(course.finish, body.location, 0.3)) {
           finished.push(who.key);
-          play.say(`${who.name} got through${finished.length === 1 ? " first" : ""}.`);
+          showHall(who);
+          play.tell(who, "You made it through!", 60);
           continue;
         }
-        const door = (course.doors[h] ?? []).find((box) => inside(box, body.location, 0.1));
-        if (door) {
-          tried.get(who.key)?.add(door);
-          if (course.right.has(door)) {
-            const next = h + 1;
-            hall.set(who.key, next);
-            reachedAt.set(who.key, tick);
-            tried.set(who.key, new Set());
-            target.delete(who.key);
-            const start = course.starts[next];
-            if (start) moveTo(who, body, start);
-            else moveTo(who, body, middleOf(course.finish));
-            play.tell(who, next < course.hallways.length ? `Right door! Hallway ${next + 1}.` : "Right door!", 30);
-          } else {
-            goingBack.set(who.key, tick + Math.max(1, backAfter));
-            target.delete(who.key);
-            play.freeze(who, Math.max(1, backAfter));
-            play.dimension.playSound("random.door_close", body.location);
-            play.tell(who, "Wrong door!", 30);
-          }
+        const doors = course.doors[h] ?? [];
+        // A wrong door opened strikes at once; walking into the space behind a door decides it too
+        // (a right door's leads on; a doorway with no door in it, a wrong one, strikes).
+        const opened = doors.find((door) => !course.right.has(door) && isOpen(dimension, door));
+        const entered = doors.find((door) => inside(door.region, body.location, 0.1));
+        if (entered && course.right.has(entered)) {
+          const next = h + 1;
+          hall.set(who.key, next);
+          reachedAt.set(who.key, tick);
+          tried.set(who.key, new Set());
+          aim.delete(who.key);
+          const start = course.starts[next];
+          if (start) moveTo(who, body, start);
+          else moveTo(who, body, middleOf(course.finish));
+          showHall(who);
+          play.tell(who, "Right door!", 30);
+          continue;
+        }
+        const wrong = opened ?? entered;
+        if (wrong) {
+          tried.get(who.key)?.add(wrong);
+          strike(who, body, wrong, tick);
           continue;
         }
         if (who.player) continue;
-        // A bot: a door it hasn't tried here.
-        let goal = target.get(who.key);
-        if (!goal) {
-          const untried = (course.doors[h] ?? []).filter((box) => !tried.get(who.key)?.has(box));
-          const pick = untried[Math.floor(play.random() * untried.length)] ?? course.doors[h]?.[0];
-          if (pick) {
-            const middle = middleOf(pick);
-            goal = { x: middle.x, y: pick.min.y, z: middle.z };
-            target.set(who.key, goal);
-            pushed.delete(who.key);
-          }
+        // A bot: to a door it hasn't tried here, opened with a swing; through it when it's the right one.
+        let door = aim.get(who.key);
+        if (!door) {
+          const untried = doors.filter((one) => !tried.get(who.key)?.has(one));
+          door = untried[Math.floor(play.random() * untried.length)] ?? doors[0];
+          if (door) aim.set(who.key, door);
         }
-        if (goal) {
-          // The door pushed open with a swing as it gets there, as a player opens one.
-          if (Math.hypot(goal.x - body.location.x, goal.z - body.location.z) < 1.6 && !pushed.has(who.key)) {
-            pushed.add(who.key);
-            botArm(play, who);
-          }
-          botStep(play, who, goal, BOT_WALK, 0.1);
+        if (!door) continue;
+        if (course.right.has(door) && isOpen(dimension, door)) botStep(play, who, door.behind, BOT_WALK, 0.1);
+        else if (botStep(play, who, door.front, BOT_WALK, 0.3)) {
+          botFace(body, door.behind);
+          botArm(play, who);
+          setOpen(dimension, door, true);
         }
       }
-      if (tick % 5 === 0) play.status(`${everyone.map((who) => `${who.name} ${finished.includes(who.key) ? "done" : `hall ${(hall.get(who.key) ?? 0) + 1}`}`).join("  ")}  ${clock(total - tick)}`);
       return finished.length >= play.inPlay().length;
     });
     const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));

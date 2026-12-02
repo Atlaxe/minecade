@@ -1,11 +1,12 @@
 // Rising Lava (FFA; docs/plans/block-party-minigames.md): lava (or water, the map's choice) fills the
 // Rise box from its bottom, a layer at a time, faster as it goes. Players climb the map's platforms;
 // whoever it reaches (its top passes their feet) is out. Last one in wins; everyone still in when it
-// reaches the top ties first. Hits do no damage, so lava only looks the part. Bots climb: the nearest
-// step up within a few blocks, hopping onto it.
+// reaches the top ties first. Hits do no damage, so lava only looks the part. The time until it
+// reaches the top shows top left (nobody sees how many are left). Bots climb: the nearest step up
+// within a few blocks, hopping onto it.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botRun, clock, everyTick, onPlan, placesByOut, setBlock } from "./common.ts";
+import { BOT_WALK, blockId, botRun, everyTick, onPlan, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** How far round a bot looks for its next step up. */
@@ -42,8 +43,11 @@ export const RISING_LAVA: MinigameDef = {
     const first = play.setting("riseEvery") * 2;
     const last = play.setting("riseEnd") * 2;
     const layers = rise.max.y - rise.min.y + 1;
+    /** Each layer's pace (ticks after the one before it), and the tick the last one fills: the time shown. */
+    const paceOf = (filled: number) => Math.max(1, Math.round(first + (last - first) * (filled / Math.max(1, layers - 1))));
+    const topAt = startDelay + Array.from({ length: layers - 1 }, (_, filled) => paceOf(filled)).reduce((sum, ticks) => sum + ticks, 0);
     // Long enough for every layer at its pace, and a little more.
-    const total = startDelay + Math.ceil(((first + last) / 2) * layers) + 40;
+    const total = Math.max(topAt, startDelay + Math.ceil(((first + last) / 2) * layers)) + 40;
     const outAt = new Map<string, number>();
     /** The highest layer filled so far (below the box: none). */
     let level = rise.min.y - 1;
@@ -74,8 +78,7 @@ export const RISING_LAVA: MinigameDef = {
       if (tick >= nextAt && level < rise.max.y) {
         level++;
         fillLayer(level);
-        const share = (level - rise.min.y) / Math.max(1, layers - 1);
-        nextAt = tick + Math.max(1, Math.round(first + (last - first) * share));
+        nextAt = tick + paceOf(level - rise.min.y);
       }
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
@@ -94,7 +97,7 @@ export const RISING_LAVA: MinigameDef = {
           else targets.delete(who.key);
         }
       }
-      if (tick % 5 === 0) play.status(`${play.inPlay().length} left  ${tick < startDelay ? `rises in ${clock(startDelay - tick)}` : `layer ${Math.max(0, level - rise.min.y + 1)} of ${layers}`}`);
+      if (tick % 5 === 0) play.clock(topAt - tick);
       if (level >= rise.max.y) return true;
       return everyone.length > 1 ? play.inPlay().length <= 1 : play.inPlay().length === 0;
     });

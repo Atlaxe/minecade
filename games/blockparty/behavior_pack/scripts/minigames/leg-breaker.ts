@@ -4,12 +4,13 @@
 // concrete none of it, magma burns. Falls hurt for real; a hard landing (3 hearts or more) breaks a
 // leg: Slowness for 3 seconds. No hearts left: back to the top a moment later, healed. At time the
 // rest place by how deep they got. The game lays random layers in the Layers box each time (evenly
-// spaced, patches of the five blocks, holes); a map with Layers off keeps its own. Bots walk to the
-// nearest hole and drop (they take no fall damage).
+// spaced, patches of the five blocks, holes); a map with Layers off keeps its own. The time left shows
+// top left; nobody sees who's deepest. Bots walk to the nearest hole and drop (they take no fall
+// damage).
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botStep, clock, everyTick, Hearts, isPlayer, moveTo, onPlan, placesBy, setBlock } from "./common.ts";
+import { BOT_WALK, blockId, botStep, everyTick, Hearts, isPlayer, moveTo, onPlan, placesBy, setBlock } from "./common.ts";
 import { inOrder, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 
 const BLOCKS = [
@@ -151,7 +152,7 @@ export const LEG_BREAKER: MinigameDef = {
         if (depth > (deepest.get(who.key) ?? 0)) deepest.set(who.key, depth);
         if (over(bottom, body.location, 1, 2)) {
           finished.push(who.key);
-          play.say(`${who.name} reached the bottom${finished.length === 1 ? " first" : ""}.`);
+          play.tell(who, "You reached the bottom!", 40);
           continue;
         }
         if (who.player) continue;
@@ -165,7 +166,7 @@ export const LEG_BREAKER: MinigameDef = {
         const target = holes.get(who.key);
         if (target) botStep(play, who, target, BOT_WALK, 0.15);
       }
-      if (tick % 5 === 0) play.status(`${everyone.map((who) => `${who.name} ${Math.floor(deepest.get(who.key) ?? 0)}`).join("  ")}  ${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
       return finished.length >= play.inPlay().length;
     });
     const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));

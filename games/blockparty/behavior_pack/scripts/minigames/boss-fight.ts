@@ -1,16 +1,23 @@
 // Boss Fight (1v3; docs/plans/block-party-minigames.md): the solo is the Wither: flying (jump to rise,
 // falling slowly) and firing skulls (the Skull stick, a use); its health is its own (the Wither's
-// health setting), shown on everyone's line. The trio each have hearts and lives, with bows and
-// swords. As its health falls the Wither loses its powers in turn: below the first mark no more blue
+// health setting). The trio each have hearts and lives, with bows and swords. As its health falls the
+// Wither loses its powers in turn, each said in the dialogue box: below the first mark no more blue
 // (dangerous) skulls, below the second no more black ones, below the third it can't fly. The trio win
 // by bringing its health to nothing; the Wither wins when the trio are all out or time runs out.
-// Real damage; skull blasts break no blocks. For now the Wither is the player as they are (the Wither
-// form and a boss bar come with their spikes, pieces 22 and 23). Bots: the Wither hovers and fires at
-// the nearest player; the trio shoot from range and close in to hit.
-import { ButtonState, InputButton, world } from "@minecraft/server";
+// Real damage; skull blasts break no blocks. The Wither's health is the one number everyone sees, top
+// right (the boss bar's stand-in), with the time top left and each trio player's own lives. Every hit
+// shows (the user, 2026-11-27: they couldn't tell): the Wither takes one with a hurt sound and a
+// burst of sparks, a bot with a hurt sound and red dust (players have vanilla's own hurt). The skulls
+// are vanilla's when this server will spawn them; when it won't (it said so in the log), a stand-in
+// flies in their place, a thrown ball trailing smoke (blue flame for a blue one) that blasts where it
+// lands and hurts the trio round it, a black one withering too. For now the Wither is the player as
+// they are (the Wither form and a boss bar come with their spikes, pieces 22 and 23). Bots: the Wither
+// hovers and fires at the nearest player; the trio shoot from range and close in to hit.
+import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, type Vector3 } from "@minecraft/server";
+import { log } from "@minecade/minigame-core";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botAim, botArm, botDrawing, botLook, botShoot, botStep, botWait, clock, everyTick, fellOut, flat, floorOf, grounded, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, throwFrom, wear } from "./common.ts";
+import { botAim, botArm, botDrawing, botLook, botShoot, botStep, botWait, everyTick, fellOut, flat, floorOf, grounded, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, removeEntity, throwFrom, wear } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** Ticks between the Wither's skulls (a player's and a bot's), and a bot trio's arrows (the bots' a Medium bot's: botWait). */
@@ -22,6 +29,24 @@ const RISE = 0.55;
 const HOVER = 4;
 /** Ticks a trio member who went down waits before coming back. */
 const BACK_AFTER = 40;
+const SKULL = "minecraft:wither_skull";
+const BLUE_SKULL = "minecraft:wither_skull_dangerous";
+/** What a stand-in skull is: a thrown ball (a vanilla skull won't spawn on every server). */
+const STAND_IN = "minecraft:snowball";
+/** A stand-in skull's blast: half hearts on a direct hit and round it (blue, black), how far round, and a black one's withering (ticks). */
+const DIRECT = { blue: 8, black: 6 };
+const SPLASH = { blue: 4, black: 3 };
+const BLAST = { blue: 3, black: 2 };
+const WITHER_TICKS = 60;
+
+/** Whether a thrown entity is a projectile the script could shoot (one with no projectile component stays where it spawned). */
+function flies(entity: Entity): boolean {
+  try {
+    return entity.getComponent(EntityComponentTypes.Projectile) !== undefined;
+  } catch {
+    return false;
+  }
+}
 
 export const BOSS_FIGHT: MinigameDef = {
   id: "bossfight",
@@ -38,7 +63,7 @@ export const BOSS_FIGHT: MinigameDef = {
       ],
     },
     {
-      objective: "Bring the Wither's health to nothing before time. You have a few lives each.",
+      objective: "Bring the Wither's health to nothing before time: its health shows top right. You have a few lives each.",
       controls: [
         { input: "attack", what: "Hit" },
         { input: "use", what: "Shoot" },
@@ -66,18 +91,22 @@ export const BOSS_FIGHT: MinigameDef = {
     let health = maxHealth;
     let bossDown = false;
     const resting = new Set<string>();
+    const showStatus = () => play.status(`Wither ${Math.ceil(health)} of ${maxHealth}`);
+    const showLives = (who: Who) => play.score(who, `Lives ${lives.get(who.key) ?? 0}`);
     const out = (who: Who) => {
       if (play.isOut(who)) return;
       play.out(who);
+      play.score(who, undefined);
       play.say(`${who.name} is out.`);
     };
     const trioDown = (who: Who) => {
-      if (who === boss || resting.has(who.key)) return;
+      if (who === boss || resting.has(who.key) || play.isOut(who)) return;
       const left = (lives.get(who.key) ?? 1) - 1;
       lives.set(who.key, left);
       if (left <= 0) return out(who);
+      showLives(who);
       resting.add(who.key);
-      play.tell(who, `Down! ${left} ${left === 1 ? "life" : "lives"} left.`, 40);
+      play.tell(who, `Down! Lives ${left}.`, 40);
       const spawn = trioSpawns[trio.indexOf(who)] ?? trioSpawns[0];
       moveTo(who, play.bodyOf(who), spawn);
       play.freeze(who, BACK_AFTER);
@@ -86,9 +115,41 @@ export const BOSS_FIGHT: MinigameDef = {
         resting.delete(who.key);
       }, BACK_AFTER);
     };
+    // Where a body is hurt: a hurt sound and red dust round it (a bot's; a player's hurt is vanilla's).
+    const hurtShow = (body: Entity, sound: string) => {
+      try {
+        const at = body.location;
+        dimension.playSound(sound, at);
+        dimension.spawnParticle("minecraft:critical_hit_emitter", { x: at.x, y: at.y + 1, z: at.z });
+        for (let i = 0; i < 6; i++) {
+          dimension.spawnParticle("minecraft:redstone_wire_dust_particle", { x: at.x + (play.random() - 0.5) * 0.8, y: at.y + 0.4 + play.random() * 1.4, z: at.z + (play.random() - 0.5) * 0.8 });
+        }
+      } catch {
+        // gone, or unloaded
+      }
+    };
+    // The powers the Wither has lost, each said once as it goes.
+    const lost = new Set<string>();
+    const losePowers = () => {
+      const share = health / maxHealth;
+      const steps: [keyof typeof marks, string][] = [
+        ["blue", "The Wither lost its blue skulls!"],
+        ["black", "The Wither lost its skulls!"],
+        ["flight", "The Wither can't fly anymore!"],
+      ];
+      for (const [power, words] of steps) {
+        if (lost.has(power) || share >= marks[power] || health <= 0) continue;
+        lost.add(power);
+        play.notice(words, 50);
+      }
+    };
     const hurtBoss = (amount: number) => {
-      if (bossDown) return;
+      if (bossDown || amount <= 0) return;
       health = Math.max(0, health - amount);
+      const body = play.bodyOf(boss);
+      if (body) hurtShow(body, "mob.wither.hurt");
+      showStatus();
+      losePowers();
       if (health <= 0) {
         bossDown = true;
         play.say(`The Wither (${boss.name}) is down.`);
@@ -109,7 +170,9 @@ export const BOSS_FIGHT: MinigameDef = {
       play.give(who, item("minecraft:bow"), 1);
       play.give(who, item("minecraft:arrow", { amount: 64, free: true }), 2);
       wear(who, { chest: "minecraft:chainmail_chestplate" });
+      showLives(who);
     }
+    showStatus();
     const share = () => health / maxHealth;
     const flying = () => share() >= marks.flight;
     const effects = () => {
@@ -120,17 +183,70 @@ export const BOSS_FIGHT: MinigameDef = {
         // gone
       }
     };
+    /** Stand-in skulls in the air, by entity id: whether it's a blue one, and the ball. */
+    const standIns = new Map<string, { blue: boolean; ball: Entity }>();
+    /** Skull types this server wouldn't spawn (said in the log once): stand-ins fly in their place. */
+    const wontSpawn = new Set<string>();
     let lastSkull = 0;
-    const fireSkull = (at: { x: number; y: number; z: number }) => {
+    const fireSkull = (at: Vector3) => {
       if (now() - lastSkull < SKULL_EVERY) return;
       const body = play.bodyOf(boss);
       if (!body) return;
       // Blue (dangerous) while it has them, then black, then none.
-      const type = share() >= marks.blue && Math.floor(now() / SKULL_EVERY) % 3 === 0 ? "minecraft:wither_skull_dangerous" : share() >= marks.black ? "minecraft:wither_skull" : undefined;
+      const type = share() >= marks.blue && Math.floor(now() / SKULL_EVERY) % 3 === 0 ? BLUE_SKULL : share() >= marks.black ? SKULL : undefined;
       if (!type) return;
       lastSkull = now();
-      throwFrom(play, body, at, { type, speed: 1.2, lift: 0 });
+      try {
+        dimension.playSound("mob.wither.shoot", body.location);
+      } catch {
+        // unloaded
+      }
+      const skull = wontSpawn.has(type) ? undefined : throwFrom(play, body, at, { type, speed: 1.2, lift: 0 });
+      if (skull?.isValid && flies(skull)) return;
+      // Vanilla's skull didn't spawn, or can't be shot by script: it goes, and a stand-in flies.
+      removeEntity(skull);
+      if (!wontSpawn.has(type)) {
+        wontSpawn.add(type);
+        log.warn(`blockparty: Boss Fight: ${type} won't spawn or fly on this server, so a stand-in skull flies in its place`);
+      }
+      const ball = throwFrom(play, body, at, { type: STAND_IN, speed: 1.2, lift: 0 });
+      if (ball) standIns.set(ball.id, { blue: type === BLUE_SKULL, ball });
     };
+    // A stand-in's blast where it lands: the trio round it hurt (a direct hit on a bot is Hearts' own), a black one withering.
+    const blast = (id: string, at: Vector3, direct: Entity | undefined) => {
+      const skull = standIns.get(id);
+      if (!skull) return;
+      standIns.delete(id);
+      const kind = skull.blue ? "blue" : "black";
+      const from = play.bodyOf(boss);
+      try {
+        dimension.spawnParticle("minecraft:large_explosion", at);
+        dimension.playSound("random.explode", at, { volume: skull.blue ? 1 : 0.6 });
+      } catch {
+        // unloaded
+      }
+      for (const who of trio) {
+        const body = play.bodyOf(who);
+        if (!body || play.isOut(who) || resting.has(who.key)) continue;
+        const hit = direct?.id === body.id;
+        if (hit && !who.player) continue;
+        if (!hit && Math.hypot(body.location.x - at.x, body.location.y + 1 - at.y, body.location.z - at.z) > BLAST[kind]) continue;
+        hearts.hurt(who, hit ? DIRECT[kind] : SPLASH[kind], from, "entityAttack", trioDown);
+        if (!skull.blue) {
+          try {
+            who.player?.addEffect("wither", WITHER_TICKS, { amplifier: 1 });
+          } catch {
+            // gone
+          }
+        }
+      }
+    };
+    scope.subscribe(world.afterEvents.projectileHitEntity, (event) => {
+      if (standIns.has(event.projectile.id)) blast(event.projectile.id, event.location, event.getEntityHit()?.entity);
+    });
+    scope.subscribe(world.afterEvents.projectileHitBlock, (event) => {
+      if (standIns.has(event.projectile.id)) blast(event.projectile.id, event.location, undefined);
+    });
     const griefing = world.gameRules.mobGriefing;
     world.gameRules.mobGriefing = false;
     scope.add(() => (world.gameRules.mobGriefing = griefing));
@@ -148,16 +264,40 @@ export const BOSS_FIGHT: MinigameDef = {
       }
     });
     const lastArrow = new Map<string, number>();
+    /** Each trio bot's script hearts last tick: a drop is a hit to show. */
+    const botHealth = new Map(trio.filter((who) => !who.player).map((who) => [who.key, hearts.health(who)]));
     let lastBotSkull = 0;
     await everyTick(play, total, (tick) => {
       if (tick % 20 === 0) effects();
+      // The stand-in skulls trail smoke (blue flame for a blue one) as they fly.
+      for (const [id, skull] of standIns) {
+        try {
+          if (!skull.ball.isValid) {
+            standIns.delete(id);
+            continue;
+          }
+          const at = skull.ball.location;
+          dimension.spawnParticle(skull.blue ? "minecraft:blue_flame_particle" : "minecraft:basic_smoke_particle", at);
+        } catch {
+          standIns.delete(id);
+        }
+      }
       // A bot Wither's script hearts are its health.
       if (!boss.player) {
-        const lost = 1000 - hearts.health(boss);
-        if (lost > 0) {
+        const lostNow = 1000 - hearts.health(boss);
+        if (lostNow > 0) {
           hearts.setMax(boss, 1000);
-          hurtBoss(lost);
+          hurtBoss(lostNow);
         }
+      }
+      // A trio bot that lost hearts shows the hit.
+      for (const [key, before] of botHealth) {
+        const who = trio.find((one) => one.key === key);
+        if (!who) continue;
+        const nowHealth = hearts.health(who);
+        const body = play.bodyOf(who);
+        if (nowHealth < before && body && !play.isOut(who)) hurtShow(body, "game.player.hurt");
+        botHealth.set(key, nowHealth);
       }
       const bossBody = play.bodyOf(boss);
       if (bossBody && fellOut(field, bossBody, floorY)) moveTo(boss, bossBody, field.points(MARKUP.boss)[0]);
@@ -205,7 +345,7 @@ export const BOSS_FIGHT: MinigameDef = {
         }
         botStep(play, who, bossBody.location, 0.2, gap < 8 ? 7 : 2);
       }
-      if (tick % 5 === 0) play.status(`Wither ${Math.ceil(health)} of ${maxHealth}  ${clock(total - tick)}`);
+      if (tick % 5 === 0) play.clock(total - tick);
       return bossDown || trio.every((who) => play.isOut(who));
     });
     return { winner: bossDown ? 1 : 0 };
