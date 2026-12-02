@@ -190,7 +190,10 @@ export class BoardCamera {
     try {
       const at = body.location;
       const shot = viewShot([at.x, at.y, at.z], yaw, this.host.settings(), "turn");
-      body.teleport(at, { rotation: lookInto(body.getHeadLocation(), shot.location) });
+      const rotation = lookInto(body.getHeadLocation(), shot.location);
+      body.teleport(at, { rotation });
+      // A bot's body is turned by setRotation (bots.ts); the teleport's rotation alone left some facing away.
+      if (body.typeId !== "minecraft:player") body.setRotation(rotation);
     } catch {
       // gone
     }
