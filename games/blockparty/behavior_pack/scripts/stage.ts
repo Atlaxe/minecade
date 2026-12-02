@@ -44,6 +44,7 @@ import { NPC_ANIMATION } from "./npcs.ts";
 import { eventCue, playCue } from "./sounds.ts";
 import {
   SEAT_SHOT_TURNS,
+  clearOf,
   besideSpace,
   cutsceneWay,
   faceShot,
@@ -134,6 +135,10 @@ interface Relay {
 const BOARD_AREA = "minecade:blockparty_board";
 /** A pan's ease, in seconds. */
 const PAN = 1.4;
+/** How close to what a shot looks at something may stand without being in its way, and what never is. */
+const CLEAR_MARGIN = 1.5;
+const NOT_IN_THE_WAY: ReadonlySet<string> = new Set(["minecraft:item", "minecraft:xp_orb", "minecraft:arrow", "minecraft:snowball", "minecraft:egg"]);
+
 /** How long a shot laid again takes to get to its new place (the camera tuned: restage), in seconds. */
 const RETUNE_EASE = 0.6;
 /** How high a Chris falls in from, and how long the fall is given before the game goes on. */
@@ -306,7 +311,8 @@ export class Stage {
    */
   lay(space: Space | undefined, lay: (way: ShotWay | undefined) => Shot, move: Move = "Cut", ease = PAN, lit?: Space): void {
     if (move === "Stay") return;
-    const shot = lay(this.wayAt(space));
+    // Swung round what it looks at when a wall or a mob is in the way (the user, 2026-12-02).
+    const shot = clearOf(lay(this.wayAt(space)), (one) => this.obstructed(one));
     this.shot(shot, move, ease);
     if (lit) this.deps.select?.(lit);
     if (this.deps.dialogue.skipping) return;
@@ -1077,6 +1083,24 @@ export class Stage {
       );
     } catch {
       // gone
+    }
+  }
+
+  /** Whether a shot is spoiled: its camera is in a solid block, or a mob or player stands between it and what it looks at (the last 1.5 blocks, where its subjects are, don't count). */
+  private obstructed(shot: Shot): boolean {
+    const target = shot.facing ?? shot.look;
+    if (!target) return false;
+    try {
+      const { dimension } = this.deps;
+      const [x, y, z] = shot.location;
+      if (!this.roomFor(shot.location)) return true;
+      const d: Vec3 = [target[0] - x, target[1] - y, target[2] - z];
+      const length = Math.hypot(...d);
+      if (length <= CLEAR_MARGIN) return false;
+      const hits = dimension.getEntitiesFromRay({ x, y, z }, { x: d[0] / length, y: d[1] / length, z: d[2] / length }, { maxDistance: length - CLEAR_MARGIN });
+      return hits.some((hit) => !NOT_IN_THE_WAY.has(hit.entity.typeId));
+    } catch {
+      return false;
     }
   }
 

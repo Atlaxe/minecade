@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { mapRequirements } from "@minecade/minigame-core/config";
 import type { Space, Vec3 } from "../behavior_pack/scripts/board.ts";
-import { EYE, SEAT_SHOT_AWAY, SEAT_SHOT_TURNS, besideSpace, faceShot, finalPodium, groupShot, hoverBefore, introAround, markerShot, orbitShots, pathWay, podiumFromMarkup, podiumOnStart, pulledBack, seatShot, spaceShot, twoShot, yawFrom } from "../behavior_pack/scripts/stage-layout.ts";
+import { CLEAR_MAX_TURN, EYE, clearOf, SEAT_SHOT_AWAY, SEAT_SHOT_TURNS, besideSpace, faceShot, finalPodium, groupShot, hoverBefore, introAround, markerShot, orbitShots, pathWay, podiumFromMarkup, podiumOnStart, pulledBack, seatShot, spaceShot, twoShot, yawFrom } from "../behavior_pack/scripts/stage-layout.ts";
 import { STAGE_ADJUSTABLE, STAGE_MARKUP, chrisKey } from "../behavior_pack/scripts/stage-markup.ts";
 import config from "../game.config.ts";
 
@@ -203,5 +203,33 @@ describe("the end of the game's stage", () => {
     const spot = hoverBefore([0, 64, 0], [0, 70, -10]);
     expect(spot[2]).toBeCloseTo(-1.4);
     expect(spot[1]).toBeCloseTo(64 + EYE + 0.3);
+  });
+});
+
+describe("clearOf", () => {
+  const shot = { location: [0, 66, -6] as [number, number, number], facing: [0, 65, 0] as [number, number, number] };
+  const angle = (s: { location: number[] }) => Math.abs((Math.atan2(s.location[0], -s.location[2]) * 180) / Math.PI);
+
+  it("leaves a free shot alone", () => {
+    expect(clearOf(shot, () => false)).toBe(shot);
+  });
+
+  it("swings round by the least turn that is free, at the same height and distance", () => {
+    const out = clearOf(shot, (s) => angle(s) < 40);
+    expect(angle(out)).toBeCloseTo(45);
+    expect(out.location[1]).toBe(66);
+    expect(Math.hypot(out.location[0], out.location[2])).toBeCloseTo(6);
+    expect(out.facing).toEqual(shot.facing);
+  });
+
+  it("never goes past the limit, and keeps the original when nothing is free", () => {
+    const seen: number[] = [];
+    expect(clearOf(shot, (s) => (seen.push(angle(s)), true))).toBe(shot);
+    expect(Math.max(...seen)).toBeCloseTo(CLEAR_MAX_TURN);
+  });
+
+  it("turns a rotation shot round its look", () => {
+    const out = clearOf({ location: [0, 66, -6], rotation: { yaw: 0, pitch: 10 }, look: [0, 65, 0] }, (s) => angle(s) < 20);
+    expect(out.facing).toEqual([0, 65, 0]);
   });
 });

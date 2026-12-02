@@ -13,6 +13,8 @@ export interface Shot {
   location: Vec3;
   facing?: Vec3;
   rotation?: { yaw: number; pitch: number };
+  /** What a shot given by a rotation looks at, when it is laid round something (wayShot): the point clearOf turns it round. */
+  look?: Vec3;
 }
 
 /** A marker of the map's, as the game reads it: its feet, and its facing when it has one. */
@@ -78,7 +80,33 @@ export function wayShot(look: Vec3, way: ShotWay, back: number, pitch: number): 
   const [fx, fz] = ahead(way.yaw);
   const level = Math.cos((tilt * Math.PI) / 180) * away;
   const up = Math.sin((tilt * Math.PI) / 180) * away;
-  return { location: [look[0] - fx * level, look[1] + up, look[2] - fz * level], rotation: { yaw: ((way.yaw % 360) + 360) % 360, pitch: tilt } };
+  return { location: [look[0] - fx * level, look[1] + up, look[2] - fz * level], rotation: { yaw: ((way.yaw % 360) + 360) % 360, pitch: tilt }, look };
+}
+
+/** How far round, and in what steps, clearOf looks for a free view (degrees). */
+export const CLEAR_MAX_TURN = 90;
+const CLEAR_STEP = 15;
+
+/**
+ * `shot`, or when `blocked` says it is (the camera in a block, or something between it and what it
+ * looks at), the same shot swung round what it looks at, level, by the least turn up to
+ * CLEAR_MAX_TURN either way that isn't. The original when nothing is free, or it has nothing it looks at.
+ */
+export function clearOf(shot: Shot, blocked: (shot: Shot) => boolean): Shot {
+  const target = shot.facing ?? shot.look;
+  if (!target || !blocked(shot)) return shot;
+  const dx = shot.location[0] - target[0];
+  const dz = shot.location[2] - target[2];
+  for (let turn = CLEAR_STEP; turn <= CLEAR_MAX_TURN; turn += CLEAR_STEP) {
+    for (const sign of [1, -1]) {
+      const radians = (sign * turn * Math.PI) / 180;
+      const cos = Math.cos(radians);
+      const sin = Math.sin(radians);
+      const moved: Shot = { location: [target[0] + dx * cos - dz * sin, shot.location[1], target[2] + dx * sin + dz * cos], facing: target };
+      if (!blocked(moved)) return moved;
+    }
+  }
+  return shot;
 }
 
 /** The flat unit vector a yaw looks along (yaw 0 is +z, south). */
