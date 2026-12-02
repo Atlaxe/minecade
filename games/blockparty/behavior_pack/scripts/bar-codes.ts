@@ -49,6 +49,8 @@ export const CLOCK_URGENT = "§k§o§0";
 export const CLOCK_URGENT_SECONDS = 10;
 /** A code alone, so a line with nothing else in it is still marked and keeps the panel up. */
 export const KEEP_UP = "§r";
+/** On a line with no words of its own, so the core pack draws no empty action bar box for it (hud_screen.json, mc_actionbar_plain). */
+export const NO_WORDS_CODE = "§k§w";
 export const STAR_LEVELS = 8;
 /** The star field's frames, one a tick, round and round (written in two hex digits). */
 export const STAR_FRAMES = 64;

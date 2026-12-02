@@ -84,6 +84,13 @@
     ]
   },
 
+  // The core's vanilla-style action bar box shows an empty dark shape for a line of only codes: not
+  // shown on a line marked NO_WORDS_CODE ('§k§w', bar-codes.ts). Other plain lines still show.
+  "mc_actionbar_plain": {
+    "$atext": "$actionbar_text",
+    "visible": "((($atext - '§r§m§c§r') = $atext) and (($atext - '§k§w') = $atext))"
+  },
+
   // The player cards, out of the way while their own results screen is up.
   "bp_cards": {
     "type": "panel",

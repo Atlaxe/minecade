@@ -53,7 +53,7 @@ import { BLOCK_PARTY_BOARD, type MapEdit, type MapSettingConfig } from "@minecad
 import registry from "#registry";
 import skins from "#skins";
 import privatePacks from "#private-packs";
-import { HOTBAR_SIZE, KEEP_UP, READY_CODE, SIDE_TWO_CODE, STANDINGS_CODE, STAR_LEVELS, clockCode, holdingCode } from "./bar-codes.ts";
+import { HOTBAR_SIZE, KEEP_UP, NO_WORDS_CODE, READY_CODE, SIDE_TWO_CODE, STANDINGS_CODE, STAR_LEVELS, clockCode, holdingCode } from "./bar-codes.ts";
 import type config from "../../game.config.ts";
 import { boardBox, floorOf, mapSpaces, standAt, type Space, type Vec3 } from "./board.ts";
 import { WorldTerrain } from "./terrain.ts";
@@ -1456,7 +1456,7 @@ export class BlockPartySpike extends Minigame<Config> {
       (tutorial?.readyKeys.has(name) ? READY_CODE : "");
     const codes = this.stars.codes() + clockCode(this.runner?.active ? this.minigameClock : undefined) + own;
     const words = !top && this.barWords ? this.barWords.text : "";
-    const line = words ? `${KEEP_UP}${words}§r${codes}` : top ? `${hudText(top)}${codes}` : codes || KEEP_UP;
+    const line = words ? `${KEEP_UP}${words}§r${codes}` : top ? `${hudText(top)}${codes}` : `${KEEP_UP}${NO_WORDS_CODE}${codes}`;
     if (!force && line === tests.sentLine && system.currentTick - (tests.sentAt ?? 0) < BAR_RESEND) return;
     tests.sentLine = line;
     tests.sentAt = system.currentTick;
