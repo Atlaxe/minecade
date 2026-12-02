@@ -88,6 +88,7 @@ export const HUNTER: MinigameDef = {
       if (caught.has(who.key) || safe.has(who.key)) return;
       caught.add(who.key);
       play.out(who);
+      play.dimension.playSound("game.player.hurt", play.bodyOf(who)?.location ?? goalMiddle, { volume: 1 });
       play.say(`${hunter.name} caught ${who.name}.`);
     };
     // A player hunter catches by hitting.
@@ -115,6 +116,7 @@ export const HUNTER: MinigameDef = {
         if (over(goal, body.location)) {
           safe.add(who.key);
           play.say(`${who.name} is home.`);
+          play.dimension.playSound("random.orb", body.location, { volume: 1 });
           if (!isPlayer(body)) stepBot(body, 0, 0);
         }
       }

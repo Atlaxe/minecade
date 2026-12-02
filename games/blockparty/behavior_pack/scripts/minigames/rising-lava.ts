@@ -78,6 +78,7 @@ export const RISING_LAVA: MinigameDef = {
       if (tick >= nextAt && level < rise.max.y) {
         level++;
         fillLayer(level);
+        dimension.playSound(liquid.includes("water") ? "random.splash" : "liquid.lavapop", { x: (rise.min.x + rise.max.x) / 2, y: level, z: (rise.min.z + rise.max.z) / 2 }, { volume: 1.2 });
         nextAt = tick + paceOf(level - rise.min.y);
       }
       for (const who of play.inPlay()) {
@@ -86,6 +87,7 @@ export const RISING_LAVA: MinigameDef = {
         if (body.location.y < level + 1 - 0.05) {
           outAt.set(who.key, tick);
           play.out(who);
+          dimension.playSound(liquid.includes("water") ? "random.splash" : "fire.ignite", body.location, { volume: 1 });
           play.say(`The ${liquid.includes("water") ? "water" : "lava"} got ${who.name}.`);
           continue;
         }

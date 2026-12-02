@@ -67,6 +67,7 @@ export const LADDER: MinigameDef = {
         if (over(top, body.location, 0, 2) && body.location.y >= top.min.y + 0.9) {
           finished.push(who.key);
           play.tell(who, "You reached the top!", 40);
+          dimension.playSound("random.levelup", body.location, { volume: 0.8 });
           continue;
         }
         if (isPlayer(body)) continue;

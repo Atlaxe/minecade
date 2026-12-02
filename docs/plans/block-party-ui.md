@@ -937,7 +937,7 @@ top 15 sidebar rows and the screens share them with the dialogue box:
   letters); bots hold the standard die.
   Using an item says so and does nothing yet.
 - **Sound events** (the user's sound map, silent until mapped): `menu.step`, `menu.select`,
-  `menu.back`, `menu.disabled`, `panel.step`, `panel.use`, `panel.switch-die`, `results.open`,
+  `menu.back`, `menu.disabled`, `items.step`, `items.use`, `dice.switch`, `results.open`,
   `results.count`, `results.swap`, `results.first`, `results.close`.
 - **Portraits** (2026-11-18): each card and result row shows the player's portrait in color
   (`heads.ts`): the build renders it from their saved skin into the game's pack (`playerPortraits`

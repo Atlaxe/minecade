@@ -1,6 +1,288 @@
 {
   "about": "Block Party's sound cues, from the user's dialogue editor (Sounds; not in this repo). Change them there, not here.",
   "cues": {
+    "event:camera.pan": [
+      {
+        "sound": "item.trident.throw",
+        "volume": 0.25,
+        "pitch": 1.8,
+        "delay": 0
+      }
+    ],
+    "event:card.reveal": [
+      {
+        "sound": "note.chime",
+        "volume": 0.9,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:confetti": [
+      {
+        "sound": "firework.twinkle",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      },
+      {
+        "sound": "firework.blast",
+        "volume": 0.6,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:dialogue.button": [
+      {
+        "sound": "random.click",
+        "volume": 0.4,
+        "pitch": 1.7,
+        "delay": 0
+      }
+    ],
+    "event:dialogue.close": [
+      {
+        "sound": "item.book.put",
+        "volume": 0.5,
+        "pitch": 0.8,
+        "delay": 0
+      }
+    ],
+    "event:dialogue.next": [
+      {
+        "sound": "random.click",
+        "volume": 0.5,
+        "pitch": 1.3,
+        "delay": 0
+      }
+    ],
+    "event:dialogue.open": [
+      {
+        "sound": "item.book.put",
+        "volume": 0.6,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:dice.hit": [
+      {
+        "sound": "hit.stone",
+        "volume": 0.8,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:dice.number": [
+      {
+        "sound": "note.pling",
+        "volume": 0.8,
+        "pitch": 1.4,
+        "delay": 0
+      }
+    ],
+    "event:dice.switch": [
+      {
+        "sound": "item.book.page_turn",
+        "volume": 0.6,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:gain.coins": [
+      {
+        "sound": "random.orb",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      },
+      {
+        "sound": "random.orb",
+        "volume": 0.8,
+        "pitch": 1.2,
+        "delay": 0
+      },
+      {
+        "sound": "random.orb",
+        "volume": 0.8,
+        "pitch": 1.4,
+        "delay": 0
+      }
+    ],
+    "event:gain.item": [
+      {
+        "sound": "random.pop",
+        "volume": 0.8,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:gain.star": [
+      {
+        "sound": "random.levelup",
+        "volume": 1,
+        "pitch": 1.4,
+        "delay": 0
+      }
+    ],
+    "event:items.step": [
+      {
+        "sound": "random.click",
+        "volume": 0.35,
+        "pitch": 1.5,
+        "delay": 0
+      }
+    ],
+    "event:items.use": [
+      {
+        "sound": "random.orb",
+        "volume": 0.7,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:loss.coins": [
+      {
+        "sound": "random.pop2",
+        "volume": 0.6,
+        "pitch": 0.7,
+        "delay": 0
+      }
+    ],
+    "event:loss.item": [
+      {
+        "sound": "random.break",
+        "volume": 0.6,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:loss.star": [
+      {
+        "sound": "random.break",
+        "volume": 0.8,
+        "pitch": 0.8,
+        "delay": 0
+      }
+    ],
+    "event:menu.back": [
+      {
+        "sound": "random.pop",
+        "volume": 0.6,
+        "pitch": 0.7,
+        "delay": 0
+      }
+    ],
+    "event:menu.disabled": [
+      {
+        "sound": "note.bass",
+        "volume": 0.6,
+        "pitch": 0.6,
+        "delay": 0
+      }
+    ],
+    "event:menu.select": [
+      {
+        "sound": "random.pop",
+        "volume": 0.7,
+        "pitch": 1.3,
+        "delay": 0
+      }
+    ],
+    "event:menu.step": [
+      {
+        "sound": "random.click",
+        "volume": 0.4,
+        "pitch": 1.8,
+        "delay": 0
+      }
+    ],
+    "event:minigame.countdown": [
+      {
+        "sound": "note.pling",
+        "volume": 1,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:minigame.format": [
+      {
+        "sound": "note.pling",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:minigame.go": [
+      {
+        "sound": "note.pling",
+        "volume": 1,
+        "pitch": 2,
+        "delay": 0
+      }
+    ],
+    "event:minigame.out": [
+      {
+        "sound": "damage.fallsmall",
+        "volume": 0.7,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:minigame.over": [
+      {
+        "sound": "block.bell.hit",
+        "volume": 1,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:minigame.title": [
+      {
+        "sound": "beacon.power",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:minigame.wheel-land": [
+      {
+        "sound": "random.levelup",
+        "volume": 1,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:minigame.wheel-tick": [
+      {
+        "sound": "note.hat",
+        "volume": 0.6,
+        "pitch": 1.5,
+        "delay": 0
+      }
+    ],
+    "event:minigame.win": [
+      {
+        "sound": "firework.large_blast",
+        "volume": 0.7,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:minigame.zoom-in": [
+      {
+        "sound": "tile.piston.in",
+        "volume": 0.6,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:minigame.zoom-out": [
+      {
+        "sound": "item.trident.throw",
+        "volume": 0.6,
+        "pitch": 0.7,
+        "delay": 0
+      }
+    ],
     "event:music.board": [
       {
         "sound": "record.mall",
@@ -81,6 +363,272 @@
         "delay": 0,
         "fade": 2,
         "loop": true
+      }
+    ],
+    "event:music.results": [
+      {
+        "sound": "record.cat",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0,
+        "fade": 2,
+        "loop": true
+      }
+    ],
+    "event:npc.chris.balloon": [
+      {
+        "sound": "mob.parrot.fly",
+        "volume": 0.5,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:npc.chris.balloon-pop": [
+      {
+        "sound": "random.pop",
+        "volume": 1,
+        "pitch": 0.8,
+        "delay": 0
+      }
+    ],
+    "event:npc.enderman.appear": [
+      {
+        "sound": "mob.endermen.portal",
+        "volume": 1,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:npc.enderman.vanish": [
+      {
+        "sound": "mob.endermen.portal",
+        "volume": 1,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:npc.referee.appear": [
+      {
+        "sound": "random.fizz",
+        "volume": 0.5,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:npc.referee.vanish": [
+      {
+        "sound": "random.fizz",
+        "volume": 0.5,
+        "pitch": 1.5,
+        "delay": 0
+      }
+    ],
+    "event:npc.villager.appear": [
+      {
+        "sound": "random.fizz",
+        "volume": 0.5,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:npc.villager.vanish": [
+      {
+        "sound": "random.fizz",
+        "volume": 0.5,
+        "pitch": 1.5,
+        "delay": 0
+      }
+    ],
+    "event:npc.witch.appear": [
+      {
+        "sound": "random.fizz",
+        "volume": 0.6,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:npc.witch.vanish": [
+      {
+        "sound": "random.fizz",
+        "volume": 0.6,
+        "pitch": 1.4,
+        "delay": 0
+      }
+    ],
+    "event:npc.zombie.appear": [
+      {
+        "sound": "mob.zombie.say",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:npc.zombie.vanish": [
+      {
+        "sound": "mob.zombie.remedy",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:results.close": [
+      {
+        "sound": "item.book.put",
+        "volume": 0.5,
+        "pitch": 0.8,
+        "delay": 0
+      }
+    ],
+    "event:results.count": [
+      {
+        "sound": "note.hat",
+        "volume": 0.5,
+        "pitch": 2,
+        "delay": 0
+      }
+    ],
+    "event:results.first": [
+      {
+        "sound": "random.levelup",
+        "volume": 1,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:results.open": [
+      {
+        "sound": "random.toast",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:results.swap": [
+      {
+        "sound": "tile.piston.out",
+        "volume": 0.6,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:space.blue": [
+      {
+        "sound": "random.orb",
+        "volume": 0.8,
+        "pitch": 1.3,
+        "delay": 0
+      }
+    ],
+    "event:space.chance": [
+      {
+        "sound": "note.xylophone",
+        "volume": 0.8,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:space.happening": [
+      {
+        "sound": "note.flute",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:space.item": [
+      {
+        "sound": "random.chestopen",
+        "volume": 0.7,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:space.red": [
+      {
+        "sound": "note.bassattack",
+        "volume": 0.8,
+        "pitch": 0.6,
+        "delay": 0
+      }
+    ],
+    "event:space.shop": [
+      {
+        "sound": "note.cow_bell",
+        "volume": 0.8,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:space.versus": [
+      {
+        "sound": "hit.anvil",
+        "volume": 0.7,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:space.warden": [
+      {
+        "sound": "mob.warden.heartbeat",
+        "volume": 1,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:star.bought": [
+      {
+        "sound": "random.levelup",
+        "volume": 1,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:star.lands": [
+      {
+        "sound": "beacon.activate",
+        "volume": 0.8,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:turn.start": [
+      {
+        "sound": "note.bell",
+        "volume": 0.6,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:vote.done": [
+      {
+        "sound": "random.levelup",
+        "volume": 0.5,
+        "pitch": 1.3,
+        "delay": 0
+      }
+    ],
+    "event:vote.ready": [
+      {
+        "sound": "note.pling",
+        "volume": 0.6,
+        "pitch": 1.2,
+        "delay": 0
+      }
+    ],
+    "event:vote.skip": [
+      {
+        "sound": "note.hat",
+        "volume": 0.6,
+        "pitch": 1,
+        "delay": 0
+      }
+    ],
+    "event:walk.step": [
+      {
+        "sound": "note.hat",
+        "volume": 0.4,
+        "pitch": 1.2,
+        "delay": 0
       }
     ],
     "voice:Allay": [

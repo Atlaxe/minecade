@@ -176,13 +176,21 @@ export const SLITHER: MinigameDef = {
     };
     play.notice(sides.map((side, index) => `${COLORS[index % COLORS.length].name}§r ${side.map((who) => who.name).join(" and ")}`).join("   "));
     const shown = sides.map(() => -1);
+    const lastSound = new Map<string, number>();
+    for (const who of sides.flat()) who.player?.playSound("note.pling", { volume: 0.7, pitch: 1.2 });
     await everyTick(play, total, (tick) => {
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         const side = sideOf.get(who.key);
         if (!body || side === undefined) continue;
         const here = cellOf(body.location);
-        if (here !== undefined && Math.abs(body.location.y - (y + 1)) < 1.2 && owner[here] < 0 && next(Math.floor(here / depth), here % depth, side)) paint(Math.floor(here / depth), here % depth, side);
+        if (here !== undefined && Math.abs(body.location.y - (y + 1)) < 1.2 && owner[here] < 0 && next(Math.floor(here / depth), here % depth, side)) {
+          paint(Math.floor(here / depth), here % depth, side);
+          if (who.player && tick - (lastSound.get(who.key) ?? -99) >= 10) {
+            lastSound.set(who.key, tick);
+            who.player.playSound("dig.cloth", { volume: 0.5, pitch: 1 + side * 0.1 });
+          }
+        }
         if (who.player || here === undefined) continue;
         // A bot: on to its next block; a new plan once it's there, or when someone painted the one it was after.
         let plan = plans.get(who.key) ?? [];

@@ -125,10 +125,12 @@ export const HOT_FLOOR: MinigameDef = {
     let round = 0;
     /** Bots that stood off the color when the tiles went, by key. */
     const dropping = new Set<string>();
+    const middle = { x: tiles.corner.x + (tiles.across * TILE) / 2, y: floorY + 1, z: tiles.corner.z + (tiles.along * TILE) / 2 };
     const fell = (who: Who) => {
       fellIn.set(who.key, round);
       play.tell(who, "You fell!");
       play.out(who);
+      dimension.playSound("game.player.hurt", who.body.location, { volume: 1 });
     };
     const checkFalls = () => {
       for (const who of play.inPlay()) {
@@ -164,6 +166,7 @@ export const HOT_FLOOR: MinigameDef = {
       }
       for (let tick = 0; tick < countdown + GONE && !scope.disposed; tick++) {
         if (tick === countdown) {
+          dimension.playSound("tile.piston.in", middle, { volume: 1.5 });
           for (let tx = 0; tx < tiles.across; tx++) {
             for (let tz = 0; tz < tiles.along; tz++) {
               if (colors[tx * tiles.along + tz] === color) continue;
@@ -179,7 +182,10 @@ export const HOT_FLOOR: MinigameDef = {
         }
         if (tick === countdown + BOT_DROP) for (const who of play.inPlay()) if (dropping.has(who.key)) fell(who);
         // The round and the color top right only (the user, 2026-11-18: no notice in the dialogue box), the countdown top left.
-        if (tick === 0) play.status(`Round ${round}: ${COLORS[color].name.slice(2)}`);
+        if (tick === 0) {
+          play.status(`Round ${round}: ${COLORS[color].name.slice(2)}`);
+          dimension.playSound("note.pling", middle, { volume: 1 });
+        }
         if (tick < countdown && (tick === 0 || (countdown - tick) % 5 === 0)) play.clock(countdown - tick);
         if (tick === countdown) play.clock(undefined);
         for (const who of play.inPlay()) {

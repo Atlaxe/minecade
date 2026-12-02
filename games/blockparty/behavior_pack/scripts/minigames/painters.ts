@@ -69,6 +69,7 @@ export const PAINTERS: MinigameDef = {
     const width = floor.max.x - x0 + 1;
     const depth = floor.max.z - z0 + 1;
     const total = play.setting("playTime") * 20;
+    for (const who of sides.flat()) who.player?.playSound("note.pling", { volume: 0.7, pitch: 1.2 });
     // One notice for everyone (no titles): who paints for which team.
     play.notice(`Paint!\n${sides.map((members, side) => `${TEAMS[side].name}§r: ${members.map((who) => who.name).join(" and ")}`).join("   ")}`);
     /** Each floor block's team (by x * depth + z), -1 while unpainted. */
@@ -76,6 +77,7 @@ export const PAINTERS: MinigameDef = {
     const counts = [0, 0];
     const sideOf = new Map(sides.flatMap((side, index) => side.map((who) => [who.key, index] as const)));
     const targets = new Map<string, Vector3>();
+    const lastSound = new Map<string, number>();
     const pickTarget = (key: string, from: Vector3, side: number): Vector3 => {
       let best: { spot: Vector3; score: number } | undefined;
       for (let i = 0; i < LOOKS; i++) {
@@ -106,6 +108,10 @@ export const PAINTERS: MinigameDef = {
         if (painted[index] >= 0) counts[painted[index]]--;
         painted[index] = side;
         counts[side]++;
+        if (who.player && tick - (lastSound.get(who.key) ?? -99) >= 10) {
+          lastSound.set(who.key, tick);
+          who.player.playSound("dig.cloth", { volume: 0.5, pitch: 1 + side * 0.2 });
+        }
         try {
           dimension.getBlock({ x: x0 + fx, y: floorY, z: z0 + fz })?.setType(TEAMS[side].block);
         } catch {

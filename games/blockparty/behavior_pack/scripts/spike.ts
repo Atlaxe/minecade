@@ -67,7 +67,7 @@ import { StarField } from "./stars.ts";
 import { boardOverview } from "./board-view.ts";
 import { DICE, DICE_PROBLEMS, STANDARD, STANDARD_DIE, burstParticle, modelIndex, rollDie, type DieDef, type RollOutcome } from "./dice.ts";
 import { Counts } from "./counts.ts";
-import { eventCue, playCue } from "./sounds.ts";
+import { eventCue, playCue, stopMusic } from "./sounds.ts";
 import { ITEMS, type ItemDef } from "./dice-items.ts";
 import { ITEM_PROBLEMS } from "./items.ts";
 import { CURSED_DIE } from "./item-play.ts";
@@ -784,6 +784,7 @@ export class BlockPartySpike extends Minigame<Config> {
     try {
       return await this.loop.run();
     } finally {
+      stopMusic();
       this.loopOver = true;
     }
   }
@@ -2515,11 +2516,16 @@ function takeStandingsItems(player: Player): void {
 
 /** Block Party's confetti (resource_pack/particles/confetti.json): paper in party colors, bursting up and fluttering down. */
 const CONFETTI = "blockparty:confetti";
+const CONFETTI_GAP = 10;
+let lastConfetti = -CONFETTI_GAP;
 
 /** Confetti bursting over a body's head (a win, a Star gained: the user, 2026-11-18). */
 function confettiOver(body: Entity): void {
   try {
     if (!body.isValid) return;
+    // Bursts over several heads at once make one sound.
+    if (system.currentTick - lastConfetti >= CONFETTI_GAP) playCue(eventCue("confetti"));
+    lastConfetti = system.currentTick;
     const at = body.location;
     body.dimension.spawnParticle(CONFETTI, { x: at.x, y: at.y + 2.3, z: at.z });
   } catch {

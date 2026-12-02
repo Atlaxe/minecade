@@ -258,6 +258,7 @@ export class Stage {
     if (this.deps.dialogue.skipping) return;
     this.current = shot;
     this.deps.cameraTaken?.(move === "Pan" ? ease : 0);
+    playCue(eventCue(move === "Pan" ? "camera.pan" : "camera.cut"));
     const location = vec(shot.location);
     const easeOptions = move === "Pan" ? { easeOptions: { easeTime: ease, easeType: EasingType.InOutSine } } : {};
     for (const player of world.getAllPlayers()) {
@@ -657,7 +658,7 @@ export class Stage {
     } catch {
       // gone
     }
-    playCue(eventCue("npc.chris.balloon_pop"));
+    playCue(eventCue("npc.chris.balloon-pop"));
     try {
       this.deps.dimension.spawnParticle("minecraft:critical_hit_emitter", { x: spot[0], y: spot[1] + 2.4, z: spot[2] });
     } catch {
@@ -904,7 +905,7 @@ export class Stage {
 
   /** A role's way in or out where it stands (`way`, else its own), with its sound (event npc.<role>.appear or .vanish): a puff of smoke, or a teleport's portal sparks. */
   private effect(at: Vec3, role: string, how: "appear" | "vanish", way: Entrance | undefined = ENTRANCES[role]): void {
-    playCue(eventCue(`npc.${role}.${how}`));
+    playCue(eventCue(`npc.${role.replace("_", "-")}.${how}`));
     if (way === "teleport") {
       portalRing(this.deps.dimension, vec(at));
       return;
@@ -947,7 +948,7 @@ export class Stage {
 
   /** A puff of smoke where something appears, with `role`'s appear cue (or, unmapped, the Wandering Trader's own reappearing sound). */
   private poof(at: Vec3, role?: string): void {
-    if (role && !playCue(eventCue(`npc.${role}.appear`))) playSoundAt(this.deps.dimension, at, "mob.wanderingtrader.reappeared");
+    if (role && !playCue(eventCue(`npc.${role.replace("_", "-")}.appear`))) playSoundAt(this.deps.dimension, at, "mob.wanderingtrader.reappeared");
     try {
       for (const up of [0.2, 0.9, 1.6]) this.deps.dimension.spawnParticle(SMOKE_PARTICLE, { x: at[0], y: at[1] + up, z: at[2] });
     } catch {
@@ -966,7 +967,7 @@ export class Stage {
     }
     if (at && !this.deps.scope.disposed) {
       this.poof(arr(at));
-      if (!playCue(eventCue("npc.wandering_trader.vanish"))) playSoundAt(this.deps.dimension, arr(at), "mob.wanderingtrader.disappeared");
+      if (!playCue(eventCue("npc.wandering-trader.vanish"))) playSoundAt(this.deps.dimension, arr(at), "mob.wanderingtrader.disappeared");
     }
     this.remove(key);
     if (!at) return;

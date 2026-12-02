@@ -128,6 +128,7 @@ export const LABYRINTH: MinigameDef = {
       if (out.has(who.key) || free.has(who.key)) return;
       out.add(who.key);
       play.out(who);
+      play.dimension.playSound("game.player.hurt", play.bodyOf(who)?.location ?? goal, { volume: 1 });
       play.say(`${hunter.name} caught ${who.name}.`);
     };
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
@@ -138,6 +139,7 @@ export const LABYRINTH: MinigameDef = {
     play.freeze(hunter, headStart);
     const paths = new Map<string, { path: Vector3[]; at: number }>();
     play.notice("Run! Everyone not caught must get out.");
+    play.dimension.playSound("note.bell", goal, { volume: 1.2 });
     await everyTick(play, total, (tick) => {
       // The hunter's camera, high over their head.
       const hunterBody = play.bodyOf(hunter);
@@ -156,6 +158,7 @@ export const LABYRINTH: MinigameDef = {
         if (over(exit, body.location, 1, 3)) {
           free.add(who.key);
           play.say(`${who.name} got out.`);
+          play.dimension.playSound("random.levelup", body.location, { volume: 0.8 });
           play.finish(who);
           continue;
         }

@@ -97,6 +97,8 @@ export const BARNYARD: MinigameDef = {
         // gone
       }
       play.out(who);
+      const at = play.bodyOf(who)?.location;
+      if (at) play.dimension.playSound("random.orb", at, { volume: 1 });
       play.say(`${farmer.name} found ${who.name}.`);
     };
     let open = false;
@@ -108,7 +110,10 @@ export const BARNYARD: MinigameDef = {
       guesses--;
       play.score(farmer, `Guesses ${guesses}`);
       if (hider) reveal(hider);
-      else play.tell(farmer, "Just an animal.", 40);
+      else {
+        play.tell(farmer, "Just an animal.", 40);
+        play.dimension.playSound("note.bass", target.location, { volume: 1 });
+      }
     };
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
       if (!isPlayer(damagingEntity) || play.bodyOf(farmer)?.id !== damagingEntity.id) return;
@@ -157,6 +162,7 @@ export const BARNYARD: MinigameDef = {
       }
     }
     open = true;
+    play.dimension.playSound("random.door_open", { x: barn?.x ?? herd.min.x, y: barn?.y ?? herd.min.y, z: barn?.z ?? herd.min.z }, { volume: 1.2 });
     play.notice(`Find them! ${guesses} guesses.`, 40);
     play.score(farmer, `Guesses ${guesses}`);
     botHold(play, farmer, HOE);

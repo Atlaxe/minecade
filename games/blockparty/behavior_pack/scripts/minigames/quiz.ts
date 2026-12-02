@@ -60,12 +60,14 @@ export const QUIZ: MinigameDef = {
       if (pad >= 0) {
         locks.set(who.key, { pad, tick: tickNow });
         play.tell(who, `Locked in: ${PADS[pad]}`, 40);
+        player.playSound("random.click", { volume: 0.6, pitch: 1.4 });
       }
     });
     for (const q of shuffled(QUESTIONS, play.random).slice(0, count)) {
       if (scope.disposed) break;
       locks = new Map();
       open = true;
+      for (const who of everyone) who.player?.playSound("note.pling", { volume: 0.7 });
       play.notice(`${q.question}\n${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("   ")}`, answerTime + 10);
       const botPlan = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, { pad: play.random() < botOdds(play, 0.6) ? q.right : Math.floor(play.random() * 4), at: botWait(play, 40 + Math.floor(play.random() * 80)) }]));
       const botSpot = new Map([...botPlan].map(([key, plan]) => [key, spotIn(pads[plan.pad], play.random, 1)]));
@@ -91,7 +93,11 @@ export const QUIZ: MinigameDef = {
       for (const who of everyone) {
         const lock = locks.get(who.key);
         const pad = lock?.pad ?? padOf(who);
-        if (pad !== q.right) continue;
+        if (pad !== q.right) {
+          who.player?.playSound("note.bass", { volume: 1 });
+          continue;
+        }
+        who.player?.playSound("random.orb", { volume: 1 });
         const speed = lock ? Math.round(10 * (1 - lock.tick / answerTime)) : 0;
         points.set(who.key, (points.get(who.key) ?? 0) + 10 + speed);
       }

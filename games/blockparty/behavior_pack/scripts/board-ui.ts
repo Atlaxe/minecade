@@ -48,9 +48,9 @@ export const MENU_EVENTS = {
   select: "menu.select",
   back: "menu.back",
   disabled: "menu.disabled",
-  panelStep: "panel.step",
-  panelUse: "panel.use",
-  switchDie: "panel.switch-die",
+  panelStep: "items.step",
+  panelUse: "items.use",
+  switchDie: "dice.switch",
 } as const;
 
 /** A bot's turn: how long the menu shows, then the dice, before it rolls. */

@@ -70,6 +70,8 @@ export const SURVIVAL: MinigameDef = {
       if (play.isOut(who)) return;
       outAt.set(who.key, tick);
       play.out(who);
+      const at = play.bodyOf(who)?.location;
+      if (at) dimension.playSound("game.player.die", at, { volume: 1 });
       play.say(`${who.name} ${why}.`);
     };
     const hearts = new Hearts(play, (who) => out(who, "is out"));
@@ -107,10 +109,14 @@ export const SURVIVAL: MinigameDef = {
         play.hits("real");
         if (grace > 0) {
           play.notice("Fight!");
+          dimension.playSound("note.bell", middle, { volume: 1.5 });
           play.status("");
         }
       }
-      if (t === borderStart && borderStart > 0) play.notice("The border is closing in!");
+      if (t === borderStart && borderStart > 0) {
+        play.notice("The border is closing in!");
+        dimension.playSound("note.bass", middle, { volume: 1.5 });
+      }
       // The border: from the arena's edge to its end size, over the time after it starts closing.
       const radius = t < borderStart ? startRadius : startRadius - ((startRadius - borderEnd) * Math.min(1, (t - borderStart) / Math.max(1, total - borderStart)));
       if (t >= borderStart && t % BORDER_SHOW === 0) {

@@ -48,6 +48,7 @@ import { BETS, GLOVE_STAKE, betResult, trailOf, type Hands } from "./space-rules
 import type { ForkOptions, TalkOptions } from "./dialogue.ts";
 import { forkButtons, headingInto, wayAhead } from "./fork.ts";
 import type { Stage } from "./stage.ts";
+import { eventCue, playCue, playMusic } from "./sounds.ts";
 import { activeStars, addCoins, coinsFor, count, firstStars, nextStar, ranked, starDistance, starPrice, turnOrder } from "./board-rules.ts";
 import { bonusStarCount, drawBonusStars, finalPlaces, GameStats, RISKY_DICE, tiebreakFormat, tiebreakPlaces, tiebreakPool, withWinner, type BonusStar, type DrawSeat } from "./end-game.ts";
 import { moodOf, type CoinsAndStars, type PlayerSet } from "./animations.ts";
@@ -716,6 +717,7 @@ export class BoardLoop {
     await this.handOver();
     this.placesKnown = true;
     this.host.changed();
+    playMusic("music.results");
     try {
       await this.host.results(before, this.snapshot());
     } catch (error) {
@@ -803,6 +805,7 @@ export class BoardLoop {
     let withTurns = true;
     while (next <= this.host.turns) {
       this.round = next;
+      playMusic("music.board");
       this.seatLateJoiners();
       const doubling = this.round === firstDoubled(this.host.turns);
       // The round's title, alone (the user: no subtitle); Chris's announcements say when coins start
@@ -879,8 +882,10 @@ export class BoardLoop {
     await stage.loadBoard();
     // The board's golems take their places (Golem Gardens).
     this.golems.start();
+    playMusic("music.intro");
     await this.host.cutscene(true, async () => {
       await Promise.all([stage.intro(), this.host.say("pregame.welcome")]);
+      playMusic("music.podium");
       await stage.podium(seats);
       if (await this.wantsRules(seats)) await this.tutorial();
       await this.host.say("pregame.length", { rounds: this.host.turns });
@@ -902,6 +907,7 @@ export class BoardLoop {
         // Their card comes in as they're shown, and they celebrate.
         this.revealed.add(this.order[place]);
         this.host.changed();
+        if (!stage.skipping) playCue(eventCue("card.reveal"));
         if (!stage.skipping) this.react(this.order[place], "Celebration");
         await this.host.say(`pregame.place.${place + 1}`, { player: name });
         // Their roll's number over their head goes once their place is said.
@@ -923,6 +929,7 @@ export class BoardLoop {
     for (const key of this.order) this.revealed.add(key);
     this.host.changed();
     stage.toBoard(this.host.present());
+    playMusic("music.board");
   }
 
   /**
@@ -1057,6 +1064,9 @@ export class BoardLoop {
   private async playTurn(who: Who): Promise<boolean> {
     this.turn = who.key;
     this.lastTurn = who.key;
+    // Back to the board's music after a duel's minigame.
+    playMusic("music.board");
+    playCue(eventCue("turn.start"));
     this.turnNow = { key: who.key, item: false, bonus: false };
     this.host.changed();
     // Whose turn, above the hotbar: "Alex's turn" (the user's words: turn.bar).
@@ -1323,10 +1333,12 @@ export class BoardLoop {
     this.host.changed();
     this.host.notice(line("star.bought.title", { player: who.name }), line("star.bought.subtitle", { space: this.spaceName(spaces[moved]) }), STAR_NOTICE);
     this.host.everyone(line("star.bought", { player: who.name, price: count(price, "coin"), starWhere: this.starsText() }));
+    playCue(eventCue("star.bought"));
     // The notice has the box a moment before Chris speaks (and the Star is theirs by then).
     await Promise.all([this.host.scope.wait(STAR_NOTICE), paying]);
     await this.host.say("star.chris.sold", { player: who.name }, false, who);
     await stage.starMoved(spaces[at], spaces[moved]);
+    playCue(eventCue("star.lands"));
     await this.host.say("star.chris.moves", { space: this.spaceName(spaces[moved]) }, false, who);
     await this.showResults(before);
     // Golem Gardens: a Star bought, two golems trade places (the user, 2026-11-22).
@@ -1350,6 +1362,7 @@ export class BoardLoop {
     const luck = space.type === "chance" || space.type === "happening" ? new Map([...this.seats].map(([key, one]) => [key, { coins: one.coins, stars: one.stars }])) : undefined;
     if (space.type !== "versus") this.host.everyone(line(`land.${space.type}`, { player: who.name, coins: count(Math.abs(change), "coin") }));
     this.host.changed();
+    playCue(eventCue(`space.${space.type}`));
     try {
       if (space.type === "versus") await this.versus(who);
       else if (space.type === "item") await this.spacePlay.itemSpace(who);
@@ -1627,6 +1640,7 @@ export class BoardLoop {
    */
   private async endGame(): Promise<Result> {
     const { stage } = this.host;
+    playMusic("music.end");
     this.turn = undefined;
     this.turnNow = undefined;
     this.unfeature();

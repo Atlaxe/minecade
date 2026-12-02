@@ -29,6 +29,7 @@ export async function knockOff(play: Play, outBy?: (who: Who, at: Vector3) => st
       if (why) {
         outAt.set(who.key, tick);
         play.out(who);
+        play.dimension.playSound("game.player.hurt", body.location, { volume: 1 });
         play.say(`${who.name} ${why}.`);
         continue;
       }

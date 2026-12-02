@@ -116,6 +116,7 @@ export const ANVIL_RAIN: MinigameDef = {
     };
     /** A landed anvil gone at once in a puff, wherever it stopped in its column (a closing ring's turns the floor red). */
     const clear = (drop: Drop) => {
+      if (!drop.closing) dimension.playSound("random.anvil_land", { x: drop.x + 0.5, y: drop.y, z: drop.z + 0.5 }, { volume: 0.8 });
       for (let y = drop.y; y <= top; y++) if (blockId(dimension, { x: drop.x, y, z: drop.z }).includes("anvil")) setBlock(dimension, { x: drop.x, y, z: drop.z }, "minecraft:air");
       if (drop.closing) setBlock(dimension, { x: drop.x, y: drop.y - 1, z: drop.z }, CLOSED_FLOOR);
       try {
@@ -137,6 +138,7 @@ export const ANVIL_RAIN: MinigameDef = {
         if (!under) continue;
         outAt.set(who.key, tick);
         play.tell(who, "An anvil got you!");
+        dimension.playSound("game.player.hurt", at, { volume: 1 });
         play.out(who);
       }
       clear(drop);
@@ -153,6 +155,7 @@ export const ANVIL_RAIN: MinigameDef = {
       // A ring closes: every block of it gets an anvil, and its floor turns red as they land.
       if (tick > 0 && ringEvery > 0 && tick % ringEvery === 0 && closed < rings - 1) {
         for (const [x, z] of ring(closed)) queue(x, z, tick, true);
+        dimension.playSound("random.anvil_break", { x: (box.min.x + box.max.x) / 2, y: top, z: (box.min.z + box.max.z) / 2 }, { volume: 1.5 });
         closed++;
       }
       // Anyone on a closed ring gets an anvil over them (one at a time) until they step off it.

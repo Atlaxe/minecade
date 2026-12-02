@@ -72,6 +72,7 @@ export const HILL: MinigameDef = {
         if (fellOut(field, body, floorY)) {
           down.add(who.key);
           play.tell(who, "You fell! Back in a moment.");
+          play.dimension.playSound("game.player.hurt", body.location, { volume: 1 });
           scope.timeout(() => {
             down.delete(who.key);
             const start = starts.get(who.key);
@@ -94,6 +95,8 @@ export const HILL: MinigameDef = {
         const now = (points.get(king.key) ?? 0) + 1;
         points.set(king.key, now);
         play.score(king, `Points ${now}`);
+        const kingAt = play.bodyOf(king)?.location;
+        if (kingAt) play.dimension.playSound("random.orb", kingAt, { volume: 0.5, pitch: 1.5 });
       }
       // Whoever is on the hill hears whether it's scoring for them.
       if (tick % 10 === 0) for (const who of onHill) play.tell(who, king ? "Scoring" : "Shared: nobody scores", 14);

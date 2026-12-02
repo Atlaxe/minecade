@@ -68,6 +68,8 @@ export const KIT_BRAWL: MinigameDef = {
       if (play.isOut(who)) return;
       outAt.set(who.key, tick);
       play.out(who);
+      const at = play.bodyOf(who)?.location;
+      if (at) play.dimension.playSound("game.player.die", at, { volume: 1 });
       play.say(`${who.name} ${why}.`);
     };
     const hearts = new Hearts(play, (who) => out(who, "is out"));
@@ -76,6 +78,7 @@ export const KIT_BRAWL: MinigameDef = {
       if (kit.armor) wear(who, kit.armor);
     }
     play.notice(`Kit: ${kit.name}`);
+    for (const who of everyone) who.player?.playSound("note.pling", { volume: 0.7, pitch: 1.2 });
     const foesOf = (who: Who) => play.inPlay().filter((one) => sideOf.get(one.key) !== sideOf.get(who.key));
     // A bow in the kit: each bot's arrows, and when it last shot.
     const bow = kit.items.some((each) => each.id === "minecraft:bow");

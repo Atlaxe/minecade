@@ -107,6 +107,8 @@ export const LEG_BREAKER: MinigameDef = {
       if (resting.has(who.key)) return;
       resting.add(who.key);
       play.tell(who, "Out of hearts! Back to the top.");
+      const at = play.bodyOf(who)?.location;
+      if (at) dimension.playSound("game.player.die", at, { volume: 1 });
       scope.timeout(() => {
         hearts.heal(who);
         resting.delete(who.key);
@@ -126,6 +128,7 @@ export const LEG_BREAKER: MinigameDef = {
         // gone
       }
       play.tell(who, "You broke a leg!", 40);
+      dimension.playSound("mob.zombie.hurt", hurtEntity.location, { volume: 1 });
     });
     /** A bot's hole to drop through: the nearest air in the layer under it. */
     const holeFor = (at: Vector3): Vector3 | undefined => {
@@ -153,6 +156,7 @@ export const LEG_BREAKER: MinigameDef = {
         if (over(bottom, body.location, 1, 2)) {
           finished.push(who.key);
           play.tell(who, "You reached the bottom!", 40);
+          dimension.playSound("random.levelup", body.location, { volume: 0.8 });
           continue;
         }
         if (who.player) continue;

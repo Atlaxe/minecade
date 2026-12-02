@@ -55,6 +55,7 @@ export const CHICKENS: MinigameDef = {
       } catch {
         // unloaded
       }
+      dimension.playSound("mob.chicken.hurt", chicken.location, { volume: 1 });
       removeEntity(chicken);
       points.set(who.key, (points.get(who.key) ?? 0) + 1);
       play.score(who, `Chickens ${points.get(who.key)}`);

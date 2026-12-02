@@ -48,7 +48,7 @@ import { line } from "./lines.ts";
 import { podiumLayout, podiumOrder, podiumPlaces, standInPodium, type PodiumLayout } from "./minigame-podium.ts";
 import { forcedOutcome, pickName, spinStart, wheelOf, type Format } from "./minigame-rules.ts";
 import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-codes.ts";
-import { eventCue, playCue } from "./sounds.ts";
+import { eventCue, playCue, playMusic } from "./sounds.ts";
 import { ARENAS, TILED } from "./minigames/arenas.ts";
 import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
 
@@ -405,6 +405,7 @@ export class MinigameRunner {
       }, () => {
         this.rulesCamera(watching, field, "ease");
         playCue(eventCue("minigame.zoom-in"));
+        playMusic("music.minigame");
       });
       // The tutorial and its Ready strip through the ready vote (the countdown comes after).
       await this.readyVote(everyone, current, def, sides);
@@ -510,11 +511,13 @@ export class MinigameRunner {
       if (this.current === current) this.current = undefined;
       for (const who of everyone) if (who.player) setMoving(who.player, false);
       this.host.status(undefined);
+      playCue(eventCue("minigame.over"));
       // A fade to black, and everyone who played onto the podium, best first, the camera still on it as
       // the black lifts; then the results there: the coins come and the moods played now are held.
       await this.toPodium(def, field, sides, outcome, onlookers);
       this.podiumUp = true;
       const results = settle(outcome);
+      playCue(eventCue("minigame.win"));
       this.host.notice([results.title, results.subtitle ?? ""].filter((text) => text !== "").join("\n"), PODIUM_TICKS);
       await this.host.scope.wait(PODIUM_TICKS);
       // The way in backwards: the camera rises over the arena, the stars come over it, and the board's
@@ -849,7 +852,10 @@ export class MinigameRunner {
     if (this.outs.has(who.key)) return;
     const apart = this.outs.size;
     this.outs.add(who.key);
-    if (beaten) this.host.out?.(who);
+    if (beaten) {
+      this.host.out?.(who);
+      playCue(eventCue("minigame.out"));
+    }
     const body = this.bodyOf(who);
     if (!body) return;
     const spot = { x: watchSpot.x, y: watchSpot.y, z: watchSpot.z };

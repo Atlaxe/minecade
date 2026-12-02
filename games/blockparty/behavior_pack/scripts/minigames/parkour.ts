@@ -96,16 +96,25 @@ export const PARKOUR: MinigameDef = {
         // One falls: both back.
         if (bodies.some((body) => body && fellOut(course, body, course.min.y, 3))) {
           restart(s, tick);
-          for (const who of side) play.tell(who, "A fall! Back to your checkpoint.", 30);
+          for (const who of side) {
+            play.tell(who, "A fall! Back to your checkpoint.", 30);
+            who.player?.playSound("game.player.hurt", { volume: 1 });
+          }
           return;
         }
         side.forEach((who, i) => {
           const body = bodies[i];
           if (!body) return;
           checkpoints.forEach((box, c) => {
-            if (c > reached[s] && inside(box, body.location, 0.5)) reached[s] = c;
+            if (c > reached[s] && inside(box, body.location, 0.5)) {
+              reached[s] = c;
+              who.player?.playSound("note.pling", { volume: 0.8, pitch: 1.5 });
+            }
           });
-          if (finish && inside(finish, body.location, 0.5)) done[s].add(who.key);
+          if (finish && inside(finish, body.location, 0.5)) {
+            if (!done[s].has(who.key)) who.player?.playSound("random.levelup", { volume: 0.8 });
+            done[s].add(who.key);
+          }
           else done[s].delete(who.key);
           if (isPlayer(body) || botFlying(play, who)) return;
           // A bot: the next checkpoint, then the Finish; waiting for its teammate past the lead, running to catch them up.

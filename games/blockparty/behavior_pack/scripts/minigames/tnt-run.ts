@@ -66,6 +66,7 @@ export const TNT_RUN: MinigameDef = {
         if (fellOut(field, body, bottom, 1)) {
           outAt.set(who.key, tick);
           play.tell(who, "You fell!");
+          dimension.playSound("game.player.hurt", at, { volume: 1 });
           play.out(who);
           continue;
         }
@@ -92,6 +93,7 @@ export const TNT_RUN: MinigameDef = {
         going.delete(key);
         const [x, y, z] = key.split(",").map(Number);
         setBlock(dimension, { x, y, z }, "minecraft:air");
+        if (tick % 4 === 0) dimension.playSound("dig.sand", { x: x + 0.5, y, z: z + 0.5 }, { volume: 0.6 });
       }
       if (tick % 5 === 0) play.clock(total - tick);
       return everyone.length > 1 ? play.inPlay().length <= 1 : play.inPlay().length === 0;

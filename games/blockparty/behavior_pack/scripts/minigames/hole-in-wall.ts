@@ -105,6 +105,7 @@ export const HOLE_IN_WALL: MinigameDef = {
       play.status(`Wall ${n + 1} of ${walls}`);
       let at = from;
       layer(at, holes, WALL);
+      dimension.playSound("tile.piston.out", { x: (platform.min.x + platform.max.x) / 2, y: floor, z: (platform.min.z + platform.max.z) / 2 }, { volume: 1.5 });
       const botHole = new Map<string, Hole>();
       const steps = Math.abs(to - from);
       await everyTick(play, SHOWN + Math.ceil(steps / perTick) + 2, (tick) => {
@@ -115,6 +116,7 @@ export const HOLE_IN_WALL: MinigameDef = {
           if (fellOut(field, body, floorY, 2)) {
             outAt.set(who.key, tickAll);
             play.out(who);
+            dimension.playSound("random.splash", body.location, { volume: 1 });
             play.say(`${who.name} went in the water.`);
             continue;
           }
@@ -149,6 +151,7 @@ export const HOLE_IN_WALL: MinigameDef = {
           if (inHole) continue;
           const behind = acrossX ? { x: body.location.x, y: body.location.y, z: at - dir * 2 } : { x: at - dir * 2, y: body.location.y, z: body.location.z };
           play.push(who, behind, 3.5);
+          dimension.playSound("game.player.hurt", body.location, { volume: 1 });
         }
       });
       layer(at, holes, "minecraft:air");
