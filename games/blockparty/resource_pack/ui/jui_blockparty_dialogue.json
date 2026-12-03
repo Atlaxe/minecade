@@ -68,7 +68,7 @@
             0,
             -12
           ],
-          "layer": 1,
+          "layer": 26,
           "controls": [
             {
               "b_d1a10017_bg": {
@@ -440,160 +440,10 @@
                               0,
                               0
                             ],
-                            "layer": 54
+                            "layer": 19
                           }
                         }
                       ]
-                    }
-                  },
-                  {
-                    "b_d1a1000f": {
-                      "type": "stack_panel",
-                      "orientation": "vertical",
-                      "size": [
-                        200,
-                        "100%c"
-                      ],
-                      "collection_name": "scoreboard_players",
-                      "factory": {
-                        "name": "player_list_factory",
-                        "control_name": "jui_blockparty_dialogue.b_d1a1000f_row"
-                      },
-                      "bindings": [
-                        {
-                          "binding_name": "#scoreboard_sidebar_size",
-                          "binding_type": "global",
-                          "binding_name_override": "#collection_length"
-                        }
-                      ],
-                      "anchor_from": "top_right",
-                      "anchor_to": "top_right",
-                      "offset": [
-                        0,
-                        -14
-                      ],
-                      "visible": "(($atext - '§k§v') = $atext)",
-                      "layer": 41
-                    }
-                  },
-                  {
-                    "b_d1a10030": {
-                      "type": "stack_panel",
-                      "orientation": "vertical",
-                      "size": [
-                        200,
-                        "100%c"
-                      ],
-                      "collection_name": "scoreboard_players",
-                      "factory": {
-                        "name": "player_list_factory",
-                        "control_name": "jui_blockparty_dialogue.b_d1a10030_row"
-                      },
-                      "bindings": [
-                        {
-                          "binding_name": "#scoreboard_sidebar_size",
-                          "binding_type": "global",
-                          "binding_name_override": "#collection_length"
-                        }
-                      ],
-                      "anchor_from": "top_right",
-                      "anchor_to": "top_right",
-                      "offset": [
-                        0,
-                        -14
-                      ],
-                      "visible": "(not (($atext - '§k§v§0') = $atext))",
-                      "layer": 48
-                    }
-                  },
-                  {
-                    "b_c0de0110": {
-                      "type": "stack_panel",
-                      "orientation": "vertical",
-                      "size": [
-                        200,
-                        "100%c"
-                      ],
-                      "collection_name": "scoreboard_players",
-                      "factory": {
-                        "name": "player_list_factory",
-                        "control_name": "jui_blockparty_dialogue.b_c0de0110_row"
-                      },
-                      "bindings": [
-                        {
-                          "binding_name": "#scoreboard_sidebar_size",
-                          "binding_type": "global",
-                          "binding_name_override": "#collection_length"
-                        }
-                      ],
-                      "anchor_from": "top_right",
-                      "anchor_to": "top_right",
-                      "offset": [
-                        0,
-                        -14
-                      ],
-                      "visible": "(not (($atext - '§k§v§1') = $atext))",
-                      "layer": 55
-                    }
-                  },
-                  {
-                    "b_c0de0210": {
-                      "type": "stack_panel",
-                      "orientation": "vertical",
-                      "size": [
-                        200,
-                        "100%c"
-                      ],
-                      "collection_name": "scoreboard_players",
-                      "factory": {
-                        "name": "player_list_factory",
-                        "control_name": "jui_blockparty_dialogue.b_c0de0210_row"
-                      },
-                      "bindings": [
-                        {
-                          "binding_name": "#scoreboard_sidebar_size",
-                          "binding_type": "global",
-                          "binding_name_override": "#collection_length"
-                        }
-                      ],
-                      "anchor_from": "top_right",
-                      "anchor_to": "top_right",
-                      "offset": [
-                        0,
-                        -14
-                      ],
-                      "visible": "(not (($atext - '§k§v§2') = $atext))",
-                      "layer": 62
-                    }
-                  },
-                  {
-                    "b_c0de0310": {
-                      "type": "stack_panel",
-                      "orientation": "vertical",
-                      "size": [
-                        200,
-                        "100%c"
-                      ],
-                      "collection_name": "scoreboard_players",
-                      "factory": {
-                        "name": "player_list_factory",
-                        "control_name": "jui_blockparty_dialogue.b_c0de0310_row"
-                      },
-                      "bindings": [
-                        {
-                          "binding_name": "#scoreboard_sidebar_size",
-                          "binding_type": "global",
-                          "binding_name_override": "#collection_length"
-                        }
-                      ],
-                      "anchor_from": "top_right",
-                      "anchor_to": "top_right",
-                      "offset": [
-                        0,
-                        -14
-                      ],
-                      "visible": "(not (($atext - '§k§v§3') = $atext))",
-                      "layer": 69
                     }
                   },
                   {
@@ -618,7 +468,7 @@
                       ],
                       "anchor_from": "bottom_right",
                       "anchor_to": "bottom_right",
-                      "layer": 76
+                      "layer": 41
                     }
                   }
                 ],
@@ -632,6 +482,156 @@
               }
             }
           ]
+        }
+      },
+      {
+        "b_d1a1000f": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            200,
+            "100%c"
+          ],
+          "collection_name": "scoreboard_players",
+          "factory": {
+            "name": "player_list_factory",
+            "control_name": "jui_blockparty_dialogue.b_d1a1000f_row"
+          },
+          "bindings": [
+            {
+              "binding_name": "#scoreboard_sidebar_size",
+              "binding_type": "global",
+              "binding_name_override": "#collection_length"
+            }
+          ],
+          "anchor_from": "bottom_left",
+          "anchor_to": "bottom_left",
+          "offset": [
+            8,
+            -6
+          ],
+          "visible": "(($atext - '§k§v') = $atext)",
+          "layer": 1
+        }
+      },
+      {
+        "b_d1a10030": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            200,
+            "100%c"
+          ],
+          "collection_name": "scoreboard_players",
+          "factory": {
+            "name": "player_list_factory",
+            "control_name": "jui_blockparty_dialogue.b_d1a10030_row"
+          },
+          "bindings": [
+            {
+              "binding_name": "#scoreboard_sidebar_size",
+              "binding_type": "global",
+              "binding_name_override": "#collection_length"
+            }
+          ],
+          "anchor_from": "bottom_left",
+          "anchor_to": "bottom_left",
+          "offset": [
+            8,
+            -6
+          ],
+          "visible": "(not (($atext - '§k§v§0') = $atext))",
+          "layer": 6
+        }
+      },
+      {
+        "b_c0de0110": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            200,
+            "100%c"
+          ],
+          "collection_name": "scoreboard_players",
+          "factory": {
+            "name": "player_list_factory",
+            "control_name": "jui_blockparty_dialogue.b_c0de0110_row"
+          },
+          "bindings": [
+            {
+              "binding_name": "#scoreboard_sidebar_size",
+              "binding_type": "global",
+              "binding_name_override": "#collection_length"
+            }
+          ],
+          "anchor_from": "bottom_left",
+          "anchor_to": "bottom_left",
+          "offset": [
+            8,
+            -6
+          ],
+          "visible": "(not (($atext - '§k§v§1') = $atext))",
+          "layer": 11
+        }
+      },
+      {
+        "b_c0de0210": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            200,
+            "100%c"
+          ],
+          "collection_name": "scoreboard_players",
+          "factory": {
+            "name": "player_list_factory",
+            "control_name": "jui_blockparty_dialogue.b_c0de0210_row"
+          },
+          "bindings": [
+            {
+              "binding_name": "#scoreboard_sidebar_size",
+              "binding_type": "global",
+              "binding_name_override": "#collection_length"
+            }
+          ],
+          "anchor_from": "bottom_left",
+          "anchor_to": "bottom_left",
+          "offset": [
+            8,
+            -6
+          ],
+          "visible": "(not (($atext - '§k§v§2') = $atext))",
+          "layer": 16
+        }
+      },
+      {
+        "b_c0de0310": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            200,
+            "100%c"
+          ],
+          "collection_name": "scoreboard_players",
+          "factory": {
+            "name": "player_list_factory",
+            "control_name": "jui_blockparty_dialogue.b_c0de0310_row"
+          },
+          "bindings": [
+            {
+              "binding_name": "#scoreboard_sidebar_size",
+              "binding_type": "global",
+              "binding_name_override": "#collection_length"
+            }
+          ],
+          "anchor_from": "bottom_left",
+          "anchor_to": "bottom_left",
+          "offset": [
+            8,
+            -6
+          ],
+          "visible": "(not (($atext - '§k§v§3') = $atext))",
+          "layer": 21
         }
       }
     ]
@@ -1282,523 +1282,6 @@
       }
     ]
   },
-  "b_d1a1000f_row": {
-    "type": "panel",
-    "size": [
-      "100%",
-      11
-    ],
-    "controls": [
-      {
-        "b_d1a1000e": {
-          "type": "panel",
-          "size": [
-            "100%cm",
-            11
-          ],
-          "anchor_from": "top_right",
-          "anchor_to": "top_right",
-          "offset": [
-            8,
-            -13
-          ],
-          "controls": [
-            {
-              "b_d1a1000e_bg": {
-                "type": "image",
-                "size": [
-                  "100%sm + 8px",
-                  "100%"
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "layer": 1,
-                "texture": "textures/ui/White",
-                "color": "$v_skip",
-                "alpha": 0.9
-              }
-            },
-            {
-              "b_d1a1000e_in": {
-                "type": "stack_panel",
-                "orientation": "horizontal",
-                "size": [
-                  "100%c",
-                  "100% - 0px"
-                ],
-                "controls": [
-                  {
-                    "b_d1a1000d_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
-                      ],
-                      "controls": [
-                        {
-                          "b_d1a1000d": {
-                            "type": "label",
-                            "text": "#player_name_sidebar",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_text",
-                            "bindings": [
-                              {
-                                "binding_name": "#player_name_sidebar",
-                                "binding_type": "collection",
-                                "binding_collection_name": "scoreboard_players"
-                              }
-                            ],
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
-                      "layer": 1
-                    }
-                  }
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "offset": [
-                  4,
-                  0
-                ],
-                "layer": 2
-              }
-            }
-          ],
-          "layer": 1
-        }
-      }
-    ],
-    "visible": false,
-    "bindings": [
-      {
-        "binding_name": "#player_name_sidebar",
-        "binding_type": "collection",
-        "binding_collection_name": "scoreboard_players"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
-        "target_property_name": "#visible"
-      }
-    ]
-  },
-  "b_d1a10030_row": {
-    "type": "panel",
-    "size": [
-      "100%",
-      11
-    ],
-    "controls": [
-      {
-        "b_d1a10031": {
-          "type": "panel",
-          "size": [
-            "100%cm",
-            11
-          ],
-          "anchor_from": "top_right",
-          "anchor_to": "top_right",
-          "offset": [
-            8,
-            -13
-          ],
-          "controls": [
-            {
-              "b_d1a10031_bg": {
-                "type": "image",
-                "size": [
-                  "100%sm + 8px",
-                  "100%"
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "layer": 1,
-                "texture": "textures/ui/White",
-                "color": "$v_skip",
-                "alpha": 0.9
-              }
-            },
-            {
-              "b_d1a10031_in": {
-                "type": "stack_panel",
-                "orientation": "horizontal",
-                "size": [
-                  "100%c",
-                  "100% - 0px"
-                ],
-                "controls": [
-                  {
-                    "b_d1a10032_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
-                      ],
-                      "controls": [
-                        {
-                          "b_d1a10032": {
-                            "type": "label",
-                            "text": "Skipping§8...",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_text",
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
-                      "layer": 1
-                    }
-                  }
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "offset": [
-                  4,
-                  0
-                ],
-                "layer": 2
-              }
-            }
-          ],
-          "layer": 1
-        }
-      }
-    ],
-    "visible": false,
-    "bindings": [
-      {
-        "binding_name": "#player_name_sidebar",
-        "binding_type": "collection",
-        "binding_collection_name": "scoreboard_players"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
-        "target_property_name": "#visible"
-      }
-    ]
-  },
-  "b_c0de0110_row": {
-    "type": "panel",
-    "size": [
-      "100%",
-      11
-    ],
-    "controls": [
-      {
-        "b_c0de0120": {
-          "type": "panel",
-          "size": [
-            "100%cm",
-            11
-          ],
-          "anchor_from": "top_right",
-          "anchor_to": "top_right",
-          "offset": [
-            8,
-            -13
-          ],
-          "controls": [
-            {
-              "b_c0de0120_bg": {
-                "type": "image",
-                "size": [
-                  "100%sm + 8px",
-                  "100%"
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "layer": 1,
-                "texture": "textures/ui/White",
-                "color": "$v_skip",
-                "alpha": 0.9
-              }
-            },
-            {
-              "b_c0de0120_in": {
-                "type": "stack_panel",
-                "orientation": "horizontal",
-                "size": [
-                  "100%c",
-                  "100% - 0px"
-                ],
-                "controls": [
-                  {
-                    "b_c0de0130_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
-                      ],
-                      "controls": [
-                        {
-                          "b_c0de0130": {
-                            "type": "label",
-                            "text": "Skipping§f.§8..",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_text",
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
-                      "layer": 1
-                    }
-                  }
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "offset": [
-                  4,
-                  0
-                ],
-                "layer": 2
-              }
-            }
-          ],
-          "layer": 1
-        }
-      }
-    ],
-    "visible": false,
-    "bindings": [
-      {
-        "binding_name": "#player_name_sidebar",
-        "binding_type": "collection",
-        "binding_collection_name": "scoreboard_players"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
-        "target_property_name": "#visible"
-      }
-    ]
-  },
-  "b_c0de0210_row": {
-    "type": "panel",
-    "size": [
-      "100%",
-      11
-    ],
-    "controls": [
-      {
-        "b_c0de0220": {
-          "type": "panel",
-          "size": [
-            "100%cm",
-            11
-          ],
-          "anchor_from": "top_right",
-          "anchor_to": "top_right",
-          "offset": [
-            8,
-            -13
-          ],
-          "controls": [
-            {
-              "b_c0de0220_bg": {
-                "type": "image",
-                "size": [
-                  "100%sm + 8px",
-                  "100%"
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "layer": 1,
-                "texture": "textures/ui/White",
-                "color": "$v_skip",
-                "alpha": 0.9
-              }
-            },
-            {
-              "b_c0de0220_in": {
-                "type": "stack_panel",
-                "orientation": "horizontal",
-                "size": [
-                  "100%c",
-                  "100% - 0px"
-                ],
-                "controls": [
-                  {
-                    "b_c0de0230_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
-                      ],
-                      "controls": [
-                        {
-                          "b_c0de0230": {
-                            "type": "label",
-                            "text": "Skipping§f..§8.",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_text",
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
-                      "layer": 1
-                    }
-                  }
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "offset": [
-                  4,
-                  0
-                ],
-                "layer": 2
-              }
-            }
-          ],
-          "layer": 1
-        }
-      }
-    ],
-    "visible": false,
-    "bindings": [
-      {
-        "binding_name": "#player_name_sidebar",
-        "binding_type": "collection",
-        "binding_collection_name": "scoreboard_players"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
-        "target_property_name": "#visible"
-      }
-    ]
-  },
-  "b_c0de0310_row": {
-    "type": "panel",
-    "size": [
-      "100%",
-      11
-    ],
-    "controls": [
-      {
-        "b_c0de0320": {
-          "type": "panel",
-          "size": [
-            "100%cm",
-            11
-          ],
-          "anchor_from": "top_right",
-          "anchor_to": "top_right",
-          "offset": [
-            8,
-            -13
-          ],
-          "controls": [
-            {
-              "b_c0de0320_bg": {
-                "type": "image",
-                "size": [
-                  "100%sm + 8px",
-                  "100%"
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "layer": 1,
-                "texture": "textures/ui/White",
-                "color": "$v_skip",
-                "alpha": 0.9
-              }
-            },
-            {
-              "b_c0de0320_in": {
-                "type": "stack_panel",
-                "orientation": "horizontal",
-                "size": [
-                  "100%c",
-                  "100% - 0px"
-                ],
-                "controls": [
-                  {
-                    "b_c0de0330_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
-                      ],
-                      "controls": [
-                        {
-                          "b_c0de0330": {
-                            "type": "label",
-                            "text": "Skipping§f...",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_text",
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
-                      "layer": 1
-                    }
-                  }
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "offset": [
-                  4,
-                  0
-                ],
-                "layer": 2
-              }
-            }
-          ],
-          "layer": 1
-        }
-      }
-    ],
-    "visible": false,
-    "bindings": [
-      {
-        "binding_name": "#player_name_sidebar",
-        "binding_type": "collection",
-        "binding_collection_name": "scoreboard_players"
-      },
-      {
-        "binding_type": "view",
-        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
-        "target_property_name": "#visible"
-      }
-    ]
-  },
   "b_d1a10016_row": {
     "type": "panel",
     "size": [
@@ -2059,6 +1542,338 @@
       {
         "binding_type": "view",
         "source_property_name": "(not ((#player_name_sidebar - '§k§6') = #player_name_sidebar))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "b_d1a1000f_row": {
+    "type": "panel",
+    "size": [
+      "100%",
+      11
+    ],
+    "controls": [
+      {
+        "b_d1a1000e": {
+          "type": "stack_panel",
+          "orientation": "horizontal",
+          "size": [
+            "100%c",
+            11
+          ],
+          "controls": [
+            {
+              "b_d1a1000d_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
+                  {
+                    "b_d1a1000d": {
+                      "type": "label",
+                      "text": "#player_name_sidebar",
+                      "size": [
+                        "default",
+                        "default"
+                      ],
+                      "color": "$v_muted",
+                      "bindings": [
+                        {
+                          "binding_name": "#player_name_sidebar",
+                          "binding_type": "collection",
+                          "binding_collection_name": "scoreboard_players"
+                        }
+                      ],
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
+                    }
+                  }
+                ],
+                "layer": 1
+              }
+            }
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "layer": 1
+        }
+      }
+    ],
+    "visible": false,
+    "bindings": [
+      {
+        "binding_name": "#player_name_sidebar",
+        "binding_type": "collection",
+        "binding_collection_name": "scoreboard_players"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "b_d1a10030_row": {
+    "type": "panel",
+    "size": [
+      "100%",
+      11
+    ],
+    "controls": [
+      {
+        "b_d1a10031": {
+          "type": "stack_panel",
+          "orientation": "horizontal",
+          "size": [
+            "100%c",
+            11
+          ],
+          "controls": [
+            {
+              "b_d1a10032_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
+                  {
+                    "b_d1a10032": {
+                      "type": "label",
+                      "text": "Skipping§8...",
+                      "size": [
+                        "default",
+                        "default"
+                      ],
+                      "color": "$v_muted",
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
+                    }
+                  }
+                ],
+                "layer": 1
+              }
+            }
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "layer": 1
+        }
+      }
+    ],
+    "visible": false,
+    "bindings": [
+      {
+        "binding_name": "#player_name_sidebar",
+        "binding_type": "collection",
+        "binding_collection_name": "scoreboard_players"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "b_c0de0110_row": {
+    "type": "panel",
+    "size": [
+      "100%",
+      11
+    ],
+    "controls": [
+      {
+        "b_c0de0120": {
+          "type": "stack_panel",
+          "orientation": "horizontal",
+          "size": [
+            "100%c",
+            11
+          ],
+          "controls": [
+            {
+              "b_c0de0130_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
+                  {
+                    "b_c0de0130": {
+                      "type": "label",
+                      "text": "Skipping§f.§8..",
+                      "size": [
+                        "default",
+                        "default"
+                      ],
+                      "color": "$v_muted",
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
+                    }
+                  }
+                ],
+                "layer": 1
+              }
+            }
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "layer": 1
+        }
+      }
+    ],
+    "visible": false,
+    "bindings": [
+      {
+        "binding_name": "#player_name_sidebar",
+        "binding_type": "collection",
+        "binding_collection_name": "scoreboard_players"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "b_c0de0210_row": {
+    "type": "panel",
+    "size": [
+      "100%",
+      11
+    ],
+    "controls": [
+      {
+        "b_c0de0220": {
+          "type": "stack_panel",
+          "orientation": "horizontal",
+          "size": [
+            "100%c",
+            11
+          ],
+          "controls": [
+            {
+              "b_c0de0230_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
+                  {
+                    "b_c0de0230": {
+                      "type": "label",
+                      "text": "Skipping§f..§8.",
+                      "size": [
+                        "default",
+                        "default"
+                      ],
+                      "color": "$v_muted",
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
+                    }
+                  }
+                ],
+                "layer": 1
+              }
+            }
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "layer": 1
+        }
+      }
+    ],
+    "visible": false,
+    "bindings": [
+      {
+        "binding_name": "#player_name_sidebar",
+        "binding_type": "collection",
+        "binding_collection_name": "scoreboard_players"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+  "b_c0de0310_row": {
+    "type": "panel",
+    "size": [
+      "100%",
+      11
+    ],
+    "controls": [
+      {
+        "b_c0de0320": {
+          "type": "stack_panel",
+          "orientation": "horizontal",
+          "size": [
+            "100%c",
+            11
+          ],
+          "controls": [
+            {
+              "b_c0de0330_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
+                  {
+                    "b_c0de0330": {
+                      "type": "label",
+                      "text": "Skipping§f...",
+                      "size": [
+                        "default",
+                        "default"
+                      ],
+                      "color": "$v_muted",
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
+                    }
+                  }
+                ],
+                "layer": 1
+              }
+            }
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "layer": 1
+        }
+      }
+    ],
+    "visible": false,
+    "bindings": [
+      {
+        "binding_name": "#player_name_sidebar",
+        "binding_type": "collection",
+        "binding_collection_name": "scoreboard_players"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#player_name_sidebar - '§k§4') = #player_name_sidebar))",
         "target_property_name": "#visible"
       }
     ]
