@@ -12,6 +12,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { botArm, botFace, botWait, everyTick, isPlayer, moveTo, onPlan, placesBy, spawnIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { setFree } from "../sounds.ts";
 
 /** Each launch's ticks, and how hard the highest launch goes up (applyKnockback's vertical). */
 const LAUNCH = 44;
@@ -108,7 +109,7 @@ export const BUTTON_MASH: MinigameDef = {
     const watch = (location: Vector3, facing: Vector3, ease: number, easeType: EasingType) => {
       for (const viewer of everyone) {
         try {
-          viewer.player?.camera.setCamera("minecraft:free", { location, facingLocation: facing, easeOptions: { easeTime: ease, easeType } });
+          setFree(viewer.player, { location, facingLocation: facing, easeOptions: { easeTime: ease, easeType } });
         } catch {
           // gone
         }

@@ -37,7 +37,7 @@ import { EasingType, InputPermissionCategory, system, world, type Entity, type P
 import { describeError, log, type Scope } from "@minecade/minigame-core";
 import { angleGap, bendsBetween, distance, route, standAt, yawTo, type Space, type Vec3 } from "./board.ts";
 import { isPlayer, moveBot, nameOf, stepBot } from "./bots.ts";
-import { eventCue, playCue } from "./sounds.ts";
+import { clearCamera, eventCue, playCue, setFree } from "./sounds.ts";
 import { followTick, knockbackFor, legOf, newFollow } from "./walk-follow.ts";
 import { planLeg, type LegPlan, type TerrainReader } from "./walk-plan.ts";
 
@@ -384,7 +384,7 @@ export class Pieces {
       if (options.quiet) return;
       this.host.report(player, `Walked ${steps} to space ${landing.index + 1} (${landing.type}) in ${seconds} s, ${length.toFixed(1)} blocks (${(length / ((system.currentTick - startedAt) / 20)).toFixed(1)} a second), ${turns} turns; at most ${follow.drift.toFixed(2)} off a leg's line; ${miss.toFixed(2)} off the spot before it was put on it.`);
       await this.scope.wait(20);
-      if (settings.camera !== "none") for (const watcher of this.host.watchers()) watcher.camera.clear();
+      if (settings.camera !== "none") for (const watcher of this.host.watchers()) clearCamera(watcher);
     } catch (error) {
       log.warn(`blockparty: ${nameOf(player)}'s walk failed: ${describeError(error)}`);
       this.host.report(player, `The walk failed: ${describeError(error)}`);
@@ -456,7 +456,7 @@ export class Pieces {
     const facingLocation = { x: at.x + forward.x * 6, y: at.y + 1, z: at.z + forward.z * 6 };
     for (const watcher of this.host.watchers()) {
       try {
-        watcher.camera.setCamera("minecraft:free", { location, facingLocation, easeOptions: { easeTime: 0.15, easeType: EasingType.Linear } });
+        setFree(watcher, { location, facingLocation, easeOptions: { easeTime: 0.15, easeType: EasingType.Linear } });
       } catch {
         // gone
       }
@@ -468,7 +468,7 @@ export class Pieces {
     const at = this.host.overview();
     for (const watcher of this.host.watchers()) {
       try {
-        watcher.camera.setCamera("minecraft:free", { location: vec(at), facingEntity: walker, easeOptions: { easeTime: 0.6, easeType: EasingType.InOutSine } });
+        setFree(watcher, { location: vec(at), facingEntity: walker, easeOptions: { easeTime: 0.6, easeType: EasingType.InOutSine } });
       } catch (error) {
         this.host.report(watcher, `The Watch camera failed: ${describeError(error)}`);
       }

@@ -14,6 +14,7 @@ import { EasingType, type Entity, type Player } from "@minecraft/server";
 import { describeError, log, type Scope } from "@minecade/minigame-core";
 import type { Vec3 } from "./board.ts";
 import { boardOverview } from "./board-view.ts";
+import { setFree } from "./sounds.ts";
 
 export interface BoardCameraSettings {
   /** The board view turns as the path turns (else it always looks the same way). */
@@ -236,7 +237,7 @@ export class BoardCamera {
     const out = zoomOutShot(shot, [at.x, at.y + 0.5, at.z]);
     for (const watcher of this.host.watchers()) {
       try {
-        watcher.camera.setCamera("minecraft:free", { location: vec(out.location), facingLocation: vec(out.facing), easeOptions: { easeTime: seconds, easeType: EasingType.InOutSine } });
+        setFree(watcher, { location: vec(out.location), facingLocation: vec(out.facing), easeOptions: { easeTime: seconds, easeType: EasingType.InOutSine } });
       } catch {
         // gone
       }
@@ -253,7 +254,7 @@ export class BoardCamera {
     const out = zoomOutShot(view.shot, view.point);
     for (const watcher of this.host.watchers()) {
       try {
-        watcher.camera.setCamera("minecraft:free", { location: vec(out.location), facingLocation: vec(out.facing) });
+        setFree(watcher, { location: vec(out.location), facingLocation: vec(out.facing) });
       } catch {
         // gone
       }
@@ -271,7 +272,7 @@ export class BoardCamera {
     const { shot } = view;
     for (const watcher of this.host.watchers()) {
       try {
-        watcher.camera.setCamera("minecraft:free", { location: vec(shot.location), rotation: { x: shot.pitch, y: shot.yaw }, easeOptions: { easeTime: seconds, easeType: EasingType.InOutSine } });
+        setFree(watcher, { location: vec(shot.location), rotation: { x: shot.pitch, y: shot.yaw }, easeOptions: { easeTime: seconds, easeType: EasingType.InOutSine } });
       } catch {
         // gone
       }
@@ -350,7 +351,7 @@ export class BoardCamera {
     const ease = this.fresh ? { easeTime: Math.max(0.05, settings.ease), easeType: EasingType.InOutSine } : { easeTime: (FOLLOW_EVERY + 1) / 20, easeType: EasingType.Linear };
     for (const watcher of this.host.watchers()) {
       try {
-        watcher.camera.setCamera("minecraft:free", { location: vec(shot.location), rotation: { x: shot.pitch, y: shot.yaw }, easeOptions: ease });
+        setFree(watcher, { location: vec(shot.location), rotation: { x: shot.pitch, y: shot.yaw }, easeOptions: ease });
       } catch (error) {
         log.warn(`blockparty: the board camera failed: ${describeError(error)}`);
       }

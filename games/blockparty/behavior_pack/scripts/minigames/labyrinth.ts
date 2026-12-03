@@ -11,6 +11,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, botArm, botLook, botWalkTo, everyTick, flat, isPlayer, onPlan, setBlock, shuffled } from "./common.ts";
 import { middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { setFree } from "../sounds.ts";
 
 const WALL = "minecraft:stone_bricks";
 /** How close a bot hunter gets to catch. */
@@ -146,7 +147,7 @@ export const LABYRINTH: MinigameDef = {
       if (hunterBody && hunter.player && tick % 2 === 0) {
         try {
           const at = hunterBody.location;
-          hunter.player.camera.setCamera("minecraft:free", { location: { x: at.x, y: at.y + height, z: at.z - height * 0.35 }, facingLocation: { x: at.x, y: at.y, z: at.z }, easeOptions: { easeTime: 0.12 } });
+          setFree(hunter.player, { location: { x: at.x, y: at.y + height, z: at.z - height * 0.35 }, facingLocation: { x: at.x, y: at.y, z: at.z }, easeOptions: { easeTime: 0.12 } });
         } catch {
           // gone
         }

@@ -48,7 +48,7 @@ import { line } from "./lines.ts";
 import { podiumLayout, podiumOrder, podiumPlaces, standInPodium, type PodiumLayout } from "./minigame-podium.ts";
 import { forcedOutcome, pickName, spinStart, wheelOf, type Format } from "./minigame-rules.ts";
 import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-codes.ts";
-import { eventCue, playCue, playMusic } from "./sounds.ts";
+import { clearCamera as forgetCamera, eventCue, playCue, playMusic, setFree } from "./sounds.ts";
 import { ARENAS, TILED } from "./minigames/arenas.ts";
 import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
 
@@ -749,8 +749,8 @@ export class MinigameRunner {
     const { shot } = layout;
     for (const one of who) {
       try {
-        if (shot.rotation) one.player?.camera.setCamera("minecraft:free", { location: shot.location, rotation: shot.rotation });
-        else if (shot.facing) one.player?.camera.setCamera("minecraft:free", { location: shot.location, facingLocation: shot.facing });
+        if (shot.rotation) setFree(one.player, { location: shot.location, rotation: shot.rotation });
+        else if (shot.facing) setFree(one.player, { location: shot.location, facingLocation: shot.facing });
       } catch {
         // gone
       }
@@ -773,10 +773,10 @@ export class MinigameRunner {
     const above = { x: location.x + (away.x / length) * EASE_IN_BACK, y: location.y + EASE_IN_RISE, z: location.z + (away.z / length) * EASE_IN_BACK };
     for (const one of who) {
       try {
-        if (step === "above") one.player?.camera.setCamera("minecraft:free", { location: above, facingLocation: middle });
-        else if (step === "rise") one.player?.camera.setCamera("minecraft:free", { location: above, facingLocation: middle, easeOptions: { easeTime: ZOOM_OUT, easeType: EasingType.InOutSine } });
-        else if (camera) one.player?.camera.setCamera("minecraft:free", { location, rotation: { x: camera.pitch, y: camera.yaw }, easeOptions: { easeTime: EASE_IN, easeType: EasingType.InOutSine } });
-        else one.player?.camera.setCamera("minecraft:free", { location, facingLocation: middle, easeOptions: { easeTime: EASE_IN, easeType: EasingType.InOutSine } });
+        if (step === "above") setFree(one.player, { location: above, facingLocation: middle });
+        else if (step === "rise") setFree(one.player, { location: above, facingLocation: middle, easeOptions: { easeTime: ZOOM_OUT, easeType: EasingType.InOutSine } });
+        else if (camera) setFree(one.player, { location, rotation: { x: camera.pitch, y: camera.yaw }, easeOptions: { easeTime: EASE_IN, easeType: EasingType.InOutSine } });
+        else setFree(one.player, { location, facingLocation: middle, easeOptions: { easeTime: EASE_IN, easeType: EasingType.InOutSine } });
       } catch {
         // gone
       }
@@ -1038,7 +1038,7 @@ function give(player: Player | undefined, item: ItemStack, slot?: number): void 
 
 function clearCamera(player: Player | undefined): void {
   try {
-    if (player?.isValid) player.camera.clear();
+    if (player?.isValid) forgetCamera(player);
   } catch {
     // gone
   }

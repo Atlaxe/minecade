@@ -14,6 +14,7 @@ import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, typ
 import { MARKUP } from "./arenas.ts";
 import { botAim, botCrouch, botJump, botLook, botWait, everyTick, onPlan, pick, placesBy, spawnIn, spotIn, yawToward } from "./common.ts";
 import { inOrder, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { setFree } from "../sounds.ts";
 
 /** Vanilla's sheep colors by its color index: white 0, light gray 8, gray 7, black 15. */
 const GRAYS = [
@@ -90,7 +91,7 @@ export const COUNT_MOBS: MinigameDef = {
     for (const who of everyone) {
       play.freeze(who, time + SHOW + 100);
       try {
-        who.player?.camera.setCamera("minecraft:free", { location: camera, rotation: { x: camera.pitch ?? 30, y: camera.yaw ?? 0 } });
+        setFree(who.player, { location: camera, rotation: { x: camera.pitch ?? 30, y: camera.yaw ?? 0 } });
       } catch {
         // gone
       }

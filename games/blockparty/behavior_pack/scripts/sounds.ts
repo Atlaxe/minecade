@@ -7,7 +7,7 @@
 //                       music.* ones are background music (playMusic below)
 //   action:<owner>/<action>  a player's or an NPC's action (pass 10)
 // Everyone hears every cue (the view is shared). A cue with no sounds is silent.
-import { system, world } from "@minecraft/server";
+import { system, world, type Player, type Vector3 } from "@minecraft/server";
 import soundMap from "../../sounds.json";
 
 export interface CuePlay {
@@ -30,26 +30,52 @@ export const voiceCue = (character: string) => `voice:${character}`;
 export const lineCue = (id: string) => `line:${id}`;
 export const eventCue = (id: string) => `event:${id}`;
 
+/** Cues with no sound of their own borrow another's until the user's sound map fills them. */
+const BORROWS: Readonly<Record<string, string>> = {
+  "event:minigame.wheel-tick": "event:menu.step",
+  "event:minigame.wheel-land": "event:menu.select",
+};
+const cueOf = (key: string) => CUES[key] ?? CUES[BORROWS[key] ?? ""];
+
 /** Whether a cue has any sound. */
 export function hasCue(key: string): boolean {
-  return (CUES[key]?.length ?? 0) > 0;
+  return (cueOf(key)?.length ?? 0) > 0;
 }
+
+// Where each player's free camera sits. Sounds play there, not at the player, who may be far from the
+// camera (the board view, a cutscene on an NPC): the listener is the camera.
+const cameras = new Map<string, Vector3>();
+
+/** `player.camera.setCamera("minecraft:free", options)`, remembering where the camera is for sounds. */
+export function setFree<T extends { location?: Vector3 }>(player: Player | undefined, options: T): void {
+  if (!player) return;
+  (player.camera as unknown as { setCamera(preset: string, options: T): void }).setCamera("minecraft:free", options);
+  if (options.location) cameras.set(player.id, { x: options.location.x, y: options.location.y, z: options.location.z });
+}
+
+/** `player.camera.clear()`: sounds play at the player again. */
+export function clearCamera(player: Player): void {
+  cameras.delete(player.id);
+  player.camera.clear();
+}
+
+const hearAt = (player: Player) => cameras.get(player.id);
 
 /** One of a cue's sounds, at random; undefined when it has none. */
 export function pickCue(key: string, random: () => number = Math.random): CuePlay | undefined {
-  const plays = CUES[key];
+  const plays = cueOf(key);
   if (!plays || plays.length === 0) return undefined;
   return plays[Math.min(plays.length - 1, Math.floor(random() * plays.length))];
 }
 
-/** Plays one of a cue's sounds to everyone (each hears it where they are). False when the cue has none. */
+/** Plays one of a cue's sounds to everyone, each at their camera (or where they stand). False when the cue has none. */
 export function playCue(key: string, random: () => number = Math.random): boolean {
   const play = pickCue(key, random);
   if (!play) return false;
   const sound = () => {
     for (const player of world.getAllPlayers()) {
       try {
-        player.playSound(play.sound, { volume: play.volume, pitch: play.pitch });
+        player.playSound(play.sound, { volume: play.volume, pitch: play.pitch, location: hearAt(player) });
       } catch {
         // gone, or a sound this client hasn't got
       }
@@ -60,10 +86,20 @@ export function playCue(key: string, random: () => number = Math.random): boolea
   return true;
 }
 
-/** Rounds of a shuffled music cue that are queued at once. shortcut: the queue ends after this many rounds, when music runs longer than a game, queue again from a timer. */
+// Music plays as record sounds (record.*), which the client mixes in its Jukebox/Note Blocks volume, not
+// its Music one (world.playMusic, which also did nothing for these). The game can't ask a sound's length,
+// so each track's is listed here to start the next one. shortcut: lengths are approximate, a custom
+// track not listed counts as DEFAULT_SECONDS; no fade (the old track is stopped, the next starts).
+const DISC_SECONDS: Readonly<Record<string, number>> = {
+  cat: 185, chirp: 185, far: 174, lava_chicken: 135, mall: 197, otherside: 195, stal: 150, wait: 238, ward: 251,
+};
+const DEFAULT_SECONDS = 180;
+/** Rounds of a shuffled music cue that are queued at once. */
 const SHUFFLE_ROUNDS = 6;
 /** The music cue playing now, so asking for it again doesn't restart it. */
 let musicNow: string | undefined;
+let musicToken = 0;
+let heard: string | undefined;
 
 function shuffled<T>(list: readonly T[], random: () => number): T[] {
   const out = [...list];
@@ -75,37 +111,48 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
 }
 
 /**
- * Background music for a phase (`music.board`, ...), for everyone, replacing what plays, with the
- * cue's fade. One sound plays (looping if it says so); a "shuffle" cue plays all of its sounds in a
- * random order, again and again. The same music asked for twice keeps playing; a cue with no sounds
- * changes nothing.
+ * Background music for a phase (`music.board`, ...), for everyone, replacing what plays. One sound plays
+ * (looping unless it says not to); a "shuffle" cue plays all of its sounds in a random order, again and
+ * again. The same music asked for twice keeps playing; a cue with no sounds changes nothing.
  */
 export function playMusic(id: string, random: () => number = Math.random): void {
   const key = eventCue(id);
   const plays = CUES[key];
   if (!plays || plays.length === 0 || musicNow === key) return;
+  stopMusic();
   musicNow = key;
-  try {
-    const first = (play: CuePlay, loop: boolean) => ({ fade: play.fade ?? 2, loop, volume: play.volume });
-    if (MODES[key] === "shuffle" && plays.length > 1) {
-      const order = Array.from({ length: SHUFFLE_ROUNDS }, () => shuffled(plays, random)).flat();
-      world.playMusic(order[0].sound, first(order[0], false));
-      for (const play of order.slice(1)) world.queueMusic(play.sound, first(play, false));
-    } else {
-      const play = plays[Math.min(plays.length - 1, Math.floor(random() * plays.length))];
-      world.playMusic(play.sound, first(play, play.loop !== false));
+  const token = musicToken;
+  const queue = MODES[key] === "shuffle" && plays.length > 1
+    ? Array.from({ length: SHUFFLE_ROUNDS }, () => shuffled(plays, random)).flat()
+    : [plays[Math.min(plays.length - 1, Math.floor(random() * plays.length))]];
+  const loopOne = queue.length === 1 && queue[0].loop !== false;
+  let at = 0;
+  const step = (): void => {
+    if (token !== musicToken) return;
+    const play = loopOne ? queue[0] : queue[at++];
+    if (!play) return;
+    heard = play.sound;
+    for (const player of world.getAllPlayers()) {
+      try {
+        player.playSound(play.sound, { volume: play.volume, pitch: play.pitch, location: hearAt(player) });
+      } catch {
+        // gone, or a track this client hasn't got
+      }
     }
-  } catch {
-    // a track this client hasn't got
-  }
+    system.runTimeout(step, Math.round((DISC_SECONDS[play.sound.replace("record.", "")] ?? DEFAULT_SECONDS) * 20 / (play.pitch || 1)));
+  };
+  step();
 }
 
-/** Ends the background music (the game is over). */
+/** Ends the background music (the game is over, or other music starts). */
 export function stopMusic(): void {
   musicNow = undefined;
+  musicToken++;
+  if (!heard) return;
   try {
-    world.stopMusic();
+    world.getDimension("overworld").runCommand(`stopsound @a ${heard}`);
   } catch {
     // nothing was playing
   }
+  heard = undefined;
 }

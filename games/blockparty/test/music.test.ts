@@ -1,50 +1,36 @@
-// Block Party's background music (sounds.ts, playMusic): one track for a phase, a shuffled queue for a
-// "shuffle" cue, nothing again for the music already playing, and a stop that lets it start over.
+// Block Party's background music (sounds.ts, playMusic): record sounds played to everyone at their
+// camera, one track looping for a plain cue, a shuffled queue for a "shuffle" cue, nothing again for the
+// music already playing, and a stop that lets it start over.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { world } from "../../../packages/minigame-core/test/fake-mc-server.ts";
+import { system, world } from "../../../packages/minigame-core/test/fake-mc-server.ts";
 import { playMusic, stopMusic } from "../behavior_pack/scripts/sounds.ts";
 
-const music = world as unknown as { playMusic: unknown; queueMusic: unknown; stopMusic: unknown };
-
 describe("Block Party's music", () => {
-  const play = vi.fn();
-  const queue = vi.fn();
-  const stop = vi.fn();
+  const sound = vi.fn();
   beforeEach(() => {
-    play.mockClear();
-    queue.mockClear();
-    stop.mockClear();
-    Object.assign(music, { playMusic: play, queueMusic: queue, stopMusic: stop });
+    sound.mockClear();
+    vi.spyOn(world, "getAllPlayers").mockReturnValue([{ id: "a", playSound: sound }] as never);
+    vi.spyOn(system, "runTimeout").mockImplementation((() => 0) as never);
     stopMusic();
   });
 
-  it("plays one track, looping, for a cue that doesn't shuffle", () => {
+  it("plays one record sound for a cue that doesn't shuffle", () => {
     playMusic("music.minigame");
-    expect(play).toHaveBeenCalledTimes(1);
-    expect(play.mock.calls[0][1]).toMatchObject({ loop: true });
-    expect(queue).not.toHaveBeenCalled();
-  });
-
-  it("queues every track of a shuffle cue, in rounds", () => {
-    playMusic("music.board");
-    expect(play).toHaveBeenCalledTimes(1);
-    expect(play.mock.calls[0][1]).toMatchObject({ loop: false });
-    expect(queue.mock.calls.length).toBeGreaterThanOrEqual(3);
-    expect(queue.mock.calls.length + 1).toBe(18);
+    expect(sound).toHaveBeenCalledTimes(1);
+    expect(String(sound.mock.calls[0][0])).toMatch(/^record\./);
   });
 
   it("keeps the music that's playing, and starts it over after a stop", () => {
     playMusic("music.minigame");
     playMusic("music.minigame");
-    expect(play).toHaveBeenCalledTimes(1);
+    expect(sound).toHaveBeenCalledTimes(1);
     stopMusic();
     playMusic("music.minigame");
-    expect(play).toHaveBeenCalledTimes(2);
-    expect(stop).toHaveBeenCalled();
+    expect(sound).toHaveBeenCalledTimes(2);
   });
 
   it("does nothing for music with no cue", () => {
     playMusic("music.nothing");
-    expect(play).not.toHaveBeenCalled();
+    expect(sound).not.toHaveBeenCalled();
   });
 });

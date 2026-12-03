@@ -41,7 +41,7 @@ import { forkShot } from "./fork.ts";
 import { moment } from "./lines.ts";
 import { portalRing, type Moves } from "./moves.ts";
 import { NPC_ANIMATION } from "./npcs.ts";
-import { eventCue, playCue } from "./sounds.ts";
+import { clearCamera, eventCue, playCue, setFree } from "./sounds.ts";
 import {
   SEAT_SHOT_TURNS,
   clearOf,
@@ -258,17 +258,18 @@ export class Stage {
     if (this.deps.dialogue.skipping) return;
     this.current = shot;
     this.deps.cameraTaken?.(move === "Pan" ? ease : 0);
-    playCue(eventCue(move === "Pan" ? "camera.pan" : "camera.cut"));
     const location = vec(shot.location);
     const easeOptions = move === "Pan" ? { easeOptions: { easeTime: ease, easeType: EasingType.InOutSine } } : {};
     for (const player of world.getAllPlayers()) {
       try {
-        if (shot.rotation) player.camera.setCamera("minecraft:free", { location, rotation: { x: shot.rotation.pitch, y: shot.rotation.yaw }, ...easeOptions });
-        else player.camera.setCamera("minecraft:free", { location, facingLocation: vec(shot.facing ?? shot.location), ...easeOptions });
+        if (shot.rotation) setFree(player, { location, rotation: { x: shot.rotation.pitch, y: shot.rotation.yaw }, ...easeOptions });
+        else setFree(player, { location, facingLocation: vec(shot.facing ?? shot.location), ...easeOptions });
       } catch {
         // gone
       }
     }
+    // After the cameras moved, so it plays where the camera now is.
+    playCue(eventCue(move === "Pan" ? "camera.pan" : "camera.cut"));
   }
 
   /** The board's own camera again (board-camera.ts) while the board game is on, else everyone's own view. */
@@ -279,7 +280,7 @@ export class Stage {
     if (this.deps.cameraBack?.()) return;
     for (const player of world.getAllPlayers()) {
       try {
-        player.camera.clear();
+        clearCamera(player);
       } catch {
         // gone
       }
@@ -818,8 +819,8 @@ export class Stage {
     const easeOptions = { easeTime: (CAMERA_EVERY + 1) / 20, easeType: EasingType.Linear };
     for (const player of world.getAllPlayers()) {
       try {
-        if (shot.rotation) player.camera.setCamera("minecraft:free", { location: vec(shot.location), rotation: { x: shot.rotation.pitch, y: shot.rotation.yaw }, easeOptions });
-        else player.camera.setCamera("minecraft:free", { location: vec(shot.location), facingLocation: vec(shot.facing ?? shot.location), easeOptions });
+        if (shot.rotation) setFree(player, { location: vec(shot.location), rotation: { x: shot.rotation.pitch, y: shot.rotation.yaw }, easeOptions });
+        else setFree(player, { location: vec(shot.location), facingLocation: vec(shot.facing ?? shot.location), easeOptions });
       } catch {
         // gone
       }

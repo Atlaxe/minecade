@@ -67,7 +67,7 @@ import { StarField } from "./stars.ts";
 import { boardOverview } from "./board-view.ts";
 import { DICE, DICE_PROBLEMS, STANDARD, STANDARD_DIE, burstParticle, modelIndex, rollDie, type DieDef, type RollOutcome } from "./dice.ts";
 import { Counts } from "./counts.ts";
-import { eventCue, playCue, stopMusic } from "./sounds.ts";
+import { clearCamera, eventCue, playCue, setFree, stopMusic } from "./sounds.ts";
 import { ITEMS, type ItemDef } from "./dice-items.ts";
 import { ITEM_PROBLEMS } from "./items.ts";
 import { CURSED_DIE } from "./item-play.ts";
@@ -2089,7 +2089,7 @@ export class BlockPartySpike extends Minigame<Config> {
   private setJumpMode(player: Player, mode: JumpMode): void {
     const tests = this.testsOf(player);
     unlock(player);
-    player.camera.clear();
+    clearCamera(player);
     tests.jumpMode = mode;
     // Nothing locked hands the keys back to the game (keepControls), which sets them again.
     tests.controls = undefined;
@@ -2100,7 +2100,7 @@ export class BlockPartySpike extends Minigame<Config> {
     if (mode === "camera") {
       const at = player.location;
       const yaw = (player.getRotation().y * Math.PI) / 180;
-      player.camera.setCamera("minecraft:free", { location: { x: at.x - Math.sin(yaw) * 4, y: at.y + 1.8, z: at.z + Math.cos(yaw) * 4 }, facingLocation: { x: at.x, y: at.y + 1, z: at.z } });
+      setFree(player, { location: { x: at.x - Math.sin(yaw) * 4, y: at.y + 1.8, z: at.z + Math.cos(yaw) * 4 }, facingLocation: { x: at.x, y: at.y + 1, z: at.z } });
     }
     this.tell(player, `Jump test: ${JUMP_MODES.find((m) => m.id === mode)?.label}. Jump, and the chat says what came through. Pick Nothing locked to give the game your keys back.`);
   }
@@ -2481,7 +2481,7 @@ export class BlockPartySpike extends Minigame<Config> {
     for (const player of world.getAllPlayers()) {
       unlock(player);
       try {
-        player.camera.clear();
+        clearCamera(player);
         player.onScreenDisplay.setHudVisibility(HudVisibility.Reset, HIDDEN_HUD);
       } catch {
         // gone

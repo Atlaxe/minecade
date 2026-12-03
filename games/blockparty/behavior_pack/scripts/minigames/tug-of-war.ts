@@ -12,6 +12,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { botJump, botOdds, botWait, everyTick, now, onPlan, sideMap, spawnIn } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { setFree } from "../sounds.ts";
 
 /** How much of the gap to its target the flag closes each tick (it slides). */
 const SLIDE = 0.25;
@@ -64,7 +65,7 @@ export const TUG_OF_WAR: MinigameDef = {
     for (const who of sides.flat()) {
       play.freeze(who, total + 200);
       try {
-        who.player?.camera.setCamera("minecraft:free", { location: view, rotation: { x: view.pitch ?? 15, y: view.yaw ?? 0 } });
+        setFree(who.player, { location: view, rotation: { x: view.pitch ?? 15, y: view.yaw ?? 0 } });
       } catch {
         // gone
       }

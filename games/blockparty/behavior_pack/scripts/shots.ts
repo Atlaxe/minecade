@@ -7,6 +7,7 @@
 import { CameraShakeType, CatmullRomSpline, EasingType, LinearSpline, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, type Scope } from "@minecade/minigame-core";
 import type { Vec3 } from "./board.ts";
+import { setFree, clearCamera } from "./sounds.ts";
 
 export interface ShotsHost {
   watchers: () => Player[];
@@ -120,11 +121,11 @@ export class Shots {
         return;
       case "eases": {
         const spots = ring(24, 12, EASES.length + 1);
-        each((player) => player.camera.setCamera("minecraft:free", { location: spots[0], facingLocation: center }));
+        each((player) => setFree(player, { location: spots[0], facingLocation: center }));
         for (let i = 0; i < EASES.length; i++) {
           if (!(await wait(10))) return;
           this.host.say(`Ease ${i + 1} of ${EASES.length}: ${EASES[i]} (2 s)`);
-          each((player) => player.camera.setCamera("minecraft:free", { location: spots[i + 1], facingLocation: center, easeOptions: { easeTime: 2, easeType: EASES[i] } }));
+          each((player) => setFree(player, { location: spots[i + 1], facingLocation: center, easeOptions: { easeTime: 2, easeType: EASES[i] } }));
           if (!(await wait(40))) return;
         }
         await wait(20);
@@ -140,7 +141,7 @@ export class Shots {
         const yaws = unwrap(points.map((point) => yawFacing(point, center)));
         const rotationKeyFrames = points.map((point, i) => ({ timeSeconds: (i / (points.length - 1)) * seconds, rotation: { x: pitchFacing(point, center), y: yaws[i], z: 0 } }));
         each((player) => {
-          player.camera.setCamera("minecraft:free", { location: points[0], facingLocation: center });
+          setFree(player, { location: points[0], facingLocation: center });
           player.camera.playAnimation(spline, {
             totalTimeSeconds: seconds,
             animation: { progressKeyFrames: [{ alpha: 0, timeSeconds: 0 }, { alpha: 1, timeSeconds: seconds, easingFunc: EasingType.InOutSine }], rotationKeyFrames },
@@ -155,7 +156,7 @@ export class Shots {
           const piece = this.host.pieceOf(player).location;
           const yaw = (this.host.pieceOf(player).getRotation().y * Math.PI) / 180;
           const front = { x: piece.x - Math.sin(yaw) * 3, y: piece.y + 1.6, z: piece.z + Math.cos(yaw) * 3 };
-          player.camera.setCamera("minecraft:free", { location: front, facingLocation: { x: piece.x, y: piece.y + 1.3, z: piece.z }, easeOptions: { easeTime: 1, easeType: EasingType.InOutSine } });
+          setFree(player, { location: front, facingLocation: { x: piece.x, y: piece.y + 1.3, z: piece.z }, easeOptions: { easeTime: 1, easeType: EasingType.InOutSine } });
         });
         // No titles in Block Party: the test says it in chat.
         this.host.say("Your own shot: each player sees their own piece from the front.");
@@ -172,17 +173,17 @@ export class Shots {
       case "cuts": {
         const high = { x: mx, y: my + 34, z: mz - 26 };
         const low = { x: mx - 6, y: my + 0.6, z: mz - 16 };
-        each((player) => player.camera.setCamera("minecraft:free", { location: high, facingLocation: center }));
+        each((player) => setFree(player, { location: high, facingLocation: center }));
         this.host.say("Cut: board overview, high.");
         if (!(await wait(40))) return;
-        each((player) => player.camera.setCamera("minecraft:free", { location: low, facingLocation: { x: mx, y: my + 3, z: mz } }));
+        each((player) => setFree(player, { location: low, facingLocation: { x: mx, y: my + 3, z: mz } }));
         this.host.say("Cut: low angle.");
         if (!(await wait(40))) return;
         each((player) => player.camera.fade({ fadeTime: { fadeInTime: 0.3, holdTime: 0.3, fadeOutTime: 0.3 }, fadeColor: { red: 0, green: 0, blue: 0 } }));
         if (!(await wait(8))) return;
         each((player) => {
           const piece = this.host.pieceOf(player).location;
-          player.camera.setCamera("minecraft:free", { location: { x: piece.x + 2.5, y: piece.y + 1.7, z: piece.z + 2.5 }, facingLocation: { x: piece.x, y: piece.y + 1.4, z: piece.z } });
+          setFree(player, { location: { x: piece.x + 2.5, y: piece.y + 1.7, z: piece.z + 2.5 }, facingLocation: { x: piece.x, y: piece.y + 1.4, z: piece.z } });
         });
         this.host.say("Fade, then a close-up of each player's piece.");
         await wait(50);
@@ -203,13 +204,13 @@ export class Shots {
           const uz = (to.z - from.z) / d;
           return { x: from.x - ux * 2.2 - uz * 0.8, y: from.y + height, z: from.z - uz * 2.2 + ux * 0.8 };
         };
-        each((player) => player.camera.setCamera("minecraft:free", { location: shoulder(a, b, 2.1), facingLocation: { x: b.x, y: b.y + 0.6, z: b.z } }));
+        each((player) => setFree(player, { location: shoulder(a, b, 2.1), facingLocation: { x: b.x, y: b.y + 0.6, z: b.z } }));
         this.host.say(`Over ${by.name}'s shoulder, at Chris.`);
         if (!(await wait(50))) return;
-        each((player) => player.camera.setCamera("minecraft:free", { location: shoulder(b, a, 1.2), facingLocation: { x: a.x, y: a.y + 1.5, z: a.z } }));
+        each((player) => setFree(player, { location: shoulder(b, a, 1.2), facingLocation: { x: a.x, y: a.y + 1.5, z: a.z } }));
         this.host.say(`Reverse: from behind Chris, at ${by.name}.`);
         if (!(await wait(50))) return;
-        each((player) => player.camera.setCamera("minecraft:free", { location: shoulder(a, b, 2.1), facingLocation: { x: b.x, y: b.y + 0.6, z: b.z }, easeOptions: { easeTime: 0.8, easeType: EasingType.InOutSine } }));
+        each((player) => setFree(player, { location: shoulder(a, b, 2.1), facingLocation: { x: b.x, y: b.y + 0.6, z: b.z }, easeOptions: { easeTime: 0.8, easeType: EasingType.InOutSine } }));
         await wait(40);
         return;
       }
@@ -226,7 +227,7 @@ export class Shots {
         const yaws = unwrap(points.map((point) => yawFacing(point, around)));
         const rotationKeyFrames = points.map((point, i) => ({ timeSeconds: (i / 8) * seconds, rotation: { x: pitchFacing(point, around), y: yaws[i], z: 0 } }));
         each((player) => {
-          player.camera.setCamera("minecraft:free", { location: points[0], facingLocation: around });
+          setFree(player, { location: points[0], facingLocation: around });
           player.camera.playAnimation(spline, { totalTimeSeconds: seconds, animation: { progressKeyFrames: [{ alpha: 0, timeSeconds: 0 }, { alpha: 1, timeSeconds: seconds }], rotationKeyFrames } });
         });
         this.host.say(`Orbit around ${by.name}'s piece, ${seconds} s.`);
@@ -236,7 +237,7 @@ export class Shots {
       case "shake": {
         const piece = this.host.pieceOf(by).location;
         each((player) => {
-          player.camera.setCamera("minecraft:free", { location: { x: piece.x + 1.5, y: piece.y + 0.3, z: piece.z + 1.5 }, facingLocation: { x: piece.x, y: piece.y + 2.6, z: piece.z } });
+          setFree(player, { location: { x: piece.x + 1.5, y: piece.y + 0.3, z: piece.z + 1.5 }, facingLocation: { x: piece.x, y: piece.y + 2.6, z: piece.z } });
           player.camera.addShake({ duration: 2, intensity: 0.4, type: CameraShakeType.Rotational });
         });
         this.host.say("Low and looming, with a rotational shake (2 s).");
@@ -249,7 +250,7 @@ export class Shots {
   private clearAll(): void {
     for (const player of this.host.watchers()) {
       try {
-        player.camera.clear();
+        clearCamera(player);
       } catch {
         // gone
       }

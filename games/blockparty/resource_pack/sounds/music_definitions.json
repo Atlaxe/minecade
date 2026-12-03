@@ -1,0 +1,10 @@
+{
+  "menu": { "event_name": "music.menu", "min_delay": 99999, "max_delay": 99999 },
+  "game": { "event_name": "music.game", "min_delay": 99999, "max_delay": 99999 },
+  "game_creative": { "event_name": "music.game.creative", "min_delay": 99999, "max_delay": 99999 },
+  "creative": { "event_name": "music.game.creative", "min_delay": 99999, "max_delay": 99999 },
+  "credits": { "event_name": "music.game.credits", "min_delay": 99999, "max_delay": 99999 },
+  "nether": { "event_name": "music.game.nether", "min_delay": 99999, "max_delay": 99999 },
+  "end": { "event_name": "music.game.end", "min_delay": 99999, "max_delay": 99999 },
+  "water": { "event_name": "music.game.water", "min_delay": 99999, "max_delay": 99999 }
+}
