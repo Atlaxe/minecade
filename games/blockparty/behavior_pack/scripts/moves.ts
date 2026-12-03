@@ -17,6 +17,10 @@ import { NPC_ANIMATION } from "./npcs.ts";
 export const PLAYER_ANIMATION = "blockparty.player";
 /** The animation that ends a held one (it plays nothing). */
 const REST = "animation.blockparty.rest";
+/** The tears a crying player or bot sheds (resource_pack/particles/tear.json), and the ticks between them. */
+const TEAR = "blockparty:tear";
+const TEAR_GAP = 4;
+const CRY_CLIP = "animation.blockparty.player.sad.cry";
 /** The Allay's Star: the model, its turning, its fall, and how long it's there. */
 const STAR = "blockparty:star";
 const STAR_TURNING = "blockparty:turning";
@@ -77,13 +81,16 @@ export class Moves {
     const ticks = Math.max(1, Math.round(clip.seconds * 20));
     this.held.delete(body.id);
     if (!hold) {
-      this.playing.set(body.id, { set, until: now + ticks });
+      const entry = { set, until: now + ticks };
+      this.playing.set(body.id, entry);
+      if (clip.name === CRY_CLIP) this.cry(body, () => this.playing.get(body.id) === entry && system.currentTick < entry.until);
       return ticks;
     }
     const serial = ++this.serial;
     this.held.set(body.id, serial);
     this.playing.set(body.id, { set, until: Infinity });
     const still = () => body.isValid && this.held.get(body.id) === serial;
+    if (clip.name === CRY_CLIP) this.cry(body, still);
     const pose = holdOf(CLIPS, clip);
     if (pose) {
       const at = Math.max(1, Math.round((clip.holdAt ?? clip.seconds) * 20));
@@ -97,6 +104,24 @@ export class Moves {
       this.deps.scope.timeout(again, ticks);
     }
     return ticks;
+  }
+
+  /** Tears from a body's eyes every few ticks while `going` says it's still crying. */
+  private cry(body: Entity, going: () => boolean): void {
+    const step = () => {
+      if (!body.isValid || !going()) return;
+      try {
+        // The head hangs forward and low in the crouch: tears start there, in front of the face.
+        const at = body.location;
+        const look = body.getViewDirection();
+        const flat = Math.hypot(look.x, look.z) || 1;
+        body.dimension.spawnParticle(TEAR, { x: at.x + (look.x / flat) * 0.45, y: at.y + 1.15, z: at.z + (look.z / flat) * 0.45 });
+      } catch {
+        // unloaded
+      }
+      this.deps.scope.timeout(step, TEAR_GAP);
+    };
+    step();
   }
 
   /** Lets a body go from a held pose (player, hold): back to resting, nothing playing. */

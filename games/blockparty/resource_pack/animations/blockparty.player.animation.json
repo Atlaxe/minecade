@@ -150,32 +150,34 @@
     "animation.blockparty.player.sad.cry": {
       "animation_length": 2.8,
       "bones": {
-        "body": {
+        "waist": {
           "rotation": {
             "0.0": { "post": [0, 0, 0], "lerp_mode": "catmullrom" },
-            "0.35": { "post": [26, 0, 0], "lerp_mode": "catmullrom" },
-            "0.55": { "post": [20, 0, 0], "lerp_mode": "catmullrom" },
-            "0.75": { "post": [27, 0, 0], "lerp_mode": "catmullrom" },
-            "0.95": { "post": [20, 0, 0], "lerp_mode": "catmullrom" },
-            "1.15": { "post": [27, 0, 0], "lerp_mode": "catmullrom" },
-            "1.35": { "post": [20, 0, 0], "lerp_mode": "catmullrom" },
-            "1.55": { "post": [27, 0, 0], "lerp_mode": "catmullrom" },
-            "1.75": { "post": [20, 0, 0], "lerp_mode": "catmullrom" },
-            "1.95": { "post": [27, 0, 0], "lerp_mode": "catmullrom" },
-            "2.3": { "post": [24, 0, 0], "lerp_mode": "catmullrom" },
+            "0.35": { "post": [36, 0, 0], "lerp_mode": "catmullrom" },
+            "0.55": { "post": [31, 0, 0], "lerp_mode": "catmullrom" },
+            "0.75": { "post": [37, 0, 0], "lerp_mode": "catmullrom" },
+            "0.95": { "post": [31, 0, 0], "lerp_mode": "catmullrom" },
+            "1.15": { "post": [37, 0, 0], "lerp_mode": "catmullrom" },
+            "1.35": { "post": [31, 0, 0], "lerp_mode": "catmullrom" },
+            "1.55": { "post": [37, 0, 0], "lerp_mode": "catmullrom" },
+            "1.75": { "post": [31, 0, 0], "lerp_mode": "catmullrom" },
+            "1.95": { "post": [37, 0, 0], "lerp_mode": "catmullrom" },
+            "2.3": { "post": [34, 0, 0], "lerp_mode": "catmullrom" },
             "2.8": { "post": [0, 0, 0], "lerp_mode": "catmullrom" }
           },
           "position": {
             "0.0": [0, 0, 0],
-            "0.35": [0, 0, 0],
-            "0.55": [0, 0.6, 0],
-            "0.75": [0, 0, 0],
-            "0.95": [0, 0.6, 0],
-            "1.15": [0, 0, 0],
-            "1.35": [0, 0.6, 0],
-            "1.55": [0, 0, 0],
-            "1.75": [0, 0.6, 0],
-            "1.95": [0, 0, 0]
+            "0.35": [0, -4.5, 0],
+            "0.55": [0, -2.8, 0],
+            "0.75": [0, -4.5, 0],
+            "0.95": [0, -2.8, 0],
+            "1.15": [0, -4.5, 0],
+            "1.35": [0, -2.8, 0],
+            "1.55": [0, -4.5, 0],
+            "1.75": [0, -2.8, 0],
+            "1.95": [0, -4.5, 0],
+            "2.3": [0, -4.5, 0],
+            "2.8": [0, 0, 0]
           }
         },
         "head": {
@@ -653,9 +655,19 @@
     },
     "animation.blockparty.player.sad.cry.hold": {
       "loop": true,
+      "animation_length": 0.4,
       "bones": {
-        "body": {
-          "rotation": [25.7, 0, 0]
+        "waist": {
+          "rotation": {
+            "0.0": { "post": [37, 0, 0], "lerp_mode": "catmullrom" },
+            "0.2": { "post": [31, 0, 0], "lerp_mode": "catmullrom" },
+            "0.4": { "post": [37, 0, 0], "lerp_mode": "catmullrom" }
+          },
+          "position": {
+            "0.0": [0, -4.5, 0],
+            "0.2": [0, -2.8, 0],
+            "0.4": [0, -4.5, 0]
+          }
         },
         "head": {
           "rotation": [18, 0, 0]
