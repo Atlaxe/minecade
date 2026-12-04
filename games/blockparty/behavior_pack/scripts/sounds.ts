@@ -44,13 +44,21 @@ export function hasCue(key: string): boolean {
 
 // Where each player's free camera sits. Sounds play there, not at the player, who may be far from the
 // camera (the board view, a cutscene on an NPC): the listener is the camera.
-const cameras = new Map<string, Vector3>();
+// `from` is where the camera was before an ease: a sound made while it eases is heard from there.
+const cameras = new Map<string, { at: Vector3; from?: Vector3; until: number }>();
 
 /** `player.camera.setCamera("minecraft:free", options)`, remembering where the camera is for sounds. */
-export function setFree<T extends { location?: Vector3 }>(player: Player | undefined, options: T): void {
+export function setFree<T extends { location?: Vector3; easeOptions?: { easeTime?: number } }>(player: Player | undefined, options: T): void {
   if (!player) return;
+  const before = hearAt(player);
   (player.camera as unknown as { setCamera(preset: string, options: T): void }).setCamera("minecraft:free", options);
-  if (options.location) cameras.set(player.id, { x: options.location.x, y: options.location.y, z: options.location.z });
+  if (!options.location) return;
+  const ease = options.easeOptions?.easeTime ?? 0;
+  cameras.set(player.id, {
+    at: { x: options.location.x, y: options.location.y, z: options.location.z },
+    from: ease > 0 ? before : undefined,
+    until: system.currentTick + Math.round(ease * 20),
+  });
 }
 
 /** `player.camera.clear()`: sounds play at the player again. */
@@ -59,7 +67,22 @@ export function clearCamera(player: Player): void {
   player.camera.clear();
 }
 
-const hearAt = (player: Player) => cameras.get(player.id);
+function hearAt(player: Player): Vector3 | undefined {
+  const camera = cameras.get(player.id);
+  if (!camera) return undefined;
+  return system.currentTick < camera.until ? camera.from : camera.at;
+}
+
+/** Plays a sound that isn't one of the cues (the user's sound map) to everyone, at their cameras. */
+export function playRaw(sound: string, volume = 1, pitch = 1): void {
+  for (const player of world.getAllPlayers()) {
+    try {
+      player.playSound(sound, { volume, pitch, location: hearAt(player) });
+    } catch {
+      // gone
+    }
+  }
+}
 
 /** One of a cue's sounds, at random; undefined when it has none. */
 export function pickCue(key: string, random: () => number = Math.random): CuePlay | undefined {
@@ -94,6 +117,8 @@ const DISC_SECONDS: Readonly<Record<string, number>> = {
   cat: 185, chirp: 185, far: 174, lava_chicken: 135, mall: 197, otherside: 195, stal: 150, wait: 238, ward: 251,
 };
 const DEFAULT_SECONDS = 180;
+/** Music volume multiplier: a sound's range grows with its volume, and it doesn't follow the camera. */
+const MUSIC_RANGE = 6;
 /** Rounds of a shuffled music cue that are queued at once. */
 const SHUFFLE_ROUNDS = 6;
 /** The music cue playing now, so asking for it again doesn't restart it. */
@@ -134,7 +159,8 @@ export function playMusic(id: string, random: () => number = Math.random): void 
     heard = play.sound;
     for (const player of world.getAllPlayers()) {
       try {
-        player.playSound(play.sound, { volume: play.volume, pitch: play.pitch, location: hearAt(player) });
+        // Loud, for range: the camera can wander far from where the track began (a cutscene, a move to the arena).
+        player.playSound(play.sound, { volume: play.volume * MUSIC_RANGE, pitch: play.pitch, location: hearAt(player) });
       } catch {
         // gone, or a track this client hasn't got
       }

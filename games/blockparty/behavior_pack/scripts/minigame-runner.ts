@@ -48,7 +48,7 @@ import { line } from "./lines.ts";
 import { podiumLayout, podiumOrder, podiumPlaces, standInPodium, type PodiumLayout } from "./minigame-podium.ts";
 import { forcedOutcome, pickName, spinStart, wheelOf, type Format } from "./minigame-rules.ts";
 import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-codes.ts";
-import { clearCamera as forgetCamera, eventCue, playCue, playMusic, setFree } from "./sounds.ts";
+import { clearCamera as forgetCamera, eventCue, playCue, playMusic, playRaw, setFree } from "./sounds.ts";
 import { ARENAS, TILED } from "./minigames/arenas.ts";
 import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
 
@@ -523,6 +523,7 @@ export class MinigameRunner {
       // The way in backwards: the camera rises over the arena, the stars come over it, and the board's
       // camera comes down into the board view as they go.
       this.rulesCamera(watching, field, "rise");
+      playRaw("portal.travel", 0.5);
       await this.host.scope.wait(STARS_AFTER);
       await this.host.behindStars(async () => {
         this.podiumUp = false;
@@ -824,7 +825,7 @@ export class MinigameRunner {
   /** Someone's ready (or, with 0, just the count again): the tutorial's Ready strip shows it. */
   private ready(add = 1): void {
     this.readyCount += add;
-    if (add > 0) playCue(eventCue("vote.ready"));
+    if (add > 0) playRaw("random.click", 0.8, 1.2);
     const up = this.tutorialUp;
     if (!up) return;
     const waiting = this.waiting;
