@@ -1366,9 +1366,12 @@ export class BlockPartySpike extends Minigame<Config> {
    */
   private keepFade(): void {
     if (!this.loop?.active) return;
-    // Board's view shows everyone (the user, 2026-11-18).
-    const turn = this.runner.active || this.boardViewing ? undefined : this.loop.whoseTurn;
-    this.fade.update([...world.getAllPlayers().map(whoOf), ...this.bots.all()], turn, this.loop.featured);
+    // Everyone shows on the board at all times (the user, 2026-12-04), but those sharing the turn
+    // player's space in a one-on-one scene (a shop, the Witch, the Warden), who fade out of its shot.
+    const seats = [...world.getAllPlayers().map(whoOf), ...this.bots.all()];
+    const crowd = this.loop.soloCrowd;
+    const turn = this.runner.active || this.boardViewing || !crowd ? undefined : this.loop.whoseTurn;
+    this.fade.update(seats, turn, [...this.loop.featured, ...seats.map((who) => who.key).filter((key) => !crowd?.includes(key))]);
   }
 
   /**

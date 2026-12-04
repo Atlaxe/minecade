@@ -233,6 +233,8 @@ export class BoardLoop {
   private battleNext = false;
   /** The turn going on: an item used, a totem's die, a bonus roll. */
   private turnNow: TurnState | undefined;
+  /** The space of a one-on-one scene going on (the Shop, the Witch, the Warden, the Trader): the others on it fade (fade.ts). */
+  private soloSpace: number | undefined;
   /** Seats the turn's scene is about besides the player whose turn it is (they don't fade: fade.ts). */
   private readonly featuring = new Set<string>();
   /** Each seat's coins and Stars as watchMoods last saw them, and the coins each has spent of its own accord since. */
@@ -279,6 +281,23 @@ export class BoardLoop {
   /** The seats the turn's scene is about (a rival an item picked, Chance Time's leader): they stay in sight. */
   get featured(): string[] {
     return [...this.featuring];
+  }
+
+  /** The seats that fade now: those on the space of a one-on-one scene, none while there isn't one. */
+  get soloCrowd(): string[] | undefined {
+    const at = this.soloSpace;
+    if (at === undefined) return undefined;
+    return this.here().filter((who) => this.host.pieces.spaceOf(who.body) === at).map((who) => who.key);
+  }
+
+  /** Runs a one-on-one scene for `who`: others on their space fade till it's over. */
+  private async solo(who: Who, scene: () => Promise<void>): Promise<void> {
+    this.soloSpace = this.host.pieces.spaceOf(who.body);
+    try {
+      await scene();
+    } finally {
+      this.soloSpace = undefined;
+    }
   }
 
   /** Keeps `seats` in sight for the rest of the scene (until unfeature). */
@@ -1227,7 +1246,7 @@ export class BoardLoop {
         at = here;
         if (stopped) break;
         if (this.stars.includes(at)) await this.offerStar(who, at);
-        if (this.spacePlay.traderSpace === at) await this.spacePlay.trader(who);
+        if (this.spacePlay.traderSpace === at) await this.solo(who, () => this.spacePlay.trader(who));
       }
       return walked;
     } finally {
@@ -1366,9 +1385,9 @@ export class BoardLoop {
     try {
       if (space.type === "versus") await this.versus(who);
       else if (space.type === "item") await this.spacePlay.itemSpace(who);
-      else if (space.type === "shop") await this.spacePlay.shop(who);
-      else if (space.type === "chance") await this.spacePlay.chance(who);
-      else if (space.type === "warden") await this.spacePlay.warden(who);
+      else if (space.type === "shop") await this.solo(who, () => this.spacePlay.shop(who));
+      else if (space.type === "chance") await this.solo(who, () => this.spacePlay.chance(who));
+      else if (space.type === "warden") await this.solo(who, () => this.spacePlay.warden(who));
       else if (space.type === "happening") await this.spacePlay.happening(who);
     } catch (error) {
       log.warn(`blockparty: ${who.name}'s ${space.type} space failed: ${describeError(error)}`);
