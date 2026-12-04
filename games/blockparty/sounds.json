@@ -497,8 +497,8 @@
     ],
     "event:results.open": [
       {
-        "sound": "random.toast",
-        "volume": 0.8,
+        "sound": "random.levelup",
+        "volume": 1,
         "pitch": 1,
         "delay": 0
       }

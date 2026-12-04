@@ -42,9 +42,15 @@ export function hasCue(key: string): boolean {
   return (cueOf(key)?.length ?? 0) > 0;
 }
 
-// Where each player's free camera sits. Sounds play there, not at the player, who may be far from the
-// camera (the board view, a cutscene on an NPC): the listener is the camera.
+// Where each player's free camera sits, kept in case sounds are ever placed there (SOUND_AT).
 // `from` is where the camera was before an ease: a sound made while it eases is heard from there.
+// The game heard the cues at the camera for a while, and the steps over markers and much else went
+// quiet: the listener stays at the player's own body under a free camera, so a sound placed at a
+// far or fast camera is out of range (a 0.4 step is audible for about 6 blocks). With no location a
+// sound plays at the player, full volume wherever the camera is, so that is the default.
+// shortcut: the choice is one constant for every cue and the music; set "camera" if a client turns
+// out to listen from its camera.
+const SOUND_AT: "player" | "camera" = "player";
 const cameras = new Map<string, { at: Vector3; from?: Vector3; until: number }>();
 
 /** `player.camera.setCamera("minecraft:free", options)`, remembering where the camera is for sounds. */
@@ -68,6 +74,7 @@ export function clearCamera(player: Player): void {
 }
 
 function hearAt(player: Player): Vector3 | undefined {
+  if (SOUND_AT === "player") return undefined;
   const camera = cameras.get(player.id);
   if (!camera) return undefined;
   return system.currentTick < camera.until ? camera.from : camera.at;
@@ -117,8 +124,11 @@ const DISC_SECONDS: Readonly<Record<string, number>> = {
   cat: 185, chirp: 185, far: 174, lava_chicken: 135, mall: 197, otherside: 195, stal: 150, wait: 238, ward: 251,
 };
 const DEFAULT_SECONDS = 180;
-/** Music volume multiplier: a sound's range grows with its volume, and it doesn't follow the camera. */
-const MUSIC_RANGE = 6;
+/**
+ * Music volume multiplier: a sound's range grows with its volume, and a playing sound can't be moved, so
+ * the music is made loud enough to reach wherever the player or camera goes (about 450 blocks).
+ */
+const MUSIC_RANGE = 40;
 /** Rounds of a shuffled music cue that are queued at once. */
 const SHUFFLE_ROUNDS = 6;
 /** The music cue playing now, so asking for it again doesn't restart it. */
@@ -159,7 +169,7 @@ export function playMusic(id: string, random: () => number = Math.random): void 
     heard = play.sound;
     for (const player of world.getAllPlayers()) {
       try {
-        // Loud, for range: the camera can wander far from where the track began (a cutscene, a move to the arena).
+        // Loud, for range: the player and camera wander far from where the track began (a long walk, a cutscene, the arena).
         player.playSound(play.sound, { volume: play.volume * MUSIC_RANGE, pitch: play.pitch, location: hearAt(player) });
       } catch {
         // gone, or a track this client hasn't got
