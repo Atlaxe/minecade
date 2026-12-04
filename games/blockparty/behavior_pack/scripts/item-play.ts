@@ -1,8 +1,8 @@
 // Block Party's items in play (docs/plans/block-party.md, "Items" and "Dice"; pass 7): a seat uses
 // one item a turn before its roll (from the board menu's item panel, or a bot's pick), picks a rival
 // in the dialogue box where the item needs one, and the item's NPC comes to do it:
-//   - Stone Totem and Golden Totem: an extra die this roll (the Golden one's counts double), which is
-//     the turn's movement boost, so only the standard die can be rolled with it.
+//   - Stone Totem and Golden Totem: a second roll after the first walk (the Golden one's counts double),
+//     which is the turn's movement boost, so only the standard die can be rolled with it.
 //   - Ender Pearl: the Enderman swaps the user's piece with a rival's.
 //   - Cursed Totem: a rival's next roll is halved, rounded up.
 //   - Dueling Glove: a duel with a rival for 10 coins (doubled in the last rounds), with bets.
@@ -19,7 +19,7 @@
 // a prize (the Warden's Silenced takes it; full hands pick what to drop), and handing a rival the
 // Cursed Die. Everything said is the user's lines (lines.ts).
 import type { Entity } from "@minecraft/server";
-import { STANDARD, STANDARD_DIE, dieOf, rollDie, type RollOutcome } from "./dice.ts";
+import { STANDARD_DIE, dieOf, type RollOutcome } from "./dice.ts";
 import { ITEMS, type ItemId } from "./dice-items.ts";
 import type { BoardLoop, LoopHost } from "./board-loop.ts";
 import { count } from "./board-rules.ts";
@@ -374,8 +374,8 @@ export class ItemPlay {
 
   /**
    * What the turn does to a roll (before the dice file's faces): a special die from their hands is
-   * used up, a curse's forced die is gone, a totem's extra die is added (doubled for the Golden
-   * Totem), and a Cursed Totem halves the total, rounded up. Changes `rolled.move`.
+   * used up, a curse's forced die is gone, and a Cursed Totem halves the total, rounded up. Changes
+   * `rolled.move`. (A totem's extra die is a second roll after the first walk: board-loop playTurn.)
    */
   async afterRoll(who: Who, rolled: RollOutcome): Promise<void> {
     const seat = this.loop.seatOf(who.key);
@@ -387,14 +387,6 @@ export class ItemPlay {
       if (forced === CURSED_DIE && seat.effects.cursedDie) seat.effects.cursedDie = false;
       else seat.effects.slow = false;
     } else if (rolled.die.id !== STANDARD_DIE) take(seat.hands, { kind: "die", id: rolled.die.id });
-    if (turn?.key === who.key && turn.boost) {
-      const extra = rollDie(STANDARD, this.host.random).move;
-      const added = turn.boost === "golden" ? extra * 2 : extra;
-      rolled.move += added;
-      // The number over their head grows to the new total (no words: the user reads the number, 2026-11-18).
-      this.host.count?.(who, rolled.move);
-      await this.host.scope.wait(30);
-    }
     if (seat.effects.halved) {
       seat.effects.halved = false;
       rolled.move = Math.ceil(rolled.move / 2);

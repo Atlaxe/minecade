@@ -355,7 +355,7 @@ describe("Block Party's items", () => {
     return { f, used };
   };
 
-  it("adds a totem's extra die to the roll, the Golden one's doubled, and spends Items for the turn", async () => {
+  it("sets a totem's boost (a second roll after the walk, the Golden one's doubled) and spends Items for the turn", async () => {
     const { f, used } = await useOn("golden_totem");
     expect(used).toBe(true);
     expect(f.turn.boost).toBe("golden");
@@ -363,8 +363,7 @@ describe("Block Party's items", () => {
     expect(f.seats.get("alex")!.hands.items).toEqual([]);
     const rolled = { die: STANDARD, faces: [2], move: 3 };
     await f.items.afterRoll(f.who.alex, rolled);
-    expect(rolled.move).toBeGreaterThanOrEqual(3 + 2);
-    expect((rolled.move - 3) % 2).toBe(0);
+    expect(rolled.move).toBe(3);
   });
 
   it("halves a cursed seat's next roll, rounded up, once", async () => {

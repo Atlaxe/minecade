@@ -1105,7 +1105,18 @@ export class BoardLoop {
     await this.rolledFaces(who, rolled);
     if (!who.body.isValid) return false;
     this.stats.rolled(who.key, rolled.move);
-    const walked = await this.move(who, rolled.move);
+    let walked = await this.move(who, rolled.move);
+    // A totem: the player walks first, then rolls the standard die again (the Golden Totem's counts double).
+    const boost = this.turnNow?.key === who.key ? this.turnNow.boost : undefined;
+    if (boost && who.body.isValid) {
+      this.host.stage.clear();
+      const again = await this.host.roll(who, true);
+      if (again === undefined) return this.jump !== undefined;
+      if (!who.body.isValid) return false;
+      if (boost === "golden") again.move *= 2;
+      this.stats.rolled(who.key, again.move);
+      walked += await this.move(who, again.move);
+    }
     this.steering.delete(who.key);
     if (!who.body.isValid) return false;
     // A golem that kept them where they stood (they didn't pay): no landing on the same space again.
