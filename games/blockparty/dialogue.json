@@ -547,6 +547,9 @@
     "chance.gift.passed": [
       "§b{player}§r passed §d{item}§r to §3{other}§r."
     ],
+    "warden.leaves": [
+      "The Warden sinks back into the sculk."
+    ],
     "happening.coins": [
       "§b{player}§r gets §6{coins}§r."
     ],
@@ -1064,6 +1067,45 @@
     ],
     "golem.toll.no": [
       "Not now"
+    ],
+    "explain.duel.how": [
+      "A duel is a one-on-one minigame. Just the two of you play, and everyone else watches."
+    ],
+    "explain.duel.stake": [
+      "§b{player}§r and §3{other}§r play for §6{coins}§r. Whoever loses pays the winner."
+    ],
+    "explain.duel.bets": [
+      "The rest of you can bet on the winner. Back a side and you win as much again from the bank. Back the loser and it's gone. Or don't bet at all."
+    ],
+    "explain.duel.ask": [
+      "§b{player}§r, shall I explain duels again next time?"
+    ],
+    "explain.round.how": [
+      "After every round, we all play a §vminigame§r. Winners get §6coins§r!"
+    ],
+    "explain.round.ffa": [
+      "They're usually §bfree for all§r: everyone plays on their own, and the best finish gets the most."
+    ],
+    "explain.round.ask": [
+      "§b{player}§r, should I go over this again next time?"
+    ],
+    "explain.battle.how": [
+      "This round is a §cBattle§r! It's a free for all, but with coins on the line."
+    ],
+    "explain.battle.pot": [
+      "Everyone puts §6{coins}§r in the pot. The coins go in right now!"
+    ],
+    "explain.battle.win": [
+      "Whoever wins takes the whole pot. If you tie, you split it. Lose, and your coins are gone."
+    ],
+    "explain.battle.ask": [
+      "§b{player}§r, should I explain Battles again next time?"
+    ],
+    "explain.gotit": [
+      "Got it, from now on!"
+    ],
+    "explain.remind": [
+      "Remind me again later"
     ]
   },
   "moments": {
@@ -2559,6 +2601,58 @@
     "golem.toll.no": {
       "character": "Game",
       "delivery": "Form button"
+    },
+    "explain.duel.how": {
+      "character": "Referee",
+      "delivery": "Dialogue box"
+    },
+    "explain.duel.stake": {
+      "character": "Referee",
+      "delivery": "Dialogue box"
+    },
+    "explain.duel.bets": {
+      "character": "Referee",
+      "delivery": "Dialogue box"
+    },
+    "explain.duel.ask": {
+      "character": "Referee",
+      "delivery": "Dialogue box"
+    },
+    "explain.round.how": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.round.ffa": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.round.ask": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.battle.how": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.battle.pot": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.battle.win": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.battle.ask": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.gotit": {
+      "character": "Game",
+      "delivery": "HUD"
+    },
+    "explain.remind": {
+      "character": "Game",
+      "delivery": "HUD"
     }
   },
   "characters": {
@@ -2835,6 +2929,78 @@
         {
           "who": "Speaker",
           "action": "Celebrate",
+          "when": "Start"
+        }
+      ]
+    ],
+    "explain.duel.how": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Talk",
+          "when": "Start"
+        }
+      ]
+    ],
+    "explain.duel.stake": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Talk",
+          "when": "Start"
+        }
+      ]
+    ],
+    "explain.duel.bets": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Talk",
+          "when": "Start"
+        }
+      ]
+    ],
+    "explain.round.how": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Talk",
+          "when": "Start"
+        }
+      ]
+    ],
+    "explain.round.ffa": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Talk",
+          "when": "Start"
+        }
+      ]
+    ],
+    "explain.battle.how": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Talk",
+          "when": "Start"
+        }
+      ]
+    ],
+    "explain.battle.pot": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Talk",
+          "when": "Start"
+        }
+      ]
+    ],
+    "explain.battle.win": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Talk",
           "when": "Start"
         }
       ]

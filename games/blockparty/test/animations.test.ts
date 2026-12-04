@@ -24,7 +24,7 @@ import gamePack from "../resource_pack/animations/blockparty.animation.json";
  * after it, or is skipped (and logged) until there is one.
  */
 const TOOL_ACTIONS: Record<string, string[]> = {
-  Player: ["Celebration", "Sad", "Dice roll", "Select"],
+  Player: ["Celebration", "Sad", "Dice roll", "Select", "No"],
   Chris: ["Talk", "Look at the player", "Celebrate", "Fall in"],
   Villager: ["Talk", "Nod", "Shake head"],
   Witch: ["Talk", "Drink a potion", "Laugh"],

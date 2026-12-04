@@ -45,4 +45,10 @@ describe("Block Party's lines", () => {
     expect(button("no.such.line")).toBe("no.such.line");
     expect(button("turn.rolled", { player: "Alex", roll: 4 }, () => 0)).toBe(line("turn.rolled", { player: "Alex", roll: 4 }, () => 0));
   });
+
+  it("has every line of the first-time explanations (board-loop.ts explain: ids built in code, so the scan above can't see them)", () => {
+    const ids = ["duel", "round", "battle"].flatMap((kind) => [`explain.${kind}.how`, `explain.${kind}.ask`]);
+    ids.push("explain.duel.stake", "explain.duel.bets", "explain.battle.pot", "explain.battle.win", "explain.round.ffa", "explain.gotit", "explain.remind");
+    for (const id of ids) expect(LINES[id]?.[0]?.length, id).toBeGreaterThan(0);
+  });
 });

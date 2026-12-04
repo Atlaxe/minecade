@@ -253,6 +253,22 @@
         }
       }
     },
+    "animation.blockparty.player.no.head_shake": {
+      "animation_length": 1.4,
+      "bones": {
+        "head": {
+          "rotation": {
+            "0.0": [0, 0, 0],
+            "0.2": [0, -25, 0],
+            "0.4": [0, 25, 0],
+            "0.6": [0, -25, 0],
+            "0.8": [0, 25, 0],
+            "1.0": [0, -15, 0],
+            "1.4": [0, 0, 0]
+          }
+        }
+      }
+    },
     "animation.blockparty.player.sad.stomp": {
       "animation_length": 1.8,
       "bones": {

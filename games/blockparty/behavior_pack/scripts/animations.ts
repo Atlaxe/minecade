@@ -41,7 +41,7 @@ export interface Clip {
 export const HOLD_SUFFIX = ".hold";
 
 /** The players' animation sets (the dialogue tool's "Player" actions). */
-export const PLAYER_SETS = ["Celebration", "Sad", "Dice roll", "Select"] as const;
+export const PLAYER_SETS = ["Celebration", "Sad", "Dice roll", "Select", "No"] as const;
 export type PlayerSet = (typeof PLAYER_SETS)[number];
 
 /** Whose the players' sets are, in an animation's name and in the dialogue tool's actions. */

@@ -57,7 +57,7 @@ import { beatsOf, type Pass } from "./handovers.ts";
 import type { Who } from "./bots.ts";
 import { thrown, type DieFace, type RollOutcome } from "./dice.ts";
 import { button, line, type Fills } from "./lines.ts";
-import { VERSUS_STAKE, battleBets, ffaCoins, firstDoubled, fits, formatFor, isDoubled, kindOf, minigameMoods, pairingKey, pickMinigame, pickPairs, pickSolo, splitPot, teamCoins, type Format } from "./minigame-rules.ts";
+import { BATTLE_BET, VERSUS_STAKE, battleBets, ffaCoins, firstDoubled, fits, formatFor, isDoubled, kindOf, minigameMoods, pairingKey, pickMinigame, pickPairs, pickSolo, splitPot, teamCoins, type Format } from "./minigame-rules.ts";
 import type { PlayOptions, Results, Settle } from "./minigame-runner.ts";
 import type { MinigameDef, Outcome } from "./minigames/kit.ts";
 import type { Pieces } from "./pieces.ts";
@@ -185,6 +185,18 @@ const MOOD_TICKS = 2;
 /** A hand-over (handOver): ticks a shot of a seat is up before anything flies, and ticks it stays once the last has gone or landed. */
 const HAND_OVER_LEAD = 5;
 const HAND_OVER_HOLD = 10;
+/** A bettor who bets nothing shakes their head this long (the clip is 1.4 s) before the camera moves on. */
+const NO_BET_WAIT = 30;
+
+/** The kinds of minigame that get an explanation the first time (explain). */
+type Explainer = "duel" | "round" | "battle";
+
+/** One line of an explanation, and what the scene does while it is up. */
+interface ExplainStep {
+  id: string;
+  fills?: Fills;
+  during?: () => Promise<void>;
+}
 const PLACES = ["1st", "2nd", "3rd", "4th"];
 /** Ticks a round's title stays (the round waits as long before going on), a turn's words above the hotbar, and a Star's or the end's notice. */
 const ROUND_NOTICE = 40;
@@ -231,6 +243,8 @@ export class BoardLoop {
   private doubleNext = false;
   /** Chance Time's Battle Royale: the round's minigame is a Battle. */
   private battleNext = false;
+  /** The minigame kinds Chris or the Referee needn't explain again: the table said "Got it" (explain), for this game. */
+  private readonly explained = new Set<Explainer>();
   /** The turn going on: an item used, a totem's die, a bonus roll. */
   private turnNow: TurnState | undefined;
   /** The space of a one-on-one scene going on (the Shop, the Witch, the Warden, the Trader): the others on it fade (fade.ts). */
@@ -957,11 +971,36 @@ export class BoardLoop {
    * picks it) skips them. Skipping the pre-game skips the question too.
    */
   private async wantsRules(seats: readonly Who[]): Promise<boolean> {
-    const leader = this.host.leader();
-    const asked = seats.find((who) => who.key === leader) ?? seats.find((who) => who.player !== undefined) ?? seats[0];
+    const asked = this.leaderOf(seats);
     if (!asked) return false;
     const picked = await this.host.talk("pregame.rules", { player: asked.name }, { to: asked, buttons: [button("pregame.rules.yes"), button("pregame.rules.no")], back: 1, botPick: 1 });
     return picked === 0;
+  }
+
+  /** The party leader among `seats` (the first player that isn't a bot if they aren't seated): who a table-wide question goes to. */
+  private leaderOf(seats: readonly Who[]): Who | undefined {
+    const leader = this.host.leader();
+    return seats.find((who) => who.key === leader) ?? seats.find((who) => who.player !== undefined) ?? seats[0];
+  }
+
+  /**
+   * Before a kind of minigame comes up for the first time (the user, 2026-12-04): Chris or the Referee
+   * (whoever the lines' moments say) explains how it works, a cutscene everyone can vote to skip, then
+   * `asked` picks "Got it from now on" (never again this game, for the whole table) or "Remind me
+   * later". A step's `during` is something the scene does while its line is up (a Battle's coins
+   * leaving); it plays whether or not the table has heard it.
+   */
+  private async explain(kind: Explainer, asked: Who | undefined, steps: readonly ExplainStep[]): Promise<void> {
+    if (this.explained.has(kind)) {
+      for (const step of steps) await step.during?.();
+      return;
+    }
+    await this.host.cutscene(true, async () => {
+      for (const step of steps) await Promise.all([this.host.say(step.id, step.fills ?? {}), step.during?.()]);
+      if (!asked) return;
+      const picked = await this.host.talk(`explain.${kind}.ask`, { player: asked.name }, { to: asked, buttons: [button("explain.gotit"), button("explain.remind")], back: 1, botPick: 0 });
+      if (picked === 0) this.explained.add(kind);
+    });
   }
 
   /** Chris's tutorial: the Tutorial scene's lines, in order. */
@@ -1449,6 +1488,7 @@ export class BoardLoop {
       await this.host.stage.referee(who, this.spaceOf(who));
       await this.host.say("versus.glove", duel, false, who);
     }
+    await this.explain("duel", who, [{ id: "explain.duel.how" }, { id: "explain.duel.stake", fills: duel }, { id: "explain.duel.bets" }]);
     this.host.everyone(stake > (kind === "glove" ? GLOVE_STAKE : VERSUS_STAKE) ? line("versus.start.doubled", duel) : line("versus.start", duel));
     await this.host.say("versus.faceoff", duel, false, who);
     const bets = await this.takeBets(who, rival);
@@ -1491,7 +1531,12 @@ export class BoardLoop {
     const bets: { who: Who; side: string; amount: number }[] = [];
     const bettors = this.here().filter((other) => other.key !== a.key && other.key !== b.key && (this.seats.get(other.key)?.coins ?? 0) >= BETS[0]);
     if (bettors.length > 0) await this.host.say("versus.bets.open", { player: a.name, other: b.name }, false, a);
+    // The camera is on each bettor as their options show, then stays while their coins fly off their head
+    // (or they shake their head at no bet); only then does it cut to the next (the user, 2026-12-04).
+    const { stage } = this.host;
+    const back = stage.shotNow;
     for (const bettor of bettors) {
+      stage.onSeat(bettor);
       const coins = this.seats.get(bettor.key)?.coins ?? 0;
       const options = [a, b].flatMap((side) => BETS.filter((amount) => amount <= coins).map((amount) => ({ side, amount })));
       const favorite = (this.seats.get(a.key)?.coins ?? 0) >= (this.seats.get(b.key)?.coins ?? 0) ? a : b;
@@ -1502,10 +1547,20 @@ export class BoardLoop {
         back: options.length,
         botPick,
       });
-      if (picked === undefined || picked >= options.length) continue;
+      if (picked === undefined || picked >= options.length) {
+        if (!stage.skipping) {
+          this.react(bettor.key, "No");
+          await this.host.scope.wait(NO_BET_WAIT);
+        }
+        continue;
+      }
       bets.push({ who: bettor, side: options[picked].side.key, amount: options[picked].amount });
       this.stats.risk(bettor.key);
+      // Shown only: the coins aren't taken till the duel is settled (settleBets), and a lost bet's flight isn't shown twice.
+      await this.fly(bettor, undefined, "coin", options[picked].amount);
+      await this.host.scope.wait(HAND_OVER_HOLD);
     }
+    if (bettors.length > 0 && !stage.skipping) stage.backTo(back);
     if (bets.length > 0) {
       const odds = [a, b].map((side) => `${side.name} ${bets.filter((bet) => bet.side === side.key).length}`).join(", ");
       await this.host.say("versus.bets.closed", { odds, player: a.name, other: b.name }, false, a);
@@ -1521,6 +1576,8 @@ export class BoardLoop {
       if (!seat || change === 0) continue;
       const before = seat.coins;
       seat.coins = addCoins(seat.coins, change);
+      // The coins left their head when the bet was placed (takeBets).
+      if (change < 0) this.markShown(bet.who, undefined, "coin", -change);
       this.host.everyone(line(change > 0 ? "versus.bet.won" : "versus.bet.lost", { player: bet.who.name, coins: count(Math.abs(seat.coins - before), "coin") }));
     }
     this.host.changed();
@@ -1551,6 +1608,8 @@ export class BoardLoop {
     // A die's face asked for this one to pay double (on top of the last rounds' doubling).
     const bonus = this.doubleNext;
     this.doubleNext = false;
+    // The first round's minigame: Chris tells everyone how rounds end (a Battle has its own lines, below).
+    if (!test && format !== "battle") await this.explain("round", this.leaderOf(here), [{ id: "explain.round.how" }, { id: "explain.round.ffa" }]);
     // The results start from before the Battle's pot is taken.
     const before = this.snapshot();
     // A Battle's pot: 5 coins from each, capped at what they have.
@@ -1565,11 +1624,33 @@ export class BoardLoop {
       }
       this.host.everyone(line("minigame.battle.pot", { coins: count(pot, "coin") }));
       this.host.changed();
+      await this.battleRules(here, bets);
     }
     const outcome = await this.host.playMinigame(format, def, sides, pool, [], (outcome) => this.payOut(format, def, sides, outcome, doubled, pot, bonus));
     await this.showResults(before);
     // Zombies leave those who finished in the top 2 (the winning side, in a team game), once the results have gone.
     await this.items.shakeOff(topTwo(outcome, sides));
+  }
+
+  /**
+   * Chris's Battle lines, and while he says the pot's, the camera cuts to each player in turn as their
+   * bet leaves their head (the user, 2026-12-04). The coins are already taken (minigameRound).
+   */
+  private async battleRules(here: readonly Who[], bets: ReadonlyMap<string, number>): Promise<void> {
+    const { stage } = this.host;
+    const cuts = async () => {
+      const back = stage.shotNow;
+      for (const who of here) {
+        const bet = bets.get(who.key) ?? 0;
+        if (bet <= 0 || stage.skipping || !who.body.isValid) continue;
+        stage.onSeat(who);
+        await this.host.scope.wait(HAND_OVER_LEAD);
+        await this.transfer(who, undefined, "coin", bet);
+        await this.host.scope.wait(HAND_OVER_HOLD);
+      }
+      if (!stage.skipping) stage.backTo(back);
+    };
+    await this.explain("battle", this.leaderOf(here), [{ id: "explain.battle.how" }, { id: "explain.battle.pot", fills: { coins: count(BATTLE_BET, "coin") }, during: cuts }, { id: "explain.battle.win" }]);
   }
 
   /** The sides a format plays in: each alone, the 2v2 pairs, or the 1v3 solo and the rest, rotating so everyone gets a share. */
