@@ -41,7 +41,9 @@ worktree sits next to it.
 4. **Commit on your branch,** naming your own files: `git add <files>`, never `git add -A` or
    `git add .`. Commit messages have no attribution lines.
 5. **Check** with `npm run check` in the worktree.
-6. **Merge** after each milestone part or side task:
+6. **Merge** after each milestone part or side task. Always merge your branch into `main` and push
+   when your work is done, without waiting to be asked: the user can only look at what is on `main`.
+   Later edits come in a new session, so never leave finished work parked on a branch:
    ```
    git fetch origin
    git -C ../network-<topic> rebase main     (only if main moved since you started)
