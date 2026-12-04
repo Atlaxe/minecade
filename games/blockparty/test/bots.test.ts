@@ -31,7 +31,7 @@ describe("bot skins", () => {
 
   it("has the bot's client entity list every texture, and its render controller pick texture and model in the same order", () => {
     expect(Object.entries(description.textures)).toEqual(BOT_SKINS.map((skin) => [skin.id, botSkinTexture(skin)]));
-    expect(description.geometry).toEqual({ default: "geometry.humanoid.custom", slim: "geometry.humanoid.customSlim" });
+    expect(description.geometry).toEqual({ default: "geometry.blockparty.bot", slim: "geometry.blockparty.bot_slim" });
     expect(controller.arrays?.textures?.["Array.skins"]).toEqual(BOT_SKINS.map((skin) => `Texture.${skin.id}`));
     expect(controller.arrays?.geometries?.["Array.models"]).toEqual(BOT_SKINS.map((skin) => (skin.slim ? "Geometry.slim" : "Geometry.default")));
     expect(controller.textures).toEqual(["Array.skins[v.skin]"]);

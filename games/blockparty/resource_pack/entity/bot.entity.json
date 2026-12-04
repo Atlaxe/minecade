@@ -35,8 +35,8 @@
         "developer_steve": "textures/blockparty/skins/developer_steve"
       },
       "geometry": {
-        "default": "geometry.humanoid.custom",
-        "slim": "geometry.humanoid.customSlim"
+        "default": "geometry.blockparty.bot",
+        "slim": "geometry.blockparty.bot_slim"
       },
       "render_controllers": [
         "controller.render.blockparty.bot"

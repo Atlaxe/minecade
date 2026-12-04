@@ -454,6 +454,20 @@ export function lookAngle(body: Entity, at: Vector3): number {
   }
 }
 
+/** Whether nothing solid stands between a bot's eyes and a foe's chest, as a mob needs to hit. */
+function clearBetween(play: Play, from: Entity, to: Entity): boolean {
+  try {
+    const eye = { x: from.location.x, y: from.location.y + 1.6, z: from.location.z };
+    const chest = { x: to.location.x, y: to.location.y + 1, z: to.location.z };
+    const d = { x: chest.x - eye.x, y: chest.y - eye.y, z: chest.z - eye.z };
+    const gap = Math.hypot(d.x, d.y, d.z);
+    if (gap < 0.01) return true;
+    return !play.dimension.getBlockFromRay(eye, { x: d.x / gap, y: d.y / gap, z: d.z / gap }, { maxDistance: gap, includeLiquidBlocks: false, includePassableBlocks: false });
+  } catch {
+    return true;
+  }
+}
+
 /** Ticks between a bot's hits. */
 const BOT_HIT_EVERY = 12;
 /** How close a bot gets to hit. */
@@ -468,7 +482,7 @@ export function botBrawl(play: Play, who: Who, foes: readonly Who[], strength: n
   const body = play.bodyOf(who);
   if (!body || isPlayer(body)) return undefined;
   const foe = nearestOf(play, body.location, foes.filter((one) => one.key !== who.key));
-  if (foe && foe.gap <= BOT_REACH) {
+  if (foe && foe.gap <= BOT_REACH && clearBetween(play, body, foe.body)) {
     botFace(body, foe.body.location);
     botStop(play, who);
     if (system.currentTick - (lastHit.get(who.key) ?? -999) >= botWait(play, BOT_HIT_EVERY)) {
@@ -835,7 +849,7 @@ export class Hearts {
     const body = this.play.bodyOf(who);
     if (!body || isPlayer(body)) return false;
     const foe = nearestOf(this.play, body.location, foes.filter((one) => one.key !== who.key));
-    if (!foe || foe.gap > 2.4) return false;
+    if (!foe || foe.gap > 2.4 || !clearBetween(this.play, body, foe.body)) return false;
     if (system.currentTick - (this.lastHit.get(who.key) ?? -999) < botWait(this.play, every)) return false;
     this.lastHit.set(who.key, system.currentTick);
     botFace(body, foe.body.location);

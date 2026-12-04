@@ -30,6 +30,8 @@ interface Shown {
   at: Vector3;
   shownAt: number;
   changedAt: number;
+  /** Where the body stood last tick. */
+  feet?: Vector3;
 }
 
 export interface CountsDeps {
@@ -84,8 +86,12 @@ export class Counts {
         continue;
       }
       try {
-        const going = body.getVelocity();
         const feet = body.location;
+        // Blocks moved since last tick, not getVelocity: a bot is moved by impulses (bots.ts, moveBot)
+        // and its reported velocity doesn't match how far it goes, which put the number ahead of it.
+        const was = shown.feet ?? feet;
+        const going = { x: feet.x - was.x, z: feet.z - was.z };
+        shown.feet = feet;
         const spot = overHead({ x: feet.x + going.x * LEAD, y: feet.y, z: feet.z + going.z * LEAD });
         const at = shown.at;
         const far = Math.hypot(spot.x - at.x, spot.y - at.y, spot.z - at.z) > FAR;
