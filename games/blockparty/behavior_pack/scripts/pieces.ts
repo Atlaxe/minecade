@@ -242,7 +242,7 @@ export class Pieces {
     this.state(body).off = true;
     if (!isPlayer(body)) return;
     unlock(body);
-    body.nameTag = body.name;
+    body.nameTag = "";
   }
 
   /** A player left (their place on the board is kept for a rejoin). */
@@ -484,7 +484,7 @@ export class Pieces {
     for (const player of world.getAllPlayers()) {
       unlock(player);
       try {
-        player.nameTag = player.name;
+        player.nameTag = "";
       } catch {
         // gone
       }

@@ -59,7 +59,7 @@ export function whoOf(player: Player): Who {
 
 /** A body's name: a player's gamertag, a bot's name tag. */
 export function nameOf(body: Entity): string {
-  return isPlayer(body) ? body.name : body.nameTag;
+  return isPlayer(body) ? body.name : String(body.getDynamicProperty("bpBotName") ?? "");
 }
 
 /** A bot's walk in blocks a tick: a player's (4.3 a second). */
@@ -349,7 +349,7 @@ export class Bots {
   private spawn(name: string, at: Vector3): Entity | undefined {
     try {
       const body = this.dimension.spawnEntity(BOT_ENTITY, at);
-      body.nameTag = name;
+      body.setDynamicProperty("bpBotName", name); // not nameTag: no names over heads
       const entry = this.bodies.get(name.toLowerCase());
       if (entry) {
         entry.body = body;

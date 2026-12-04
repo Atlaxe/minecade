@@ -28,7 +28,7 @@ export default defineGame({
   timeLimitSeconds: 0,
   endDelaySeconds: 3,
   lateJoin: "join",
-  nameTags: true,
+  nameTags: false,
   // Each player's portrait on the cards and the results (heads.ts): the build renders it from their
   // saved skin, and Steve's for bots from Minecraft's own.
   playerPortraits: true,
