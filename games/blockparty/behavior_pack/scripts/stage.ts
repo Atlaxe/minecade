@@ -957,6 +957,29 @@ export class Stage {
     }
   }
 
+  /**
+   * The Trader drinks an invisibility potion and vanishes (the user, 2026-12-04): when `space` is given
+   * the camera cuts to him first; he raises the potion (his drink_a_potion clip, held at the lips) with
+   * the trader's own drinking sound, then goes in a puff of smoke as traderGone does. Skipped: just gone.
+   */
+  async traderDrinks(key: string, space?: Space): Promise<void> {
+    const trader = this.get(key);
+    if (!trader || this.deps.dialogue.skipping) {
+      this.traderGone(key);
+      return;
+    }
+    if (space) {
+      this.lay(space, (way) => spaceShot(space, this.deps.spaces(), way), "Cut", PAN, space);
+      await this.deps.dialogue.wait(12);
+    }
+    this.act(key, "animation.blockparty.wandering_trader.drink_a_potion");
+    await this.deps.dialogue.wait(8);
+    if (!playCue(eventCue("npc.wandering-trader.drink"))) playSoundAt(this.deps.dimension, arr(trader.location), "mob.wanderingtrader.drink_potion");
+    await this.deps.dialogue.wait(36);
+    this.traderGone(key);
+    await this.deps.dialogue.wait(10);
+  }
+
   /** The Trader goes in a puff of smoke as he came, his llamas first (so their leads don't drop as items), and any lead that did drop near him. */
   traderGone(key: string): void {
     const trader = this.get(key);

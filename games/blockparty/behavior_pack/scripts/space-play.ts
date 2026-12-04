@@ -128,8 +128,12 @@ export class SpacePlay {
     const visit = this.visit;
     if (!visit || visit.round !== this.loop.rounds.now) return;
     this.visit = undefined;
-    this.host.stage.traderGone(TRADER);
-    await this.host.say("trader.leaves", {}, true);
+    // A cut to him, he drinks an invisibility potion and vanishes, then Chris says he's gone.
+    const space = this.host.spaces().find((one) => one.index === visit.space);
+    await this.host.cutscene(true, async () => {
+      await this.host.stage.traderDrinks(TRADER, space);
+      await this.host.say("trader.leaves", {}, true);
+    });
   }
 
   /** The Trader comes to a random Item space (none on a board without one, or where a Star is). */
@@ -186,7 +190,7 @@ export class SpacePlay {
     this.host.changed();
     await this.host.say("trader.sold", fills, false, who);
     this.visit = undefined;
-    stage.traderGone(TRADER);
+    await stage.traderDrinks(TRADER);
     await this.host.say("trader.sold-out", fills, false, who);
   }
 
