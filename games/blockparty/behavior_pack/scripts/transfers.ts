@@ -42,6 +42,8 @@ const TALLY_RISE = 0.25;
 const RISE_SECONDS = 0.35;
 /** Ticks a count stays after the last token lands. */
 const TALLY_LINGER = 24;
+/** Ticks to hold after a gain lands before the next scene (three quarters of a second). */
+const GAIN_PAUSE = 15;
 
 /** A count over a head: where it stands, its look ("+" or "-"), its number so far (0 shows nothing), and when it came and last changed. */
 interface Tally {
@@ -106,6 +108,7 @@ export class Transfers {
       },
       [outTally, inTally],
     );
+    if (isSeat(to)) await this.deps.scope.wait(GAIN_PAUSE);
   }
 
   /**
@@ -172,6 +175,7 @@ export class Transfers {
       },
       [tally],
     );
+    await this.deps.scope.wait(GAIN_PAUSE);
   }
 
   /**
