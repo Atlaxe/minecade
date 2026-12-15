@@ -1192,6 +1192,10 @@ function renderMaps() {
   // A game's minigame thumbnail map comes first, the rest in the store's order.
   const groups = maps.targets.map((target) => ({ target, list: target.maps.filter((map) => matches(target, map)).sort((a, b) => Number(b.gameThumbnail === true) - Number(a.gameThumbnail === true)) }))
     .filter((group) => group.list.length > 0);
+  // Block Party's minigames (its arenas) show as one section, after the other groups.
+  const micro = groups.filter((group) => group.target.arenaOf === "blockparty");
+  const sections = [...groups.filter((group) => !micro.includes(group)), ...(micro.length > 0 ? [{ title: "Blockparty Microgames", entries: micro.flatMap(({ target, list }) => list.map((map) => ({ target, map }))) }] : [])]
+    .map((group) => group.entries ? group : { title: group.target.name, entries: group.list.map((map) => ({ target: group.target, map })) });
   const total = maps.targets.reduce((sum, target) => sum + target.maps.length, 0);
   const shown = groups.reduce((sum, group) => sum + group.list.length, 0);
   $("maps-note").textContent = shown === total ? `${total} ${total === 1 ? "map" : "maps"}` : `${shown} of ${total} maps`;
@@ -1201,9 +1205,9 @@ function renderMaps() {
     ...(maps.broken ?? []).map((target) => el("div", { className: "callout bad map-broken" },
       el("p", {}, `${target.file} didn't load, so its maps aren't listed. Fix it, then refresh.`),
       el("pre", {}, target.error))),
-    ...groups.map(({ target, list }) => el("section", { className: "map-group" },
-      el("h2", {}, target.name, el("span", { className: "muted" }, `${list.length} ${list.length === 1 ? "map" : "maps"}`)),
-      el("div", { className: "map-grid" }, list.map((map) => mapCard(target, map))))),
+    ...sections.map(({ title, entries }) => el("section", { className: "map-group" },
+      el("h2", {}, title, el("span", { className: "muted" }, `${entries.length} ${entries.length === 1 ? "map" : "maps"}`)),
+      el("div", { className: "map-grid" }, entries.map(({ target, map }) => mapCard(target, map))))),
     // replaceChildren writes a null as the text "null", so an empty list adds nothing.
     ...(groups.length === 0 ? [el("p", { className: "map-empty" }, total === 0 ? "No maps yet. Cut one out of a world in the map editor's Select." : "No maps match. Clear the search or pick another game or status.")] : []),
   );
@@ -1218,7 +1222,7 @@ function mapCard(target, map) {
   // A minigame thumbnail map's card is the game's picture: "<game> Thumbnail", no state, never gray.
   const title = map.gameThumbnail
     ? [el("span", { className: "strong" }, thumbnailTitle(target))]
-    : [mapState(map), el("span", { className: "strong" }, map.name), el("span", { className: "mono" }, map.id)];
+    : [mapState(map), el("span", { className: "strong" }, map.name), el("span", { className: "mono" }, map.id), ...(target.arenaOf ? [el("span", { className: "muted" }, target.name)] : [])];
   const classes = ["map-card", map.gameThumbnail && "game-thumb", map.draft && !map.gameThumbnail && "draft", mapsView.picked === key && "picked"].filter(Boolean).join(" ");
   const card = el("button", { className: classes, "aria-pressed": String(mapsView.picked === key), "data-map": key },
     thumb,

@@ -39,7 +39,7 @@ export async function buildCatalog(root: string, store: MapStore, appData?: stri
         ...(store.isUnpublished(target.id, id) ? { unpublished: true } : {}),
       });
     }
-    targets.push({ id: target.id, name: target.name, ...(target.rules.maxPlayers ? { maxPlayers: target.rules.maxPlayers } : {}), maps });
+    targets.push({ id: target.id, name: target.name, ...(target.rules.maxPlayers ? { maxPlayers: target.rules.maxPlayers } : {}), ...(target.arena ? { arenaOf: target.arena.game } : {}), maps });
   }
   const worlds = client.map((world) => ({ id: worldId(world), name: world.name, maps: fromWorld.get(world.name) ?? 0 }));
   return { targets, worlds, recent: await readRecent(root), ...(broken.length > 0 ? { broken } : {}) };

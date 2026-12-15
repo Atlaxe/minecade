@@ -127,7 +127,7 @@ export interface Catalog {
    * whether it has a picture, and whether its folder has changes not on GitHub yet. A game says how
    * many players it takes.
    */
-  targets: { id: string; name: string; maxPlayers?: number; maps: CatalogMap[] }[];
+  targets: { id: string; name: string; maxPlayers?: number; /** The game id, for one of that game's arenas (a Block Party minigame). */ arenaOf?: string; maps: CatalogMap[] }[];
   /** The client's worlds: `id` is the world's folder name, and `maps` how many maps came from it. */
   worlds: { id: string; name: string; maps: number }[];
   /** What was opened lately, newest first. */
