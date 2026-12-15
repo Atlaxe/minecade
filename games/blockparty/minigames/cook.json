@@ -1,5 +1,5 @@
 {
-  "about": "Cook's Request (docs/plans/block-party-minigames.md, Cook's Request): the dishes and their recipes (in: pot for the cooking pot, crafting for a crafting table; from: what goes in the pot, chopped for the cutting board's, or what the crafting table's own recipe takes, which the recipe book and the top right line show and which animals come for), what the skillet cooks, what the cutting board chops, the crops (the block, what harvesting it gives, and its growth state when grown), what each animal gives, what the pantry chests hold and a few decoys. The starting recipes are proposed: the user's to change.",
+  "about": "Country-Side Cooking (docs/plans/block-party-minigames.md, Country-Side Cooking): the dishes and their recipes (in: pot for a cooking pot, crafting for a crafting table; from: what goes in the pot, chopped for the cutting board's, or what the crafting table's own recipe takes, which the step papers show), what a skillet cooks, what a cutting board chops, the crops (the block, what one harvest gives, its growth state when grown; column for sugar cane and kelp, cut back to the bottom block; quick for the mushrooms), what each animal gives (its spawn mark; punch: a punch kills it and gives this; hand: a use with an empty hand; bucket: a use with a bucket), what a cabinet can hold, what each crate gives, and what fishing catches. The starting recipes are proposed: the user's to change.",
   "dishes": [
     { "id": "minecraft:cake", "name": "Cake", "in": "crafting", "from": [{ "id": "minecraft:milk_bucket" }, { "id": "minecraft:milk_bucket" }, { "id": "minecraft:milk_bucket" }, { "id": "minecraft:sugar" }, { "id": "minecraft:sugar" }, { "id": "minecraft:egg" }, { "id": "minecraft:wheat" }, { "id": "minecraft:wheat" }, { "id": "minecraft:wheat" }] },
     { "id": "minecraft:rabbit_stew", "name": "Rabbit Stew", "in": "crafting", "from": [{ "id": "minecraft:cooked_rabbit" }, { "id": "minecraft:carrot" }, { "id": "minecraft:baked_potato" }, { "id": "minecraft:brown_mushroom" }, { "id": "minecraft:bowl" }] },
@@ -7,7 +7,7 @@
     { "id": "minecade:apple_pie", "name": "Apple Pie", "in": "pot", "from": [{ "id": "minecraft:apple", "chopped": true }, { "id": "minecraft:apple", "chopped": true }, { "id": "minecraft:sugar" }, { "id": "minecraft:wheat" }, { "id": "minecraft:milk_bucket" }] },
     { "id": "minecade:chocolate_pie", "name": "Chocolate Pie", "in": "pot", "from": [{ "id": "minecraft:cocoa_beans" }, { "id": "minecraft:cocoa_beans" }, { "id": "minecraft:sugar" }, { "id": "minecraft:wheat" }, { "id": "minecraft:milk_bucket" }] },
     { "id": "minecade:sweet_berry_cheesecake", "name": "Sweet Berry Cheesecake", "in": "pot", "from": [{ "id": "minecraft:sweet_berries" }, { "id": "minecraft:sweet_berries" }, { "id": "minecraft:sweet_berries" }, { "id": "minecraft:sugar" }, { "id": "minecraft:wheat" }, { "id": "minecraft:milk_bucket" }] },
-    { "id": "minecade:gleaming_salad_block", "name": "Gleaming Salad", "in": "pot", "from": [{ "id": "minecraft:glistering_melon_slice" }, { "id": "minecraft:melon_slice", "chopped": true }, { "id": "minecraft:carrot", "chopped": true }, { "id": "minecraft:bowl" }] },
+    { "id": "minecade:gleaming_salad_block", "name": "Gleaming Salad", "in": "pot", "from": [{ "id": "minecraft:beetroot" }, { "id": "minecraft:melon_slice", "chopped": true }, { "id": "minecraft:carrot", "chopped": true }, { "id": "minecraft:bowl" }] },
     { "id": "minecade:honey_glazed_ham_block", "name": "Honey Glazed Ham", "in": "pot", "from": [{ "id": "minecraft:cooked_porkchop" }, { "id": "minecraft:cooked_porkchop" }, { "id": "minecraft:honey_bottle" }, { "id": "minecraft:sweet_berries" }] },
     { "id": "minecade:roast_chicken_block", "name": "Roast Chicken", "in": "pot", "from": [{ "id": "minecraft:cooked_chicken" }, { "id": "minecraft:carrot", "chopped": true }, { "id": "minecraft:baked_potato" }, { "id": "minecraft:bread" }] },
     { "id": "minecade:shepherds_pie_block", "name": "Shepherd's Pie", "in": "pot", "from": [{ "id": "minecraft:cooked_mutton" }, { "id": "minecraft:baked_potato" }, { "id": "minecraft:carrot", "chopped": true }, { "id": "minecraft:water_bucket" }] },
@@ -33,32 +33,20 @@
     { "block": "minecraft:beetroot", "item": "minecraft:beetroot", "grown": 7 },
     { "block": "minecraft:sweet_berry_bush", "item": "minecraft:sweet_berries", "grown": 3 },
     { "block": "minecraft:pumpkin", "item": "minecraft:pumpkin" },
-    { "block": "minecraft:melon_block", "item": "minecraft:melon_slice" }
+    { "block": "minecraft:melon_block", "item": "minecraft:melon_slice" },
+    { "block": "minecraft:reeds", "item": "minecraft:sugar_cane", "column": true },
+    { "block": "minecraft:kelp", "item": "minecraft:kelp", "column": true },
+    { "block": "minecraft:brown_mushroom", "item": "minecraft:brown_mushroom", "quick": true },
+    { "block": "minecraft:red_mushroom", "item": "minecraft:red_mushroom", "quick": true }
   ],
   "animals": {
-    "minecraft:cow": "minecraft:beef",
-    "minecraft:pig": "minecraft:porkchop",
-    "minecraft:chicken": "minecraft:chicken",
-    "minecraft:sheep": "minecraft:mutton",
-    "minecraft:rabbit": "minecraft:rabbit"
+    "minecraft:cow": { "mark": "cows", "hand": "minecraft:beef", "bucket": "minecraft:milk_bucket" },
+    "minecraft:pig": { "mark": "pigs", "punch": "minecraft:porkchop" },
+    "minecraft:chicken": { "mark": "chickens", "punch": "minecraft:chicken", "hand": "minecraft:egg" },
+    "minecraft:sheep": { "mark": "sheep", "punch": "minecraft:mutton" },
+    "minecraft:rabbit": { "mark": "rabbits", "punch": "minecraft:rabbit" }
   },
-  "pantry": [
-    "minecraft:salmon",
-    "minecraft:honey_bottle",
-    "minecraft:brown_mushroom",
-    "minecraft:red_mushroom",
-    "minecraft:cocoa_beans",
-    "minecraft:kelp",
-    "minecraft:sugar",
-    "minecraft:bowl",
-    "minecraft:bucket",
-    "minecraft:glass_bottle",
-    "minecraft:glistering_melon_slice",
-    "minecraft:apple",
-    "minecraft:pumpkin",
-    "minecraft:melon_slice",
-    "minecraft:sweet_berries",
-    "minecraft:egg"
-  ],
-  "decoys": ["minecraft:rotten_flesh", "minecraft:poisonous_potato", "minecraft:spider_eye", "minecraft:stick", "minecraft:bone"]
+  "cabinets": ["minecraft:bowl", "minecraft:bucket", "minecraft:glass_bottle"],
+  "crates": { "appleCrates": "minecraft:apple", "cocoaCrates": "minecraft:cocoa_beans" },
+  "fish": ["minecraft:salmon", "minecraft:salmon", "minecraft:cod"]
 }

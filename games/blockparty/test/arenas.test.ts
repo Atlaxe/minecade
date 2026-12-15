@@ -62,9 +62,9 @@ describe("Block Party's arenas", () => {
   });
 
   it("tile the arenas played as a copy each: one player's or one team's place", () => {
-    expect(Object.keys(TILED).sort()).toEqual(["cook", "montecarlo", "parkour"]);
+    expect(Object.keys(TILED).sort()).toEqual(["montecarlo", "parkour"]);
     expect(testArenaCopies("montecarlo")).toBe(4);
-    expect(testArenaCopies("cook")).toBe(4);
+    expect(testArenaCopies("cook")).toBe(1);
     expect(testArenaCopies("parkour")).toBe(2);
     expect(testArenaCopies("carryrace")).toBe(1);
     expect(testArenaCopies("hottnt")).toBe(1);

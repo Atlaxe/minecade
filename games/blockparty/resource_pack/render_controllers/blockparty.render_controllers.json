@@ -440,6 +440,53 @@
         "Texture.decor",
         "Texture.decor_none"
       ]
+    },
+    "controller.render.blockparty.station": {
+      "arrays": {
+        "textures": {
+          "Array.shows": [
+            "Texture.default",
+            "Texture.carrot",
+            "Texture.apple",
+            "Texture.pumpkin",
+            "Texture.melon_slice",
+            "Texture.beef",
+            "Texture.cooked_beef",
+            "Texture.porkchop",
+            "Texture.cooked_porkchop",
+            "Texture.chicken",
+            "Texture.cooked_chicken",
+            "Texture.mutton",
+            "Texture.cooked_mutton",
+            "Texture.rabbit",
+            "Texture.cooked_rabbit",
+            "Texture.salmon",
+            "Texture.cooked_salmon",
+            "Texture.cod",
+            "Texture.cooked_cod",
+            "Texture.potato",
+            "Texture.baked_potato",
+            "Texture.kelp",
+            "Texture.dried_kelp",
+            "Texture.charcoal"
+          ]
+        },
+        "geometries": {
+          "Array.shapes": [
+            "Geometry.default",
+            "Geometry.plate"
+          ]
+        }
+      },
+      "geometry": "Array.shapes[q.property('blockparty:shows') > 0]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.shows[q.property('blockparty:shows')]"
+      ]
     }
   }
 }

@@ -304,7 +304,7 @@ Shared work the minigames lean on, built before the minigames that need them.
 | Mining Race | `mining` | FFA, 1v1 | 30 s | Proposed | 15 |
 | Slither | `slither` | FFA, 1v1, 2v2 | 45 s | Proposed | |
 | Hook the Mob | `hookmob` | FFA, 1v1, 2v2 | 45 s | Proposed | 11, 16 |
-| Cook's Request | `cook` | FFA, 2v2 | 3 dishes | Proposed | 9, 12, 15, 16 |
+| Country-Side Cooking | `cook` | FFA, 2v2 | 3 dishes | Reworked, unseen | 12, 15, 16 |
 | Quiz Floor | `quiz` | FFA, 1v1 | 8 questions | Proposed | 12 |
 | Count the Mobs | `countmobs` | FFA, 1v1 | 3 rounds | Proposed | 16, 19, 20 |
 | Kit Brawl | `kitbrawl` | FFA, 1v1, 2v2 | 30 s | Proposed | 2, 12, 13 |
@@ -358,7 +358,7 @@ side, so the size given is a single copy's.
 | Mining Race | 40 x 20 | 10 | A mine of about 6 x 6 x 6 for each player |
 | Slither | 30 x 30 | 8 | An open flat floor for the trails |
 | Hook the Mob | 30 x 30 | 8 | A pool in the middle, a pit for each player around it |
-| Cook's Request (tiled) | 10 x 30 a player or team | 6 | One kitchen with its crops, animals and pantry; 4 copies make 40 x 30 |
+| Country-Side Cooking | 40 x 40 | 8 | One shared farm (crop fields, mushroom patch, pond, pen) and kitchen |
 | Quiz Floor | 28 x 24 | 10 | 4 answer pads of about 6 x 8 |
 | Count the Mobs | 30 x 30 | 12 | A pen, the camera above one side looking down into it |
 | Kit Brawl | 20 x 20 | 8 | A walled floor |
@@ -849,76 +849,63 @@ player loses 3. Aim one at someone else's pit. Most points wins.
   the game's own (`blockparty:creeper`) and swells as it flies. One that lands outside every pit walks back to the pool.
 - **Test arena:** a plain platform, a pen in the middle and 4 pits around it.
 
-### Cook's Request (new, tiled)
+### Country-Side Cooking (was Cook's Request; reworked 2026-12-15)
 
-A kitchen with a few interactables that give the ingredients (the user: no farm). A villager asks
-for a dish, and everyone races to make it: take what the crops, animals and pantry chests give,
-prepare and cook it with the kitchen's blocks, then hand the dish to the villager. Each request
-scores by order of delivery (3, 2, 1), then the kitchen resets for the next. Most points after the
-requests wins.
+Its id stays `cook` (its map keeps its place); the user renamed it and made it one big shared map: a
+farm of everything farmable and a kitchen. A villager asks for a dish and everyone races to make it
+and hand it over; each request scores by order of delivery (3, 2, 1). Most points after the requests
+wins. FFA (a 2v2 team shares its points; each player keeps their own pots); no longer tiled.
 
-- **Tiled** (piece 9): each player (each team in 2v2) has a kitchen of their own, so nobody takes
-  anyone's wheat; in a 2v2 the two cook together.
-- **The interactables** (the user):
-  - **Crops** (the map's own, any of them in the tile): breaking one gives its crop, and the crop
-    isn't destroyed: it goes back to its first stage (seeds) and grows back in a few seconds. The
-    break itself is canceled (`playerBreakBlock`'s before event) and the stage set by script.
-  - **Animals** at the Animal spots: hitting one "kills" it, giving its meat (raw beef, porkchop,
-    chicken, mutton, rabbit); a use with a bucket milks a cow, and a chicken gives an egg on a use.
-    A killed animal comes back at its spot a few seconds later. They're the game's own (Block
-    Party's hits hurt no mob), on vanilla's models.
-  - **Pantry** chests for the rest.
-  - The custom blocks' own right-click changes are canceled in the kitchens: the game does its action
-    instead.
-- **The dishes** (the user): the custom blocks pack's kitchen foods (`packs/blocks`, Minecade:
-  Kitchen): Apple Pie, Chocolate Pie, Gleaming Salad, Honey Glazed Ham, Pumpkin Pie, Rice Roll
-  Medley, Roast Chicken, Shepherd's Pie, Stuffed Pumpkin and Sweet Berry Cheesecake
-  (`minecade:apple_pie`, `minecade:honey_glazed_ham_block` and the rest), and vanilla's cake and
-  rabbit stew. A dish is handed over as its item, with a use on the villager.
-- **The kitchen** (the user: it works), the pack's blocks run by the game's script:
-  - **Stove:** the heat; a cooking pot or skillet cooks only on top of one.
-  - **Cooking pot:** an invisible container entity (`blockparty:pot_storage`, opened by using it). It
-    cooks when its items match a recipe in any order and it is on a stove: smoke and flame while it
-    cooks, a sound and sparkles when done, and a use takes the dish out (with a bowl, for the
-    stews). A mix that makes nothing is tipped out with a hit.
-  - **Name tags:** every station (pot, skillet, cutting board, sink, trash bin) has a floating name tag
-    showing what's in it.
-  - **Skillet:** a use with something raw puts it in; on a stove it's cooked in 3 seconds (meat and
-    fish, potato to baked potato, kelp to dried kelp), and a use takes it out.
-  - **Cutting board:** use it holding a carrot, apple, pumpkin or melon slice to put it on, hit or use
-    3 times, and the chopped item (the same item renamed "Chopped ...", which a recipe can ask for)
-    goes to your inventory.
-  - **Sink:** a use with an empty bucket or bottle fills it with water.
-  - **Trash bin:** a use deletes the held stack.
-  - Crafting tables and furnaces are vanilla's (cake and rabbit stew are crafted).
-- **Marks** (one kitchen): 2 spawns (a 2v2 team's two; FFA uses the first); **Villager** (point):
-  where the customer stands; **Pantry** (point, 2, 1 to 6): the game places a chest at each and fills
-  it each request with what the crops and animals don't give (fish, honey bottles, mushrooms, cocoa
-  beans, kelp, sugar, bowls, buckets, glistering melon slices) and a few decoys; **Animal spots**
-  (point, 2, 0 to 6): where the game keeps the animals the dish needs. The crops and the kitchen are
-  the map's own blocks: at least a stove with a cooking pot and a skillet on it, a cutting board, a
-  sink, a trash bin and a crafting table (`problem` names a map missing one).
-- **Game settings:** `requests`, **Requests**, 3 (1 to 5); `requestTime`, **Time per request**, 90 s
-  (30 to 240); `cookTime`, **The pot cooks for**, 5 s (1 to 20); `regrow`, **Crops and animals back
-  after**, 5 s (1 to 30).
-- **Its file** (`cook.json`, piece 12): the dishes, their recipes, what the skillet cooks and the
-  cutting board chops, and what the pantry holds.
-- **Gives:** the Recipes book (a signed book in hotbar slot 8), a bucket and bowls. No hoe: crops are
-  harvested by hand and go back to seeds.
-- **Controls:** use, "Harvest, cook and hand it over"; attack, "Break crops, chop on the board";
-  move.
-- **Bots:** deliver after a time drawn around a good player's, now and then late.
-- **Notes:** the kitchen resets by placing its copy again. The villager is the board's Villager NPC
-  model; the recipe is always on the status line and the villager's name tag, and coming within 2.5
-  blocks of your villager with the dish serves it. Animals are held still (Slowness 255, teleported
-  back if pushed). Eating and drinking are blocked. If a use on a custom
-  block doesn't reach the script in Adventure, Cook's Request plays in Survival like Towers of
-  Fortune (piece 15).
-- **Test arena:** a plain tile with a row each of wheat, carrots, potatoes and beetroot (watered
-  farmland), two animal spots, the kitchen's blocks and a crafting table; 4 copies side by side.
+- **Step papers** (the user's "recipe" renamed): the dish's steps fill the player's inventory, one
+  paper each (an ingredient to get, with how to get it in its lore; then cooking or crafting it;
+  then the villager). The step they're on is named yellow; a done step turns into an empty map
+  named green. A step is done while the hotbar (or the player's own pot) holds what it asks for, so
+  any step can be worked ahead. The step they're on sparkles for them alone
+  (`Player.spawnParticle`): its crops, animals, cabinets, stations or the villager, by what they
+  already hold (a bucket in hand points at the cows, none at the cabinets).
+- **Hotbar only:** the papers and locked fillers ("Hotbar only" glass panes) take all 27 inventory
+  slots, so nothing else can land there; what doesn't fit drops at the player's feet. No script can
+  stop the inventory screen opening; it only shows the papers.
+- **The farm** (all harvested by hand, a use or a punch, one item a harvest, straight to the hotbar):
+  crops in the **Crop fields** (wheat, carrots, potatoes, beetroot, sweet berries back to their first
+  stage and growing again over the Regrow setting; pumpkins and melons gone and back; sugar cane cut
+  to its bottom block and growing back up); the **Mushroom patch** (back in 2 s); kelp in the
+  **Pond**, cut to its bottom block; animals roaming free from their spawns (pigs, rabbits, sheep
+  punched: the meat, the animal gone and back in 3 s; chickens: an empty hand gives an egg, a punch
+  raw chicken; cows: a bucket gives milk, an empty hand beef); **beehives** (a bottle on a full one;
+  its honey level shown filling back up over 5 s); **apple and cocoa crates** (the blocks pack's
+  apple crate and cocoa sack, or any block marked); **cabinets** (a use finds a bowl, a bucket or a
+  bottle; restocked 5 s later); the **barrel** by the pond (a fishing rod; a cast near the pond
+  catches salmon or cod, the next bite 5 s later).
+- **The kitchen** (the custom blocks pack's, Minecade: Kitchen; marked, or found by block id): stoves
+  always lit; **cooking pots** private: each player's own contents in each pot, told to them alone
+  with their own smoke and sparkles; a mix that makes a dish cooks for the Cook time; an empty hand
+  takes the dish (with its buckets and bottles) or everything back out. **Skillets** shared: what's
+  on one is drawn on it (the station entity's flat item plate, vanilla item textures), cooked in 3 s,
+  then burnt after the Burn setting (charcoal named "Burnt ..."); anyone can take it. **Cutting
+  boards** draw their item the same way and need the wooden sword everyone gets (slot 0): 3 hits or
+  uses, the chopped item ("Chopped ...") to the cutter. **Sinks** fill buckets and bottles;
+  **trash cans** take what's in hand. Crafting tables are vanilla's (sugar, bread, cake, rabbit stew).
+- **Mice:** the game's silverfish (`blockparty:silverfish`, vanilla's model; Peaceful removes
+  vanilla's) wander from the Mouse holes, walk to dropped items and eat them, bite someone beside
+  them now and then (a push), and die to one hit (back 10 s later).
+- **The menu:** only dishes whose every source the map has (no sheep spawns, no Shepherd's Pie).
+- **Marks** (`arenas.ts`): 4 spawns; Villager; Cow, Pig, Chicken, Rabbit, Sheep spawns; Mouse holes;
+  Beehives; Apple crates; Cocoa crates; Cabinets; Barrel with the fishing rod; Trash cans; Sinks;
+  Cutting boards; Cooking pots; Skillets; Crafting tables (points on the block itself); Crop fields,
+  Mushroom patch, Pond (boxes the crops are found in). `problem` needs a Villager, Cabinets and Cooking pots.
+- **Game settings:** Requests 3; Time per request 120 s; The pot cooks for 5 s; Crops grow back in
+  6 s; Skillet food burns after 8 s; Mice at once 3.
+- **Art to come (stand-ins now):** chopped carrot, apple, pumpkin and melon (renamed vanilla items),
+  burnt food (charcoal), the board and skillet plate (vanilla item textures).
+- **Bots:** walk the farm and kitchen (harvesting crops they reach) and deliver after a time around
+  a good player's.
+- **Test arena:** 40 x 40: the crop rows, berries, pumpkins, melons, sugar cane, a mushroom patch,
+  a walled pond with kelp, the barrel, a beehive, the crates, a fenced pen, the kitchen row and the
+  villager.
 
-The starting recipes (proposed, the user's to change in `cook.json`). Milk is a milk bucket, whose
-bucket comes back; sugar comes from the pantry, bread is crafted from the crops' wheat.
+The recipes are in `cook.json` (the user's to change). Gleaming Salad now takes a beetroot instead
+of a glistering melon slice (the farm has no gold).
 
 | Dish | Made in | From |
 |---|---|---|
@@ -928,7 +915,7 @@ bucket comes back; sugar comes from the pantry, bread is crafted from the crops'
 | Apple Pie | Cooking pot | 2 chopped apples, sugar, wheat, milk |
 | Chocolate Pie | Cooking pot | 2 cocoa beans, sugar, wheat, milk |
 | Sweet Berry Cheesecake | Cooking pot | 3 sweet berries, sugar, wheat, milk |
-| Gleaming Salad | Cooking pot | a glistering melon slice, chopped melon, a chopped carrot, a bowl |
+| Gleaming Salad | Cooking pot | a beetroot, chopped melon, a chopped carrot, a bowl |
 | Honey Glazed Ham | Cooking pot | 2 cooked porkchops, a honey bottle, sweet berries |
 | Roast Chicken | Cooking pot | cooked chicken, a chopped carrot, a baked potato, bread |
 | Shepherd's Pie | Cooking pot | cooked mutton, a baked potato, a chopped carrot, a water bucket |
