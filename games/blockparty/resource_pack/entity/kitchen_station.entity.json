@@ -7,13 +7,37 @@
         "default": "entity_alphatest"
       },
       "textures": {
-        "default": "textures/blockparty/balloon"
+        "default": "textures/blockparty/balloon",
+        "carrot": "textures/items/carrot",
+        "apple": "textures/items/apple",
+        "pumpkin": "textures/blocks/pumpkin_side",
+        "melon_slice": "textures/items/melon",
+        "beef": "textures/items/beef_raw",
+        "cooked_beef": "textures/items/beef_cooked",
+        "porkchop": "textures/items/porkchop_raw",
+        "cooked_porkchop": "textures/items/porkchop_cooked",
+        "chicken": "textures/items/chicken_raw",
+        "cooked_chicken": "textures/items/chicken_cooked",
+        "mutton": "textures/items/mutton_raw",
+        "cooked_mutton": "textures/items/mutton_cooked",
+        "rabbit": "textures/items/rabbit_raw",
+        "cooked_rabbit": "textures/items/rabbit_cooked",
+        "salmon": "textures/items/fish_salmon_raw",
+        "cooked_salmon": "textures/items/fish_salmon_cooked",
+        "cod": "textures/items/fish_raw",
+        "cooked_cod": "textures/items/fish_cooked",
+        "potato": "textures/items/potato",
+        "baked_potato": "textures/items/potato_baked",
+        "kelp": "textures/items/kelp",
+        "dried_kelp": "textures/items/dried_kelp",
+        "charcoal": "textures/items/charcoal"
       },
       "geometry": {
-        "default": "geometry.blockparty.empty"
+        "default": "geometry.blockparty.empty",
+        "plate": "geometry.blockparty.plate"
       },
       "render_controllers": [
-        "controller.render.default"
+        "controller.render.blockparty.station"
       ]
     }
   }

@@ -69,10 +69,28 @@ export const MARKUP = {
   /** Hook the Mob. */
   pits: "pits",
   pool: "pool",
-  /** Cook's Request. */
+  /** Country-Side Cooking: the customer, the farm's sources (animals by kind, mouse holes, hives, crates, cabinets, the barrel with the fishing rod), the kitchen's blocks, and the crop fields, mushroom patch and pond. */
   villager: "villager",
-  pantry: "pantry",
-  animals: "animals",
+  cows: "cows",
+  pigs: "pigs",
+  chickens: "chickens",
+  rabbits: "rabbits",
+  sheep: "sheep",
+  mice: "mice",
+  hives: "hives",
+  appleCrates: "appleCrates",
+  cocoaCrates: "cocoaCrates",
+  cabinets: "cabinets",
+  barrel: "barrel",
+  trash: "trash",
+  sinks: "sinks",
+  boards: "boards",
+  pots: "pots",
+  skillets: "skillets",
+  crafting: "crafting",
+  fields: "fields",
+  mushrooms: "mushrooms",
+  pond: "pond",
   /** Quiz Floor's answer pads. */
   answers: "answers",
   /** Count the Mobs. */
@@ -413,17 +431,54 @@ export const ARENAS: ArenaConfig[] = [
       reach: setting("Reels in from up to", 12, 6, 30, BLOCKS),
     },
   }),
-  // Tiled: one player's (one team's) kitchen; a 2v2 team shares one, so it has 2 spawns.
-  entry("cook", "Cook's Request", {
-    spawns: { min: 2, ...inside },
-    points: { [MARKUP.villager]: post("Villager"), [MARKUP.pantry]: post("Pantry", 2), [MARKUP.animals]: post("Animal spots", 2) },
+  // One big shared farm and kitchen (the user, 2026-12-15). Every block mark is the block itself (a
+  // mark standing on top of it counts too); the crops are the map's own blocks inside the boxes.
+  entry("cook", "Country-Side Cooking", {
+    spawns: FOUR,
+    points: {
+      [MARKUP.villager]: post("Villager"),
+      [MARKUP.cows]: post("Cow spawns", 1),
+      [MARKUP.pigs]: post("Pig spawns", 1),
+      [MARKUP.chickens]: post("Chicken spawns", 1),
+      [MARKUP.rabbits]: post("Rabbit spawns", 1),
+      [MARKUP.sheep]: post("Sheep spawns", 1),
+      [MARKUP.mice]: post("Mouse holes (silverfish spawns)", 2),
+      [MARKUP.hives]: post("Beehives", 1),
+      [MARKUP.appleCrates]: post("Apple crates", 1),
+      [MARKUP.cocoaCrates]: post("Cocoa crates", 1),
+      [MARKUP.cabinets]: post("Cabinets", 4),
+      [MARKUP.barrel]: post("Barrel with the fishing rod"),
+      [MARKUP.trash]: post("Trash cans", 2),
+      [MARKUP.sinks]: post("Sinks", 1),
+      [MARKUP.boards]: post("Cutting boards", 2),
+      [MARKUP.pots]: post("Cooking pots", 2),
+      [MARKUP.skillets]: post("Skillets", 2),
+      [MARKUP.crafting]: post("Crafting tables", 1),
+    },
+    regions: { [MARKUP.fields]: region("Crop fields", 1), [MARKUP.mushrooms]: region("Mushroom patch"), [MARKUP.pond]: region("Pond (kelp and fishing)") },
     settings: {
       requests: setting("Requests", 3, 1, 5),
-      requestTime: setting("Time per request", 90, 30, 240, SECONDS),
+      requestTime: setting("Time per request", 120, 30, 300, SECONDS),
       cookTime: setting("The pot cooks for", 5, 1, 20, SECONDS),
-      regrow: setting("Crops and animals back after", 5, 1, 30, SECONDS),
+      regrow: setting("Crops grow back in", 6, 1, 30, SECONDS),
+      burnTime: setting("Skillet food burns after", 8, 2, 30, SECONDS),
+      mice: setting("Mice at once", 3, 0, 10),
     },
-    adjustable: { [`points.${MARKUP.pantry}`]: { min: 1, max: 6 }, [`points.${MARKUP.animals}`]: { off: true, min: 1, max: 6 } },
+    adjustable: {
+      ...Object.fromEntries(
+        [MARKUP.cows, MARKUP.pigs, MARKUP.chickens, MARKUP.rabbits, MARKUP.sheep, MARKUP.hives, MARKUP.appleCrates, MARKUP.cocoaCrates, MARKUP.sinks, MARKUP.crafting].map((key) => [`points.${key}`, { off: true, min: 1, max: 8 }]),
+      ),
+      [`points.${MARKUP.mice}`]: { off: true, min: 1, max: 8 },
+      [`points.${MARKUP.barrel}`]: { off: true },
+      [`points.${MARKUP.cabinets}`]: { min: 1, max: 20 },
+      [`points.${MARKUP.trash}`]: { min: 1, max: 8 },
+      [`points.${MARKUP.boards}`]: { min: 1, max: 8 },
+      [`points.${MARKUP.pots}`]: { min: 1, max: 8 },
+      [`points.${MARKUP.skillets}`]: { min: 1, max: 8 },
+      [`regions.${MARKUP.fields}`]: { min: 1, max: 12 },
+      [`regions.${MARKUP.mushrooms}`]: { off: true },
+      [`regions.${MARKUP.pond}`]: { off: true },
+    },
   }),
 
   // ---- Brains ------------------------------------------------------------------------------
@@ -660,4 +715,4 @@ export const ARENAS: ArenaConfig[] = [
 ];
 
 /** The arenas played as a copy for each player ("player") or each side ("side"), side by side (docs/plans/block-party-minigames.md, piece 9). */
-export const TILED: Readonly<Record<string, "player" | "side">> = { montecarlo: "player", cook: "side", parkour: "side", carryrace: "side" };
+export const TILED: Readonly<Record<string, "player" | "side">> = { montecarlo: "player", parkour: "side", carryrace: "side" };
