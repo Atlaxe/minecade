@@ -132,6 +132,7 @@
   .map-card.picked, .map-card.picked:hover:not(:disabled) { border-color: var(--primary); background: var(--selected); box-shadow: 0 0 0 1px var(--primary); }
   .map-thumb { aspect-ratio: 16 / 9; width: 100%; background: var(--inset); border-bottom: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); font-size: var(--fs-meta); }
   .map-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: auto; }
+  .map-thumb img.iso { object-fit: contain; padding: 6px; box-sizing: border-box; }
   .map-card.draft .map-thumb img { filter: grayscale(1); }
   .map-card.picked .map-thumb { border-bottom-color: var(--primary); }
   .map-body { display: grid; gap: 8px; padding: 12px 14px 14px; }
@@ -1213,7 +1214,7 @@ function mapCard(target, map) {
   const key = `${target.id}/${map.id}`;
   const thumb = el("div", { className: "map-thumb" });
   if (map.picture) thumb.append(el("img", { src: thumbUrl(target, map), alt: "", loading: "lazy" }));
-  else thumb.append("No picture");
+  else thumb.append(isoThumb(target, map));
   // A minigame thumbnail map's card is the game's picture: "<game> Thumbnail", no state, never gray.
   const title = map.gameThumbnail
     ? [el("span", { className: "strong" }, thumbnailTitle(target))]
@@ -1225,6 +1226,13 @@ function mapCard(target, map) {
   card.onclick = () => pickMap(mapsView.picked === key ? "" : key);
   card.ondblclick = () => { pickMap(key); openViewer(target, map); };
   return card;
+}
+
+/** An isometric picture of the map for a card with no thumbnail (Panel only; "No picture" if it can't be drawn). */
+function isoThumb(target, map) {
+  const img = el("img", { className: "iso", src: thumbUrl(target, map).replace("/thumb?", "/iso?"), alt: "", loading: "lazy" });
+  img.onerror = () => img.replaceWith("No picture");
+  return img;
 }
 
 /** What a minigame thumbnail map's card says: its game's name and "Thumbnail". */

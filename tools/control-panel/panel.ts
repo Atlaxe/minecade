@@ -26,7 +26,7 @@ import { mapJsonPath, viewerMap, viewerMapConfig, watchMap, watchWorld } from ".
 import { DEFAULT_LOBBY_MAP, deleteMap } from "../viewer/delete-map.ts";
 import { portChoices, portMap } from "../viewer/port-map.ts";
 import { shotPath, usePicture, viewerPictures } from "../viewer/pictures.ts";
-import { SELECT_PAGE, VIEWER_PAGE, viewerColors, viewerMaps, viewerScripts, viewerShapes, viewerTextures, viewerThumbPath, viewerView } from "../viewer/routes.ts";
+import { SELECT_PAGE, VIEWER_PAGE, viewerColors, viewerIsoPath, viewerMaps, viewerScripts, viewerShapes, viewerTextures, viewerThumbPath, viewerView } from "../viewer/routes.ts";
 import { SelectFromAbove } from "../viewer/select.ts";
 import {
   BroadcastLog,
@@ -874,6 +874,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (path === "/api/viewer/maps") return sendJson(res, 200, await viewerMaps(repoRoot));
     if (path === "/api/viewer/thumb") {
       const file = viewerThumbPath(repoRoot, url.searchParams.get("target") ?? "", url.searchParams.get("map") ?? "", url.searchParams.get("kind") ?? undefined);
+      if (!file) return sendJson(res, 404, { error: "no picture" });
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+      res.end(await readFile(file));
+      return;
+    }
+    if (path === "/api/viewer/iso") {
+      const file = viewerIsoPath(repoRoot, url.searchParams.get("target") ?? "", url.searchParams.get("map") ?? "");
       if (!file) return sendJson(res, 404, { error: "no picture" });
       res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
       res.end(await readFile(file));

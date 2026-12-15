@@ -19,6 +19,7 @@
 //   GET /api/viewer/thumb?target=<id>&map=<id>  the map's thumbnail (preview.png), or a minigame
 //       [&kind=map|game]                        thumbnail map's game picture (icon.png), if it has
 //                                               one; kind asks for one of the two
+//   GET /api/viewer/iso?target=<id>&map=<id>    an isometric picture of the map (isometric.ts), for a card with no thumbnail
 //   GET /api/viewer/map?target=<id>&map=<id>    the map's markup data (map-data.ts): map.json, its
 //                                               game's rules, marker shapes and models
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -34,6 +35,7 @@ import { viewShapes } from "./custom-shapes.ts";
 import { colorTable, textureLayers } from "./looks.ts";
 import { gamePicturePath, isGameThumbnail } from "./pictures.ts";
 import { cachedView, ViewError } from "./view-file.ts";
+import { cachedIsometric } from "./isometric.ts";
 
 const ID = /^[A-Za-z0-9_-]+$/;
 /** The page's code, and the shared code it bundles: the view format, minigame-core's map code, and game Edit's lists and boxes. */
@@ -89,6 +91,13 @@ export function viewerThumbPath(root: string, target: string, map: string, kind?
   const game = kind === "game" || (kind !== "map" && isGameThumbnail(join(folder, "map.json")));
   const path = game ? gamePicturePath(root, target) : join(folder, "preview.png");
   return target !== "lobby" && existsSync(path) ? path : undefined;
+}
+
+/** The Panel-only isometric picture of a map that has no thumbnail (isometric.ts); undefined when the map can't be drawn. */
+export function viewerIsoPath(root: string, target: string, map: string): string | undefined {
+  const answer = viewerView(root, target, map);
+  if (answer.status !== 200) return undefined;
+  return cachedIsometric(join(root, "work", "viewer", "iso", target, map), answer.gzipped, answer.stamp, () => colorTable(root));
 }
 
 let colors: { key: string; gzipped: Buffer } | undefined;
