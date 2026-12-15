@@ -132,7 +132,9 @@
   .map-card.picked, .map-card.picked:hover:not(:disabled) { border-color: var(--primary); background: var(--selected); box-shadow: 0 0 0 1px var(--primary); }
   .map-thumb { aspect-ratio: 16 / 9; width: 100%; background: var(--inset); border-bottom: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); font-size: var(--fs-meta); }
   .map-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: auto; }
-  .map-thumb img.iso { object-fit: contain; padding: 6px; box-sizing: border-box; }
+  /* Out of the flow, so a tall picture never stretches the 16:9 box. */
+  .map-thumb { position: relative; overflow: hidden; }
+  .map-thumb img.iso { position: absolute; inset: 0; object-fit: contain; padding: 6px; box-sizing: border-box; }
   .map-card.draft .map-thumb img { filter: grayscale(1); }
   .map-card.picked .map-thumb { border-bottom-color: var(--primary); }
   .map-body { display: grid; gap: 8px; padding: 12px 14px 14px; }
