@@ -1167,9 +1167,13 @@ async function loadMaps() {
   }
   maps = result;
   const select = $("maps-game");
-  select.replaceChildren(el("option", { value: "" }, "All games"), ...maps.targets.filter((target) => target.maps.length > 0).map((target) => el("option", { value: target.id }, target.name)));
+  // Block Party's microgames (its arena targets) share one entry instead of one each.
+  const listed = maps.targets.filter((target) => target.maps.length > 0);
+  const options = listed.filter((target) => !isMicrogame(target)).map((target) => el("option", { value: target.id }, target.name));
+  if (listed.some(isMicrogame)) options.push(el("option", { value: MICROGAMES }, "Block Party Microgames"));
+  select.replaceChildren(el("option", { value: "" }, "All games"), ...options);
   $("maps-query").value = mapsView.query;
-  select.value = maps.targets.some((target) => target.id === mapsView.game) ? mapsView.game : "";
+  select.value = mapsView.game === MICROGAMES || maps.targets.some((target) => target.id === mapsView.game) ? mapsView.game : "";
   $("maps-status").value = mapsView.status;
   renderMaps();
   if (mapsMessage) $("maps-note").textContent = mapsMessage;
@@ -1184,11 +1188,14 @@ const MAP_STATUS = {
   published: (map) => !map.unpublished && !map.draft,
 };
 
+const MICROGAMES = "microgames";
+const isMicrogame = (target) => target.id.startsWith("blockparty-");
+
 function renderMaps() {
   if (!maps) return;
   const query = mapsView.query.trim().toLowerCase();
   const matches = (target, map) =>
-    (!mapsView.game || target.id === mapsView.game)
+    (!mapsView.game || (mapsView.game === MICROGAMES ? isMicrogame(target) : target.id === mapsView.game))
     && (!mapsView.status || MAP_STATUS[mapsView.status]?.(map))
     && (!query || [map.name, map.id, map.gameThumbnail && thumbnailTitle(target)].some((text) => text && text.toLowerCase().includes(query)));
   // A game's minigame thumbnail map comes first, the rest in the store's order.
