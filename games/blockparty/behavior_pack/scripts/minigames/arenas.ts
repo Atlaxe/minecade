@@ -426,7 +426,7 @@ export const ARENAS: ArenaConfig[] = [
   entry("quiz", "Quiz Floor", {
     spawns: FOUR,
     regions: { [MARKUP.answers]: region("Answer pads", 4) },
-    settings: { answerTime: setting("Answer time", 10, 5, 30, SECONDS), questions: setting("Questions", 8, 3, 20) },
+    settings: { answerTime: setting("First answer time", 8, 4, 30, SECONDS), questions: setting("Questions", 5, 3, 5) },
   }),
   entry("countmobs", "Count the Mobs", {
     spawns: FOUR,

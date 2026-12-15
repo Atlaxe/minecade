@@ -58,6 +58,8 @@ export const BARNYARD: MinigameDef = {
     return [field.points(MARKUP.farmer).slice(0, sides[0] ?? 1), field.points(MARKUP.hiders).slice(0, sides[1] ?? 0)];
   },
   async play(play: Play): Promise<Outcome> {
+    const found = new Set<string>();
+    const run = async (): Promise<Outcome> => {
     const { field, scope, sides } = play;
     const [farmers, hiders] = sides;
     const farmer = farmers[0];
@@ -65,7 +67,6 @@ export const BARNYARD: MinigameDef = {
     const hideTime = play.setting("hideTime") * 20;
     const total = play.setting("playTime") * 20;
     let guesses = play.setting("guesses");
-    const found = new Set<string>();
     // The herd.
     const animals: Entity[] = [];
     for (let i = 0; i < play.setting("animals"); i++) {
@@ -228,5 +229,12 @@ export const BARNYARD: MinigameDef = {
       }
     }
     return { winner: found.size >= hiders.length ? 0 : 1 };
+    };
+    try {
+      return await run();
+    } catch (error) {
+      // Never a draw by a fault: any hider still hidden wins (the user, 2026-12-15).
+      return { winner: found.size >= play.sides[1].length ? 0 : 1 };
+    }
   },
 };
