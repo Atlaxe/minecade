@@ -38,18 +38,18 @@
 // Nothing is a title (the user, 2026-11-18): the countdown and the results are notices in the
 // dialogue box with no speaker (dialogue.ts, notify; NOTICE for how long). The announcement's steps,
 // the countdown and Go play the user's sound map's minigame.* events.
-import { EasingType, EntityComponentTypes, EquipmentSlot, GameMode, InputPermissionCategory, StructureRotation, system, world, type Dimension, type Entity, type ItemStack, type Player, type Vector3 } from "@minecraft/server";
+import { EasingType, EntityComponentTypes, EquipmentSlot, GameMode, InputPermissionCategory, StructureRotation, StructureSaveMode, system, world, type Dimension, type Entity, type ItemStack, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, log, placeArena, turnedSize, turnsToFit, type ArenaMap, type Hit, type MapConfig, type QuarterTurns, type Scope } from "@minecade/minigame-core";
 import { mapSettingValue } from "@minecade/minigame-core/config";
 import { holdItem, isPlayer, thinkTicks, type Who } from "./bots.ts";
 import { botsIdle } from "./bot-life.ts";
 import type { BotSkill } from "./bot-skill.ts";
 import { line } from "./lines.ts";
-import { podiumLayout, podiumOrder, podiumPlaces, standInPodium, type PodiumLayout } from "./minigame-podium.ts";
+import { podiumArrangement, podiumLayout, podiumOrder, podiumPlaces, podiumProblem, podiumRanks, standInPodium, type PodiumLayout, type PodiumSwap } from "./minigame-podium.ts";
 import { forcedOutcome, pickName, spinStart, wheelOf, type Format } from "./minigame-rules.ts";
 import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-codes.ts";
 import { clearCamera as forgetCamera, eventCue, playCue, playMusic, playRaw, setFree } from "./sounds.ts";
-import { ARENAS, TILED } from "./minigames/arenas.ts";
+import { ARENAS, MARKUP, PODIUM_ID, TILED } from "./minigames/arenas.ts";
 import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
 
 /** Where arenas go: the middle of the floor (the map's arena slot's, or far east of the board), and the slot's size across (x by z) when there is one. */
@@ -143,6 +143,7 @@ export interface PlayOptions {
 }
 
 const ARENA_AREA = "minecade:blockparty_minigame";
+const PODIUM_AREA = "minecade:blockparty_podium";
 /** Seconds the camera takes to rise from the board (or the arena) as a minigame comes (or goes), and to ease down into the arena (or the board). */
 const ZOOM_OUT = 3;
 const EASE_IN = 2.5;
@@ -176,6 +177,14 @@ interface Laid {
   structure?: { id: string; turns: QuarterTurns; map: string; copies: number; step: number };
   /** The arena map's config (its Game settings), when it's one. */
   config?: MapConfig;
+}
+
+/** The shared podium (minigame-podium.ts; blockparty-podium's map) laid where arenas go: where, its markup there, and the structure to place. */
+interface SharedPodium {
+  field: Field;
+  structure: string;
+  turns: QuarterTurns;
+  map: string;
 }
 
 /** Ticks a pushed bot's own steps wait, so the push carries it. */
@@ -348,6 +357,9 @@ export class MinigameRunner {
       () => (loaded = true),
       (error: unknown) => log.warn(`blockparty: loading ${def.name}'s arena early failed: ${describeError(error)}`),
     );
+    // The podium's chunks too, so it's there at once behind the fade after the minigame.
+    const shared = this.layPodium();
+    const sharedLoading = shared?.field && this.loadArena(shared.field, PODIUM_AREA).catch((error: unknown) => log.warn(`blockparty: loading the podium early failed: ${describeError(error)}`));
     /** The arena, once it's laid ahead of the move into it. */
     let ready: Field | undefined;
     let watchSpot = watchSpotOf(field);
@@ -514,7 +526,7 @@ export class MinigameRunner {
       playCue(eventCue("minigame.over"));
       // A fade to black, and everyone who played onto the podium, best first, the camera still on it as
       // the black lifts; then the results there: the coins come and the moods played now are held.
-      await this.toPodium(def, field, sides, outcome, onlookers);
+      await this.toPodium(def, field, sides, outcome, onlookers, shared, sharedLoading);
       this.podiumUp = true;
       const results = settle(outcome);
       playCue(eventCue("minigame.win"));
@@ -541,6 +553,7 @@ export class MinigameRunner {
         await this.host.scope.wait(BOTS_AFTER);
         for (const who of everyone) if (!who.player) this.host.backToBoard(who);
         this.clearArena(field);
+        if (shared) this.clearArena(shared.field, PODIUM_AREA);
         if (boardTime !== undefined) world.setTimeOfDay(boardTime);
         boardTime = undefined;
         this.host.boardAbove?.();
@@ -548,6 +561,7 @@ export class MinigameRunner {
     } finally {
       this.on = false;
       this.podiumUp = false;
+      this.dropArea(PODIUM_AREA);
       this.host.announce(undefined);
       this.closeTutorial();
       if (this.current === current) this.current = undefined;
@@ -682,17 +696,17 @@ export class MinigameRunner {
     host.announce(undefined);
   }
 
-  /** Loads the arena's chunks. */
-  private async loadArena(field: Field): Promise<void> {
+  /** Loads the arena's chunks (or the podium's: `area`). */
+  private async loadArena(field: Field, area = ARENA_AREA): Promise<void> {
     const { min, size } = field;
     const manager = world.tickingAreaManager;
-    if (manager.hasTickingArea(ARENA_AREA)) manager.removeTickingArea(ARENA_AREA);
+    if (manager.hasTickingArea(area)) manager.removeTickingArea(area);
     // One block more each way: the barrier wall stands just outside the box.
-    await manager.createTickingArea(ARENA_AREA, { dimension: this.host.dimension, from: { x: min.x - 1, y: min.y - 1, z: min.z - 1 }, to: { x: min.x + size[0], y: min.y + size[1], z: min.z + size[2] } });
+    await manager.createTickingArea(area, { dimension: this.host.dimension, from: { x: min.x - 1, y: min.y - 1, z: min.z - 1 }, to: { x: min.x + size[0], y: min.y + size[1], z: min.z + size[2] } });
   }
 
   /** Clears the arena's box and its barrier wall, and what is left lying or standing in it, so the next one is laid on nothing. */
-  private clearArena(field: Field): void {
+  private clearArena(field: Field, area = ARENA_AREA): void {
     const { min, size } = field;
     try {
       const lo = { x: min.x - 1, y: min.y - 1, z: min.z - 1 };
@@ -701,10 +715,19 @@ export class MinigameRunner {
       for (const entity of this.host.dimension.getEntities({ location: lo, volume: { x: hi.x - lo.x + 1, y: hi.y - lo.y + 1, z: hi.z - lo.z + 1 } })) {
         if (entity.typeId !== "minecraft:player" && !entity.typeId.startsWith("blockparty:")) entity.remove();
       }
-      const manager = world.tickingAreaManager;
-      if (manager.hasTickingArea(ARENA_AREA)) manager.removeTickingArea(ARENA_AREA);
+      this.dropArea(area);
     } catch (error) {
       log.warn(`blockparty: clearing the minigame's arena failed: ${describeError(error)}`);
+    }
+  }
+
+  /** Lets go of a ticking area's chunks. */
+  private dropArea(area: string): void {
+    try {
+      const manager = world.tickingAreaManager;
+      if (manager.hasTickingArea(area)) manager.removeTickingArea(area);
+    } catch {
+      // gone with the server
     }
   }
 
@@ -726,10 +749,11 @@ export class MinigameRunner {
    * moment after. Everyone (onlookers too) is put on the podium camera, still, and the black lifts on
    * it. Resolves once it has.
    */
-  private async toPodium(def: MinigameDef, field: Field, sides: readonly Who[][], outcome: Outcome, onlookers: readonly Who[]): Promise<void> {
+  private async toPodium(def: MinigameDef, field: Field, sides: readonly Who[][], outcome: Outcome, onlookers: readonly Who[], shared?: SharedPodium, sharedLoading?: Promise<unknown>): Promise<void> {
     const everyone = sides.flat();
     const byKey = new Map(everyone.map((who) => [who.key, who]));
-    const standing = podiumOrder(podiumPlaces(sides.map((side) => side.map((who) => who.key)), outcome)).flatMap((key) => {
+    const places = podiumPlaces(sides.map((side) => side.map((who) => who.key)), outcome);
+    const standing = podiumOrder(places).flatMap((key) => {
       const who = byKey.get(key);
       return who ? [who] : [];
     });
@@ -739,7 +763,9 @@ export class MinigameRunner {
     const first = def.spawns(field, sides.map((side) => side.length)).flat()[0];
     const floor = Math.floor((first?.y ?? field.min.y + 1) - 1);
     const standIn = standInPodium(middle, floor, yawToward(middle, location), standing.length);
-    const layout = podiumLayout(field, standing.length, standIn.spots, location);
+    // The arena's own marked podium (maps from before the shared one), else the stand-in; the shared podium replaces it below.
+    let layout = podiumLayout(field, standing.length, standIn.spots, location);
+    const arranged = shared && podiumArrangement(shared.field, podiumRanks(places));
     const watching = [...everyone, ...onlookers];
     for (const who of watching) {
       try {
@@ -750,11 +776,18 @@ export class MinigameRunner {
     }
     // Fully black: everyone onto the podium, and the camera on it.
     await this.host.scope.wait(Math.ceil(PODIUM_FADE.in * 20) + 1);
-    if (!layout.marked) {
-      try {
-        for (const { at, block } of standIn.blocks) fill(this.host.dimension, at, at, block);
-      } catch (error) {
-        log.warn(`blockparty: laying the stand-in podium failed: ${describeError(error)}`);
+    if (shared && arranged && (await this.placePodium(field, shared, sharedLoading, arranged.swaps))) {
+      // Each player's spot is on the podium of their place; ties share one.
+      layout = podiumLayout({ ...shared.field, points: (name) => (name === MARKUP.podium ? arranged.spots : shared.field.points(name)) }, standing.length, standIn.spots, location);
+    } else {
+      // The arena is gone when the podium failed after it was cleared: the stand-in goes where it stood.
+      if (shared) layout = podiumLayout({ ...field, points: () => [] }, standing.length, standIn.spots, location);
+      if (!layout.marked) {
+        try {
+          for (const { at, block } of standIn.blocks) fill(this.host.dimension, at, at, block);
+        } catch (error) {
+          log.warn(`blockparty: laying the stand-in podium failed: ${describeError(error)}`);
+        }
       }
     }
     standing.forEach((who, place) => {
@@ -771,6 +804,71 @@ export class MinigameRunner {
     });
     // The rest of the hold, then the black lifts on the podium.
     await this.host.scope.wait(Math.max(0, Math.ceil(PODIUM_FADE.hold * 20) - BOTS_AFTER_PODIUM) + Math.ceil(PODIUM_FADE.out * 20 * 0.5));
+  }
+
+  /**
+   * The shared podium laid where arenas go (one of blockparty-podium's published maps, turned a quarter
+   * when only that fits the arena slot), or undefined: none published, or one that can't be used (the
+   * reason is named in chat), and the arena's own marked podium or the stand-in plays instead.
+   */
+  private layPodium(): SharedPodium | undefined {
+    const maps = this.host.arenaMaps(PODIUM_ID);
+    const arena = maps.length > 0 ? maps[Math.floor(this.host.random() * maps.length)] : undefined;
+    const size = arena && arenaSize(arena.config);
+    if (!arena || !size) return undefined;
+    const place = this.host.arenaPlace();
+    const turns: QuarterTurns = place.slot ? (turnsToFit(size, place.slot) ?? 0) : 0;
+    const turned = turnedSize(size, turns);
+    const min: [number, number, number] = [Math.floor(place.middle.x - turned[0] / 2), Math.floor(place.middle.y), Math.floor(place.middle.z - turned[2] / 2)];
+    const field = mapField(arena.config, placeArena(arena.config, min, turns));
+    const problem = world.structureManager.get(arena.structure) ? podiumProblem(field) : `its structure ${arena.structure} isn't on this server`;
+    if (problem) {
+      log.warn(`blockparty: the podium map ${arena.map} can't be used: ${problem}`);
+      this.host.say(`The podium map ${arena.map} can't be used (${problem}), so the results play on the arena's own podium.`);
+      return undefined;
+    }
+    return { field, structure: arena.structure, turns, map: arena.map };
+  }
+
+  /**
+   * Behind the black: the minigame's arena goes and the shared podium is placed, then each player's
+   * slot gets the podium for their place: every place's box is saved first, and each swap clears its
+   * slot's box and puts the saved one there. True when it's done; false (named in chat) when it
+   * failed, and the arena is gone either way.
+   */
+  private async placePodium(arena: Field, shared: SharedPodium, loading: Promise<unknown> | undefined, swaps: readonly PodiumSwap[]): Promise<boolean> {
+    const { dimension } = this.host;
+    const manager = world.structureManager;
+    const saved = new Map<number, string>();
+    try {
+      await loading;
+      this.clearArena(arena);
+      manager.place(shared.structure, dimension, shared.field.min, { rotation: ROTATIONS[shared.turns], includeEntities: false });
+      this.wallIn(shared.field);
+      for (const { place, from } of swaps) {
+        if (saved.has(place)) continue;
+        const id = `minecade:blockparty_podium_${place}`;
+        manager.createFromWorld(id, dimension, from.min, from.max, { saveMode: StructureSaveMode.Memory, includeEntities: false, includeBlocks: true });
+        saved.set(place, id);
+      }
+      for (const { place, from, to, by } of swaps) {
+        fill(dimension, to.min, to.max, "minecraft:air");
+        manager.place(saved.get(place)!, dimension, { x: from.min.x + by.x, y: from.min.y + by.y, z: from.min.z + by.z }, { includeEntities: false });
+      }
+      return true;
+    } catch (error) {
+      log.warn(`blockparty: placing the podium map ${shared.map} failed: ${describeError(error)}`);
+      this.host.say(`The podium map ${shared.map} couldn't be placed (${describeError(error)}), so the results play on a stand-in podium.`);
+      return false;
+    } finally {
+      for (const id of saved.values()) {
+        try {
+          manager.delete(id);
+        } catch {
+          // gone already
+        }
+      }
+    }
   }
 
   /** The podium camera, still: its map's Podium camera, or a shot in front of the spots the way they face. */

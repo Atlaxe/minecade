@@ -1,7 +1,7 @@
 import { ARENA_SLOT, ARENA_SLOT_FOOTPRINT, BLOCK_PARTY_BOARD, defineGame } from "@minecade/minigame-core/config";
 import { LENGTHS } from "./behavior_pack/scripts/board-rules.ts";
 import { BOT_OPTION } from "./behavior_pack/scripts/bot-skill.ts";
-import { ARENAS } from "./behavior_pack/scripts/minigames/arenas.ts";
+import { ARENAS, PODIUM_ARENA } from "./behavior_pack/scripts/minigames/arenas.ts";
 import { STAGE_ADJUSTABLE, STAGE_MARKUP } from "./behavior_pack/scripts/stage-markup.ts";
 
 // Block Party (docs/plans/block-party.md): a board game with minigames between turns, a test game
@@ -75,7 +75,7 @@ export default defineGame({
   // The minigames' arenas (minigames/arenas.ts): each its own entry in the map editor, its published
   // maps placed into the board's arena slot when it's played. A minigame without one plays on its
   // test arena, laid in code.
-  arenas: ARENAS,
+  arenas: [...ARENAS, PODIUM_ARENA],
   /**
    * The test board (test-board.ts): 12 spaces in a loop with stairs, ladders, vines, jumps, gaps and
    * drops between them, its middle `at` (x, y of its floor, z), out beside Probe's platform. Pieces

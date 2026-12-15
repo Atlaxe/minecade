@@ -6,8 +6,8 @@
 // (moves.ts, hold) until everyone goes back to the board. A duel's stake is never a board hand-over
 // (handovers.ts): the podium is where a minigame's results show (the user, 2026-11-20).
 // Pure, so the tests can check who stands where and the shot.
-import type { Field, Outcome, Spot } from "./minigames/kit.ts";
-import { MARKUP } from "./minigames/arenas.ts";
+import type { Field, Outcome, Spot, WorldBox } from "./minigames/kit.ts";
+import { MARKUP, PODIUM_PLACES } from "./minigames/arenas.ts";
 
 /** A point in the world. */
 export interface Point {
@@ -58,6 +58,73 @@ export function podiumPlaces(sides: readonly (readonly string[])[], outcome: Out
 /** The podium's order as one list, each key on the next spot: ties stand side by side in the order they're given. */
 export function podiumOrder(places: readonly (readonly string[])[]): string[] {
   return places.flat();
+}
+
+/**
+ * Each player's place on the podium, in the order podiumOrder gives: 1 for the best, and a group tied
+ * for a place all have it, the next place after them counting everyone ahead (1, 1, 3, 4). Never past 4.
+ */
+export function podiumRanks(places: readonly (readonly string[])[]): number[] {
+  let ahead = 0;
+  return places.flatMap((group) => {
+    const place = Math.min(ahead + 1, PODIUM_PLACES.length);
+    ahead += group.length;
+    return group.map(() => place);
+  });
+}
+
+/** One podium of the shared structure's to put under someone: place `place` (0 for 1st) copied over slot `slot`'s box, moved by `by`. */
+export interface PodiumSwap {
+  slot: number;
+  place: number;
+  from: WorldBox;
+  to: WorldBox;
+  by: Point;
+}
+
+/** The shared podium's spots as built, 1st place to 4th, and the box round each place's podium. */
+function builtPodium(field: Field): { spots: Spot[]; boxes: (WorldBox | undefined)[] } {
+  return { spots: field.points(MARKUP.podium), boxes: PODIUM_PLACES.map((name) => field.regions(name)[0]) };
+}
+
+/** Why the shared podium can't be used, or undefined: every spot and place box marked, the boxes the same size across, each holding its own spot. */
+export function podiumProblem(field: Field): string | undefined {
+  const { spots, boxes } = builtPodium(field);
+  if (spots.length < PODIUM_PLACES.length) return `it marks ${spots.length} of ${PODIUM_PLACES.length} podium spots`;
+  for (let place = 0; place < PODIUM_PLACES.length; place++) {
+    const box = boxes[place];
+    if (!box) return `its place ${place + 1} podium box isn't marked`;
+    const first = boxes[0]!;
+    if (box.max.x - box.min.x !== first.max.x - first.min.x || box.max.z - box.min.z !== first.max.z - first.min.z) return "its place podium boxes aren't the same size across";
+    const spot = spots[place];
+    const below = Math.ceil(spot.y) - 1;
+    if (Math.floor(spot.x) < box.min.x || Math.floor(spot.x) > box.max.x || Math.floor(spot.z) < box.min.z || Math.floor(spot.z) > box.max.z || below < box.min.y || below > box.max.y) {
+      return `its place ${place + 1} podium box doesn't hold the spot of place ${place + 1}`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The shared podium for players on `ranks` (podiumRanks), slot by slot left to right as built: the
+ * copies that put each one on the podium for their place (none where it's already the one built
+ * there), and where each stands, on the copied podium, their facing the slot's. The box of the place
+ * is moved so its lowest corner lands on the slot's box's, so every podium rests where its slot's
+ * did. Call podiumProblem first.
+ */
+export function podiumArrangement(field: Field, ranks: readonly number[]): { swaps: PodiumSwap[]; spots: Spot[] } {
+  const { spots: built, boxes } = builtPodium(field);
+  const swaps: PodiumSwap[] = [];
+  const spots = ranks.map((rank, slot) => {
+    const place = Math.min(Math.max(rank, 1), PODIUM_PLACES.length) - 1;
+    const from = boxes[place]!;
+    const to = boxes[slot]!;
+    const by = { x: to.min.x - from.min.x, y: to.min.y - from.min.y, z: to.min.z - from.min.z };
+    if (place !== slot) swaps.push({ slot, place, from, to, by });
+    const stand = built[place];
+    return { x: stand.x + by.x, y: stand.y + by.y, z: stand.z + by.z, yaw: built[slot].yaw ?? stand.yaw };
+  });
+  return { swaps, spots };
 }
 
 /** The yaw from `from` toward `to` (Minecraft's: 0 looks south, +z; 90 west, -x). */

@@ -4,7 +4,7 @@
 // placed, turned or not.
 import { describe, expect, it } from "vitest";
 import { mapChecklist, placeArena, STRUCTURE_REGION, arenaRequirements, type MapConfig } from "@minecade/minigame-core/config";
-import { ARENAS, ARENA_HEIGHT, LEG_BREAKER_HEIGHT, MARKUP, PAINTER_TEAMS, TILED } from "../behavior_pack/scripts/minigames/arenas.ts";
+import { ARENAS, ARENA_HEIGHT, LEG_BREAKER_HEIGHT, MARKUP, PAINTER_TEAMS, PODIUM_ARENA, PODIUM_PLACES, TILED } from "../behavior_pack/scripts/minigames/arenas.ts";
 import { HOT_FLOOR } from "../behavior_pack/scripts/minigames/hot-floor.ts";
 import { HUNTER } from "../behavior_pack/scripts/minigames/hunter.ts";
 import { MINIGAMES } from "../behavior_pack/scripts/minigames/index.ts";
@@ -17,7 +17,7 @@ const ORIGIN = { x: 1000, y: 64, z: 0 };
 
 describe("Block Party's arenas", () => {
   it("are every minigame of the plan, built or not, each an editor entry of its own", () => {
-    expect(config.arenas).toBe(ARENAS);
+    expect(config.arenas).toContain(PODIUM_ARENA);
     expect(ARENAS).toHaveLength(44);
     const byId = new Map(ARENAS.map((arena) => [arena.id, arena.name]));
     expect(byId.size).toBe(ARENAS.length);
@@ -127,29 +127,25 @@ describe("Block Party's arenas", () => {
     expect(camera.x - podium[0].x).toBe(8);
   });
 
-  it("ask every arena map for a minigame podium of 4, its camera one a map can do without", () => {
+  it("ask the podium map, and no minigame's, for 4 spots, a box for each place and a camera it can do without", () => {
+    for (const arena of ARENAS) expect((arena.map?.points as Record<string, unknown>)?.[MARKUP.podium]).toBeUndefined();
+    expect(config.arenas).toEqual([...ARENAS, PODIUM_ARENA]);
     const base: MapConfig = {
-      name: "No podium",
-      spawns: [
-        [10, 1, 10],
-        [12, 1, 10],
-        [14, 1, 10],
-        [16, 1, 10],
-      ],
-      spectatorSpawn: [15, 12, 2],
-      regions: { [STRUCTURE_REGION]: [{ min: [0, 0, 0], max: [29, 15, 49] }], [MARKUP.floor]: [{ min: [5, 0, 5], max: [22, 0, 40] }] },
+      name: "Podium",
+      spawns: [],
+      regions: { [STRUCTURE_REGION]: [{ min: [0, 0, 0], max: [19, 9, 19] }] },
     };
-    for (const arena of ARENAS) {
-      const points = arena.map?.points as Record<string, { label?: string; count?: number }>;
-      expect(points[MARKUP.podium]).toMatchObject({ label: "Minigame podium", count: 4 });
-      expect(points[MARKUP.podiumCamera]).toMatchObject({ label: "Podium camera" });
-      expect(arena.map?.adjustable?.[`points.${MARKUP.podiumCamera}`]).toEqual({ off: true });
-    }
-    const requires = arenaRequirements(ARENAS[0]);
+    const requires = arenaRequirements(PODIUM_ARENA);
     expect(mapChecklist(base, { kind: "game", maxPlayers: 4, requires }).ready).toBe(false);
-    const podium = { [MARKUP.podium]: [0, 1, 2, 3].map((i): [number, number, number] => [10 + i * 2, 1, 44]) };
-    expect(mapChecklist({ ...base, points: podium }, { kind: "game", maxPlayers: 4, requires }).ready).toBe(false);
-    expect(mapChecklist({ ...base, points: podium, requirements: { [`points.${MARKUP.podiumCamera}`]: false } }, { kind: "game", maxPlayers: 4, requires }).ready).toBe(true);
+    const points = { [MARKUP.podium]: [0, 1, 2, 3].map((i): [number, number, number] => [2 + i * 4, 4 - i, 10]) };
+    const regions = {
+      ...base.regions,
+      ...Object.fromEntries(PODIUM_PLACES.map((name, i) => [name, [{ min: [1 + i * 4, 0, 9], max: [3 + i * 4, 3, 11] }]])),
+    };
+    const ready = (more: Partial<MapConfig>) => mapChecklist({ ...base, ...more }, { kind: "game", maxPlayers: 4, requires }).ready;
+    expect(ready({ points, regions: base.regions })).toBe(false);
+    expect(ready({ points, regions })).toBe(false);
+    expect(ready({ points, regions, requirements: { [`points.${MARKUP.podiumCamera}`]: false } })).toBe(true);
   });
 
   it("say why an arena map can't be played, and its test arena stands in", () => {

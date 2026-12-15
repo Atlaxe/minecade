@@ -3,8 +3,8 @@
 // (animations.ts, holdPoint and the pack's held poses).
 import { describe, expect, it } from "vitest";
 import { CLIPS, HOLD_SUFFIX, PLAYER, holdOf, holdPoint, variantsOf } from "../behavior_pack/scripts/animations.ts";
-import { podiumLayout, podiumOrder, podiumPlaces, standInPodium, yawToward } from "../behavior_pack/scripts/minigame-podium.ts";
-import { MARKUP } from "../behavior_pack/scripts/minigames/arenas.ts";
+import { podiumArrangement, podiumLayout, podiumOrder, podiumPlaces, podiumProblem, podiumRanks, standInPodium, yawToward } from "../behavior_pack/scripts/minigame-podium.ts";
+import { MARKUP, PODIUM_PLACES } from "../behavior_pack/scripts/minigames/arenas.ts";
 import { testField, type Spot } from "../behavior_pack/scripts/minigames/kit.ts";
 import playerPack from "../resource_pack/animations/blockparty.player.animation.json";
 
@@ -110,5 +110,60 @@ describe("the poses held on the podium", () => {
         expect(clip.holdAt).toBeLessThan(clip.seconds);
       }
     }
+  });
+});
+
+describe("the shared podium", () => {
+  // Four podiums 3 across, side by side, each higher than the next: 1st is 4 tall, 4th is 1.
+  const boxes = [0, 1, 2, 3].map((i) => ({ min: { x: 100 + i * 4, y: 64, z: 200 }, max: { x: 102 + i * 4, y: 64 + 3 - i, z: 202 } }));
+  const spots: Spot[] = [0, 1, 2, 3].map((i) => ({ x: 101.5 + i * 4, y: 68 - i, z: 201.5, yaw: 180 }));
+  const built = (more: Partial<{ spots: Spot[]; boxes: typeof boxes }> = {}) =>
+    testField(MIN, [40, 20, 60], { points: { [MARKUP.podium]: more.spots ?? spots }, regions: Object.fromEntries(PODIUM_PLACES.map((name, i) => [name, (more.boxes ?? boxes)[i] ? [(more.boxes ?? boxes)[i]] : []])) });
+
+  it("ranks ties as one place and counts everyone ahead after them", () => {
+    expect(podiumRanks([["a"], ["b"], ["c"], ["d"]])).toEqual([1, 2, 3, 4]);
+    expect(podiumRanks([["a", "b"], ["c"], ["d"]])).toEqual([1, 1, 3, 4]);
+    expect(podiumRanks([["a"], ["b", "c", "d"]])).toEqual([1, 2, 2, 2]);
+    expect(podiumRanks([["a", "b"], ["c", "d"]])).toEqual([1, 1, 3, 3]);
+    expect(podiumRanks([["a", "b", "c", "d"]])).toEqual([1, 1, 1, 1]);
+  });
+
+  it("is usable when every spot and place box is marked, the same size across, each holding its spot", () => {
+    expect(podiumProblem(built())).toBeUndefined();
+    expect(podiumProblem(built({ spots: spots.slice(0, 3) }))).toBe("it marks 3 of 4 podium spots");
+    expect(podiumProblem(built({ boxes: boxes.slice(0, 2) }))).toBe("its place 3 podium box isn't marked");
+    expect(podiumProblem(built({ boxes: [...boxes.slice(0, 3), { ...boxes[3], max: { ...boxes[3].max, x: 116 } }] }))).toBe("its place podium boxes aren't the same size across");
+    expect(podiumProblem(built({ spots: [spots[0], { ...spots[1], z: 230.5 }, spots[2], spots[3]] }))).toBe("its place 2 podium box doesn't hold the spot of place 2");
+  });
+
+  it("leaves a podium alone when its player's place is the one built there", () => {
+    const { swaps, spots: stand } = podiumArrangement(built(), [1, 2, 3, 4]);
+    expect(swaps).toEqual([]);
+    expect(stand).toEqual(spots);
+  });
+
+  it("puts a 1st place podium under both of two players tied for 1st, and 3rd and 4th under the others", () => {
+    const { swaps, spots: stand } = podiumArrangement(built(), [1, 1, 3, 4]);
+    // Only slot 2 changes: it gets the 1st place podium, its lowest corner on the slot's.
+    expect(swaps).toEqual([{ slot: 1, place: 0, from: boxes[0], to: boxes[1], by: { x: 4, y: 0, z: 0 } }]);
+    // The second 1st place player stands where the first does, 4 blocks along, as high as the first.
+    expect(stand[1]).toEqual({ x: 105.5, y: 68, z: 201.5, yaw: 180 });
+    expect(stand[0]).toEqual(spots[0]);
+    expect(stand[2]).toEqual(spots[2]);
+  });
+
+  it("moves a taller podium by where its slot's box starts, and the player up with it", () => {
+    const { swaps, spots: stand } = podiumArrangement(built(), [2, 2, 2, 2].map((rank, i) => (i === 3 ? 1 : rank)));
+    expect(swaps.map((swap) => [swap.slot, swap.place])).toEqual([[0, 1], [2, 1], [3, 0]]);
+    expect(stand[3]).toEqual({ x: 113.5, y: 68, z: 201.5, yaw: 180 });
+    expect(stand[0]).toEqual({ x: 105.5 - 4, y: 67, z: 201.5, yaw: 180 });
+  });
+
+  it("stands the camera on the shared podium's spots as arranged", () => {
+    const { spots: stand } = podiumArrangement(built(), [1, 1]);
+    const field = built();
+    const layout = podiumLayout({ ...field, points: (name) => (name === MARKUP.podium ? stand : field.points(name)) }, 2, [], RULES);
+    expect(layout.marked).toBe(true);
+    expect(layout.spots).toEqual(stand);
   });
 });

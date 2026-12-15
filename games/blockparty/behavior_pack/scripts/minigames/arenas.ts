@@ -158,18 +158,36 @@ export const MARKUP = {
   bombSites: "bombSites",
 } as const;
 
+/** The podium map's arena id (blockparty-podium), and the boxes that mark each place's podium, 1st to 4th. */
+export const PODIUM_ID = "podium";
+export const PODIUM_PLACES = ["place1", "place2", "place3", "place4"] as const;
+
 /**
- * Every arena map's minigame podium (the user, 2026-11-18): 4 spots, 1st place to 4th in order, each
- * placed standing where a player stands with their facing taken; and the Podium camera, placed the
- * same way where the camera goes (Take my facing). A map can do without the camera (Checklist
- * Features): the shot then stands in front of the podium. An arena with no podium plays its results
- * at its spawns.
+ * The minigame podium (the user, 2026-12-15): one structure for every minigame, a map of its own
+ * under the minigames (blockparty-podium), placed where the results play. It marks 4 spots, 1st
+ * place to 4th as built, each placed standing where a player stands with their facing taken; one
+ * box round each place's podium (the same size across, each holding its own spot); and the Podium
+ * camera (Take my facing), which can be turned off in the Checklist Features: the shot then stands
+ * in front of the podium. After a minigame the podium under each player is the one for their place
+ * (minigame-podium.ts, podiumArrangement): two tied for 1st both stand on a 1st place podium.
  */
-const PODIUM = {
-  [MARKUP.podium]: { label: "Minigame podium", count: 4, marker: "player" },
-  [MARKUP.podiumCamera]: { label: "Podium camera" },
-} as const;
-const PODIUM_ADJUSTABLE = { [`points.${MARKUP.podiumCamera}`]: { off: true } };
+export const PODIUM_ARENA: ArenaConfig = {
+  id: PODIUM_ID,
+  name: "Podium",
+  maxPlayers: 4,
+  box: { footprint: ARENA_SLOT_FOOTPRINT, height: ARENA_HEIGHT },
+  map: {
+    spawns: false,
+    // Nobody watches from it: the checklist asks for no spectator or queue spawn.
+    spectatorSpawn: false,
+    points: {
+      [MARKUP.podium]: { label: "Podium spots", count: 4, marker: "player" },
+      [MARKUP.podiumCamera]: { label: "Podium camera" },
+    },
+    regions: Object.fromEntries(PODIUM_PLACES.map((name, place) => [name, { label: `${["1st", "2nd", "3rd", "4th"][place]} place podium`, inside: STRUCTURE_REGION }])),
+    adjustable: { [`points.${MARKUP.podiumCamera}`]: { off: true } },
+  },
+};
 
 /** The 2v2 sides, as team spawns and per-team marks are keyed (Co-op Painters' first). */
 export const PAINTER_TEAMS = [
@@ -201,16 +219,15 @@ const player = (label: string, count?: number): MapEntryRequirement => ({ label,
 const post = (label: string, count?: number): MapEntryRequirement => ({ label, ...(count !== undefined ? { count } : {}) });
 const region = (label: string, count?: number): MapEntryRequirement => ({ label, ...inside, ...(count !== undefined ? { count } : {}) });
 
-/** The checklist every arena has around a minigame's own: the spectator spawn, the podium and its camera. */
+/** The checklist every arena has around a minigame's own: the spectator spawn. */
 function entry(id: string, name: string, map: MapRequirementsConfig, options: { teams?: boolean; height?: number } = {}): ArenaConfig {
-  const points = (map.points ?? {}) as Record<string, MapEntryRequirement>;
   return {
     id,
     name,
     maxPlayers: 4,
     ...(options.teams ? { teams: TWO_TEAMS } : {}),
     box: { footprint: ARENA_SLOT_FOOTPRINT, height: options.height ?? ARENA_HEIGHT },
-    map: { ...map, spectatorSpawn: true, points: { ...points, ...PODIUM }, adjustable: { ...map.adjustable, ...PODIUM_ADJUSTABLE } },
+    map: { ...map, spectatorSpawn: true },
   };
 }
 
