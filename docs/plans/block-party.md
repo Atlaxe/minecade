@@ -1602,7 +1602,7 @@ Barnyard Bluff.
 
 **1v3**
 - **Hunter vs. Runners:** one player hunts three who each have to reach a goal.
-- **Trap Master:** the solo springs traps (drop, vanish, TNT, water) while three cross a gauntlet.
+- **Trap Master:** the solo springs 9 traps (water logs, lava, slime, TNT, cobweb, tightrope, parkour) from jump-on buttons while three cross a gauntlet with 3 lives each.
 - **Defend the Core:** three defenders against one raider with high health and strong gear.
 - **Barnyard Bluff:** three players disguised as farm animals among real ones; the farmer finds them.
 - **Labyrinth:** three run a maze to the exit from a hunter who sees over the walls; every runner
