@@ -185,19 +185,19 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
       floor(30, 40),
       floor(30, 40, STONE, 1),
       fill([0, 1, 15], [29, 1, 21], WATER),
-      ...[7, 9, 11, 26, 28, 30].map((z) => fill([0, 2, z], [29, 2, z], { id: "minecraft:rail", states: { rail_direction: 1 } })),
+      ...[7, 9, 11, 26, 28].map((z) => fill([0, 2, z], [29, 2, z], { id: "minecraft:rail", states: { rail_direction: 1 } })),
       fill([0, 1, 35], [29, 1, 39], GOLD),
     ],
     spawns: row(4, [6, 2, 2, S], 6, 0),
     regions: {
       [MARKUP.finish]: [[[0, 1, 35], [29, 1, 39]]],
-      [MARKUP.tracks]: [7, 9, 11, 26, 28, 30].map((z): Cells => [[0, 2, z], [29, 2, z]]),
+      [MARKUP.tracks]: [7, 9, 11, 26, 28].map((z): Cells => [[0, 2, z], [29, 2, z]]),
       [MARKUP.waterLanes]: [16, 18, 20].map((z): Cells => [[0, 1, z], [29, 1, z]]),
     },
     // Lanes alternate ways: a start at one end, its end at the other.
     points: {
-      [MARKUP.cartStarts]: [7, 9, 11, 26, 28, 30].map((z, i): At => [i % 2 === 0 ? 0 : 29, 2, z, 0]),
-      [MARKUP.cartEnds]: [7, 9, 11, 26, 28, 30].map((z, i): At => [i % 2 === 0 ? 29 : 0, 2, z, 0]),
+      [MARKUP.cartStarts]: [7, 9, 11, 26, 28].map((z, i): At => [i % 2 === 0 ? 0 : 29, 2, z, 0]),
+      [MARKUP.cartEnds]: [7, 9, 11, 26, 28].map((z, i): At => [i % 2 === 0 ? 29 : 0, 2, z, 0]),
       [MARKUP.logStarts]: [16, 18, 20].map((z, i): At => [i % 2 === 0 ? 0 : 29, 1, z, 0]),
       [MARKUP.logEnds]: [16, 18, 20].map((z, i): At => [i % 2 === 0 ? 29 : 0, 1, z, 0]),
     },

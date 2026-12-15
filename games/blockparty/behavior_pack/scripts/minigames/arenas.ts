@@ -358,10 +358,10 @@ export const ARENAS: ArenaConfig[] = [
   // ---- Races and courses -------------------------------------------------------------------
   entry("minecarts", "Minecart Dodge", {
     spawns: FOUR,
-    regions: { [MARKUP.finish]: region("Finish"), [MARKUP.tracks]: region("Track lanes", 6), [MARKUP.waterLanes]: region("Water lanes", 3) },
+    regions: { [MARKUP.finish]: region("Finish"), [MARKUP.tracks]: region("Track lanes", 5), [MARKUP.waterLanes]: region("Water lanes", 3) },
     points: {
-      [MARKUP.cartStarts]: post("Cart starts (on the rail; the 1st goes with the 1st Cart end)", 6),
-      [MARKUP.cartEnds]: post("Cart ends (on the rail)", 6),
+      [MARKUP.cartStarts]: post("Cart starts", 5),
+      [MARKUP.cartEnds]: post("Cart ends", 5),
       [MARKUP.logStarts]: post("Log starts (in the water's top block)", 3),
       [MARKUP.logEnds]: post("Log ends (in the water's top block)", 3),
     },
@@ -381,10 +381,10 @@ export const ARENAS: ArenaConfig[] = [
       respawn: setting("Back after", 10, 0, 40, TENTHS),
     },
     adjustable: {
-      [`regions.${MARKUP.tracks}`]: { off: true, min: 1, max: 10 },
+      [`regions.${MARKUP.tracks}`]: { off: true, min: 3, max: 10 },
       [`regions.${MARKUP.waterLanes}`]: { off: true, min: 1, max: 8 },
-      [`points.${MARKUP.cartStarts}`]: { off: true, min: 1, max: 10 },
-      [`points.${MARKUP.cartEnds}`]: { off: true, min: 1, max: 10 },
+      [`points.${MARKUP.cartStarts}`]: { off: true, min: 3, max: 10 },
+      [`points.${MARKUP.cartEnds}`]: { off: true, min: 3, max: 10 },
       [`points.${MARKUP.logStarts}`]: { off: true, min: 1, max: 8 },
       [`points.${MARKUP.logEnds}`]: { off: true, min: 1, max: 8 },
     },
