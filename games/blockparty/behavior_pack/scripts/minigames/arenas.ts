@@ -353,7 +353,7 @@ export const ARENAS: ArenaConfig[] = [
   entry("montecarlo", "Montecarlo", {
     spawns: { min: 1, ...inside },
     points: { [MARKUP.hallwayStarts]: player("Hallway starts", 4) },
-    regions: { [MARKUP.hallways]: region("Hallways", 4), [MARKUP.doors]: region("Doors", 12), [MARKUP.passages]: region("Door passages (wall to clear)", 12), [MARKUP.finish]: region("Finish") },
+    regions: { [MARKUP.hallways]: region("Hallways", 4), [MARKUP.doors]: region("Doors", 12), [MARKUP.passages]: region("Door passages (wall to clear behind a right door)", 4), [MARKUP.finish]: region("Finish") },
     settings: {
       playTime: playTime(60, 30, 120),
       rightDoors: setting("Right doors per hallway", 1, 1, 2),
@@ -363,6 +363,7 @@ export const ARENAS: ArenaConfig[] = [
       [`regions.${MARKUP.hallways}`]: { min: 3, max: 8 },
       [`points.${MARKUP.hallwayStarts}`]: { min: 3, max: 8 },
       [`regions.${MARKUP.doors}`]: { min: 6, max: 48 },
+      [`regions.${MARKUP.passages}`]: { min: 3, max: 8 },
     },
   }),
   entry("ladder", "Climb the Ladder", {

@@ -221,6 +221,8 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     regions: {
       [MARKUP.hallways]: [0, 14, 28, 42].map((z): Cells => [[1, 0, z], [8, 4, z + 13]]),
       [MARKUP.doors]: [0, 14, 28, 42].flatMap((z) => [2, 4, 7].map((x): Cells => [[x, 1, z + 13], [x, 2, z + 13]])),
+      // Already open doorways: clearing them changes nothing in the test arena.
+      [MARKUP.passages]: [0, 14, 28, 42].map((z): Cells => [[2, 1, z + 12], [2, 2, z + 12]]),
       [MARKUP.finish]: [[[1, 0, 56], [8, 0, 59]]],
     },
   },
