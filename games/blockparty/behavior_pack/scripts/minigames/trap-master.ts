@@ -1,47 +1,129 @@
 // Trap Master (1v3; docs/plans/block-party-minigames.md): the trio cross a gauntlet to the Finish.
-// The solo watches from a booth and hits levers, each springing its trap, the lever then waiting a
-// few seconds. Four kinds of trap: drop (the floor in its box drops away for a moment), vanish (every
-// block in its box vanishes for a moment), TNT (a lit TNT drops into its box and blows, throwing
-// runners near it: a push, breaking nothing), water (water pours over its box for a moment). The nth
-// lever of a kind works the nth trap of that kind. A runner who falls (Kill Y) or touches water goes
-// back to the start; one who reaches the Finish is through and watches the rest (play.finish). The
-// runners win if at least half get through before time; else the master. The time left shows top left.
-// Bots: the master watches the runners and springs a trap after its reaction time when a runner will
-// be in it as it goes off (a TNT's fuse ahead of them). Runners run the course as players do
-// (common.ts, botParkour: jumping its gaps), keep out of a sprung trap until it's over, and run a
-// trap's lever is waiting; at a trap that's ready, some fake (a step in, a pause, a step back) so the
-// master wastes it, and the rest run it.
-import { world, type Vector3 } from "@minecraft/server";
+// The solo watches from a booth and jumps on its buttons (2 x 2 pads of terracotta), each springing
+// its trap: green is ready, brown while the master stands on it, then once they step off it cools
+// down red, orange, yellow, lime and back to green. 9 traps of 7 kinds (the user's): water logs (the
+// logs over the water vanish), lava (the obsidian over the lava vanishes), slime (the one way through
+// the barrier after the slime jumps fills with a block pushing up), TNT (TNT falls on a few of its
+// drop spots and blows), cobweb (cobwebs 3 x 3 around each runner in it), tightrope (its fence gates
+// open over the dripstone) and parkour (its jump blocks vanish); each vanished block, opened gate,
+// filled way and cobweb is put back after a moment. The nth button of a kind works the nth trap of
+// that kind. Each runner has 3 lives (a Game setting) and one Leap: water, lava, a TNT blast, the
+// dripstone and a fall below Kill Y each take a life and send them back to the start; out of lives,
+// they're out. One who reaches the Finish is through and watches the rest (play.finish). The runners
+// win if at least half get through before time; else the master.
+// Bots: the master watches the runners and, when a runner will be in a trap by the time it gets to
+// that trap's button and it goes off, walks onto the button and back off. Runners run the course as
+// players do (common.ts, botParkour), keep out of a sprung trap until it's over, walk a tightrope's
+// fence line, fake at ready traps now and then so the master wastes them, and use their Leap when
+// they've been stuck at a gap for a while. Nothing pushes a bot here: every hurt sends it back.
+import { EntityComponentTypes, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
+import { leapPush } from "@minecade/minigame-core/config";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, blockId, blocksOf, botArm, botFlying, botLook, botOdds, botParkour, botStop, botWait, everyTick, fellOut, inside, isPlayer, moveTo, now, onPlan, setBlock, spawnIn, removeEntity } from "./common.ts";
+import {
+  BOT_RUN,
+  BOT_WALK,
+  blockAt,
+  blockId,
+  blocksOf,
+  botFlying,
+  botHold,
+  botLeap,
+  botLook,
+  botOdds,
+  botPace,
+  botParkour,
+  botStep,
+  botStop,
+  botWait,
+  everyTick,
+  fellOut,
+  flat,
+  isPlayer,
+  item,
+  moveTo,
+  now,
+  onPlan,
+  removeEntity,
+  setBlock,
+  shuffled,
+  spawnIn,
+  standing,
+  walkThrough,
+} from "./common.ts";
 import { middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 
-const KINDS = ["drop", "vanish", "tnt", "water"] as const;
+const KINDS = ["waterlog", "lava", "slime", "tnt", "cobweb", "tightrope", "parkour"] as const;
 type Kind = (typeof KINDS)[number];
-const TRAPS: Record<Kind, string> = { drop: MARKUP.dropTraps, vanish: MARKUP.vanishTraps, tnt: MARKUP.tntTraps, water: MARKUP.waterTraps };
-const LEVERS: Record<Kind, string> = { drop: MARKUP.dropLevers, vanish: MARKUP.vanishLevers, tnt: MARKUP.tntLevers, water: MARKUP.waterLevers };
+/** Each kind's trap regions (the TNT's are its drop spots) and its buttons. */
+const TRAPS: Record<Exclude<Kind, "tnt">, string> = {
+  waterlog: MARKUP.waterLogTraps,
+  lava: MARKUP.lavaTraps,
+  slime: MARKUP.slimeTraps,
+  cobweb: MARKUP.cobwebTraps,
+  tightrope: MARKUP.tightropeTraps,
+  parkour: MARKUP.parkourTraps,
+};
+const BUTTONS: Record<Kind, string> = {
+  waterlog: MARKUP.waterLogButtons,
+  lava: MARKUP.lavaButtons,
+  slime: MARKUP.slimeButtons,
+  tnt: MARKUP.tntButtons,
+  cobweb: MARKUP.cobwebButtons,
+  tightrope: MARKUP.tightropeButtons,
+  parkour: MARKUP.parkourButtons,
+};
 /** Ticks a TNT falls before it blows. */
 const FUSE = 30;
-/** Ticks a bot master watches a runner headed into a trap before it springs it (a Medium bot's: botWait). */
+/** Ticks a bot master watches a runner headed into a trap before it sets off for the button (a Medium bot's: botWait). */
 const BOT_REACT = 8;
-/** Ticks from a lever to its trap catching someone, by kind (the water has to pour, the TNT to blow). */
-const DELAY: Record<Kind, number> = { drop: 2, vanish: 2, tnt: FUSE, water: 6 };
+/** Ticks from a press to the trap catching someone, by kind (the TNT has to fall and blow). */
+const DELAY: Record<Kind, number> = { waterlog: 2, lava: 2, slime: 4, tnt: FUSE, cobweb: 1, tightrope: 2, parkour: 2 };
 /** The odds a bot runner fakes at a trap that's ready (a Medium bot's: botOdds), and how long it holds the fake and waits after, in ticks. */
 const BOT_FAKE = 0.4;
 const FAKE_HOLD = 10;
 const FAKE_WAIT = 30;
+/** Ticks after losing a life when nothing takes another. */
+const GRACE = 20;
+/** The Leap: a feather, used once, thrown the way the runner looks (Bridges' numbers: leapPush). */
+const LEAP_ITEM = "minecraft:feather";
+const LEAP = { forward: 3.2, lift: 0.55, up: 1 };
+/** A bot uses its Leap after this many ticks with no way on, onto ground up to LEAP_REACH blocks ahead, at up to LEAP_SPEED blocks a tick. */
+const BOT_STUCK = 40;
+const LEAP_REACH = 8;
+const LEAP_SPEED = 0.75;
+/** A bot runner in the air this long has been thrown somewhere it can't come back from: back to the start, no life lost. */
+const BOT_AIRBORNE = 100;
+/** A bot master that hasn't got onto the button it's after in this many ticks gives up on it. */
+const BOT_GIVE_UP = 100;
+
+/** A button's terracotta: brown while held, then red, orange, yellow and lime evenly across the cooldown, then green (ready). */
+const COOLING = ["red", "orange", "yellow", "lime"] as const;
+export function buttonColor(held: boolean, cooledFor: number | undefined, cooldown: number): string {
+  if (held) return "minecraft:brown_terracotta";
+  if (cooledFor === undefined || cooledFor >= cooldown) return "minecraft:green_terracotta";
+  return `minecraft:${COOLING[Math.min(COOLING.length - 1, Math.floor((Math.max(0, cooledFor) * COOLING.length) / cooldown))]}_terracotta`;
+}
 
 interface Trap {
   kind: Kind;
-  box: WorldBox;
-  lever: Vector3;
-  /** When its lever works again (system tick). */
-  ready: number;
-  /** Until when it's sprung (system tick): its floor gone, its water pouring, its TNT falling. */
+  /** Where it catches runners (the TNT's: its drop spots' footprint, down to the course). */
+  area: WorldBox;
+  /** Its button's blocks (the lowest layer of its box). */
+  button: WorldBox;
+  /** The TNT's drop spots. */
+  drops: Vector3[];
+  /** Ready; held (the master on it); or cooling since `since` (system tick). */
+  state: "ready" | "held" | "cooling";
+  since: number;
+  /** The terracotta its button shows now. */
+  color?: string;
+  /** Until when it's sprung (system tick): runners keep out. */
   until: number;
-  /** The blocks it took away, to put back. */
-  taken?: { at: Vector3; id: string }[];
+  /** Puts back what it changed. */
+  undo?: () => void;
+  /** A tightrope's fences and gates, each block's middle (bots walk along them). */
+  fences: Vector3[];
 }
 
 /** A bot runner at a trap: running it, or faking (in a step, holding, back out and waiting). */
@@ -56,23 +138,28 @@ export const TRAP_MASTER: MinigameDef = {
   id: "trapmaster",
   name: "Trap Master",
   kind: "1v3",
-  rules: "Runners: cross the gauntlet to the Finish. Master: spring the traps from your booth.",
+  rules: "Runners: cross the gauntlet to the Finish before your lives run out. Master: jump on your buttons to spring the traps.",
   tutorial: [
     {
-      objective: "Hit the levers in your booth to spring the traps on the runners. Stop half of them from reaching the Finish and you win.",      controls: [{ input: "attack", what: "Hit a lever to spring its trap" }],
+      objective: "Jump on a green button in your booth to spring its trap on the runners. It cools down once you step off. Stop half of them from reaching the Finish and you win.",
+      controls: [
+        { input: "move", what: "Walk to a button" },
+        { input: "jump", what: "Jump on a button to spring its trap" },
+      ],
     },
     {
-      objective: "Cross the gauntlet to the Finish. A fall or a touch of water sends you back to the start. Half of you through wins it.",
+      objective: "Cross the gauntlet to the Finish. Water, lava, TNT, dripstone and falls each cost a life and send you back to the start. Half of you through wins it.",
       controls: [
         { input: "move", what: "Run the course" },
         { input: "jump", what: "Jump the gaps" },
-        { input: "sprint", what: "Run" },
+        { input: "use", what: "Leap with the feather (once)" },
       ],
     },
   ],
   ...onPlan("trapmaster"),
   problem(field) {
     if (!field.regions(MARKUP.finish)[0]) return "its arena map has no Finish";
+    if (!KINDS.some((kind) => field.regions(BUTTONS[kind])[0])) return "its arena map has no trap buttons";
     return field.points(MARKUP.master)[0] ? undefined : "its arena map has no Master spawn";
   },
   spawns(field, sides) {
@@ -85,138 +172,328 @@ export const TRAP_MASTER: MinigameDef = {
     const finish = field.regions(MARKUP.finish)[0];
     const goal = middleOf(finish);
     const starts = field.points(MARKUP.runners);
+    const masterSpawn = field.points(MARKUP.master)[0];
     const total = play.setting("playTime") * 20;
     const open = Math.max(5, play.setting("open") * 2);
     const cooldown = play.setting("cooldown") * 20;
     const radius = play.setting("tntRadius");
+    const tntCount = play.setting("tntCount");
+    const webTime = play.setting("cobwebTime") * 20;
     const needed = Math.ceil(runners.length / 2);
-    const traps: Trap[] = KINDS.flatMap((kind) => {
-      const boxes = field.regions(TRAPS[kind]);
-      const levers = field.points(LEVERS[kind]);
-      return boxes.flatMap((box, i) => (levers[i] ? [{ kind, box, lever: levers[i], ready: 0, until: 0 }] : []));
-    });
-    for (const trap of traps) setBlock(dimension, trap.lever, "minecraft:lever", { lever_direction: "up_north_south" });
-    const floorY = Math.min(...starts.map((spot) => spot.y)) - 1;
-    const safe = new Set<string>();
-    const startOf = (who: Who) => starts[runners.indexOf(who)] ?? starts[0];
-    const sendBack = (who: Who, why: string) => {
-      moveTo(who, play.bodyOf(who), startOf(who));
-      play.tell(who, `${why} Back to the start.`);
-    };
-    const end = (trap: Trap) => {
-      for (const block of trap.taken ?? []) setBlock(dimension, block.at, block.id);
-      trap.taken = undefined;
-      if (trap.kind === "water") {
-        // The water and its flow, in and around the box.
-        const around = { min: { x: trap.box.min.x - 3, y: trap.box.min.y - 2, z: trap.box.min.z - 3 }, max: { x: trap.box.max.x + 3, y: trap.box.max.y, z: trap.box.max.z + 3 } };
-        for (const at of blocksOf(around)) if (blockId(dimension, at).includes("water")) setBlock(dimension, at, "minecraft:air");
-      }
-    };
-    const spring = (trap: Trap) => {
-      if (now() < trap.ready) return;
-      trap.ready = now() + cooldown;
-      trap.until = now() + (trap.kind === "tnt" ? FUSE + 5 : open + 2);
-      dimension.playSound("random.click", trap.lever);
-      if (trap.kind === "drop" || trap.kind === "vanish") {
-        const blocks = trap.kind === "drop" ? blocksOf({ min: trap.box.min, max: { ...trap.box.max, y: trap.box.min.y } }) : blocksOf(trap.box);
-        trap.taken = blocks.map((at) => ({ at, id: blockId(dimension, at) })).filter((block) => block.id !== "minecraft:air" && block.id !== "");
-        for (const block of trap.taken) setBlock(dimension, block.at, "minecraft:air");
-        scope.timeout(() => end(trap), open);
-      } else if (trap.kind === "water") {
-        for (const at of blocksOf({ min: { ...trap.box.min, y: trap.box.max.y }, max: trap.box.max })) setBlock(dimension, at, "minecraft:water");
-        scope.timeout(() => end(trap), open);
-      } else {
-        const middle = middleOf(trap.box);
-        const tnt = spawnIn(play, "minecraft:tnt", { x: middle.x, y: trap.box.max.y + 3, z: middle.z });
-        scope.timeout(() => {
-          const at = tnt?.isValid ? tnt.location : middle;
-          removeEntity(tnt);
-          try {
-            dimension.spawnParticle("minecraft:huge_explosion_emitter", at);
-          } catch {
-            // unloaded
-          }
-          dimension.playSound("random.explode", at, { volume: 2 });
-          for (const who of runners) {
-            const body = play.bodyOf(who);
-            if (body && !play.isOut(who) && Math.hypot(body.location.x - at.x, body.location.y - at.y, body.location.z - at.z) <= radius) play.push(who, at, 2.5);
-          }
-        }, FUSE);
-      }
-    };
-    const leverAt = (at: Vector3) => traps.find((trap) => Math.floor(trap.lever.x) === at.x && Math.floor(trap.lever.y) === at.y && Math.floor(trap.lever.z) === at.z);
-    const byMaster = (id: string) => play.bodyOf(master)?.id === id;
-    scope.subscribe(world.afterEvents.entityHitBlock, ({ damagingEntity, hitBlock }) => {
-      const trap = leverAt(hitBlock.location);
-      if (trap && byMaster(damagingEntity.id)) spring(trap);
-    });
-    scope.subscribe(world.afterEvents.playerInteractWithBlock, ({ player, block }) => {
-      const trap = leverAt(block.location);
-      if (trap && byMaster(player.id)) spring(trap);
-    });
-    play.notice(`${master.name} springs the traps. The rest: reach the Finish, ${needed} through wins.`);
+    const dripstone = field.regions(MARKUP.dripstone);
 
     // The way through, for the bots: how far along it a spot is (from the runners' start toward the
-    // Finish), each trap's stretch of it, and how far short of a sprung trap a runner keeps.
+    // Finish), and how far off it to one side.
     const start = starts[0] ?? field.spawns[0] ?? goal;
     const length = Math.hypot(goal.x - start.x, goal.z - start.z) || 1;
     const ux = (goal.x - start.x) / length;
     const uz = (goal.z - start.z) / length;
     const along = (at: Vector3) => (at.x - start.x) * ux + (at.z - start.z) * uz;
+    const across = (at: Vector3) => -(at.x - start.x) * uz + (at.z - start.z) * ux;
+    const wayAt = (s: number, side: number, y: number): Vector3 => ({ x: start.x + ux * s - uz * side, y, z: start.z + uz * s + ux * side });
+
+    const trapOf = (kind: Kind, area: WorldBox, button: WorldBox, drops: Vector3[] = []): Trap => {
+      const fences = kind === "tightrope" ? blocksOf(area).flatMap((at) => (/fence/.test(blockId(dimension, at)) ? [{ x: at.x + 0.5, y: at.y, z: at.z + 0.5 }] : [])) : [];
+      return { kind, area, button: { min: button.min, max: { ...button.max, y: button.min.y } }, drops, state: "ready", since: 0, until: 0, fences };
+    };
+    const traps: Trap[] = KINDS.flatMap((kind) => {
+      const buttons = field.regions(BUTTONS[kind]);
+      if (kind === "tnt") {
+        const drops = field.points(MARKUP.tntDrops);
+        if (!buttons[0] || drops.length === 0) return [];
+        const xs = drops.map((at) => Math.floor(at.x));
+        const zs = drops.map((at) => Math.floor(at.z));
+        const ys = drops.map((at) => Math.floor(at.y));
+        const area = { min: { x: Math.min(...xs), y: Math.min(...ys) - 12, z: Math.min(...zs) }, max: { x: Math.max(...xs), y: Math.max(...ys), z: Math.max(...zs) } };
+        return [trapOf(kind, area, buttons[0], drops)];
+      }
+      return field.regions(TRAPS[kind]).flatMap((area, i) => (buttons[i] ? [trapOf(kind, area, buttons[i])] : []));
+    });
+
+    // Lives, top right for each runner.
+    const lives = new Map(runners.map((who) => [who.key, play.setting("lives")]));
+    const grace = new Map<string, number>();
+    const safe = new Set<string>();
+    const leapt = new Set<string>();
+    /** Bots caught in cobwebs, till when. */
+    const webbed = new Map<string, number>();
+    const startOf = (who: Who) => starts[runners.indexOf(who)] ?? starts[0];
+    const livesText = (left: number) => `${left} ${left === 1 ? "life" : "lives"}`;
+    for (const who of runners) play.score(who, `Lives ${lives.get(who.key)}`);
+    const hurt = (who: Who, why: string) => {
+      if (safe.has(who.key) || play.isOut(who) || now() < (grace.get(who.key) ?? 0)) return;
+      grace.set(who.key, now() + GRACE);
+      const body = play.bodyOf(who);
+      if (body) dimension.playSound("game.player.hurt", body.location);
+      const left = (lives.get(who.key) ?? 1) - 1;
+      lives.set(who.key, left);
+      webbed.delete(who.key);
+      if (left <= 0) {
+        play.score(who, undefined);
+        play.say(`${who.name} is out of lives.`);
+        play.out(who);
+        return;
+      }
+      play.score(who, `Lives ${left}`);
+      moveTo(who, body, startOf(who));
+      play.tell(who, `${why} ${livesText(left)} left. Back to the start.`);
+    };
+
+    // The Leap: a feather each, used once.
+    for (const who of runners) play.give(who, item(LEAP_ITEM, { name: "Leap" }));
+    const leapDone = (who: Who) => {
+      leapt.add(who.key);
+      const body = play.bodyOf(who);
+      if (body) dimension.playSound("mob.enderdragon.flap", body.location, { pitch: 1.6, volume: 0.6 });
+      if (!who.player) {
+        botHold(play, who, undefined);
+        return;
+      }
+      takeFeather(who.player);
+    };
+    scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
+      if (itemStack.typeId !== LEAP_ITEM) return;
+      const who = runners.find((one) => one.player?.id === source.id);
+      if (!who || leapt.has(who.key) || safe.has(who.key) || play.isOut(who)) return;
+      try {
+        const push = leapPush(source.getViewDirection(), LEAP);
+        source.applyKnockback({ x: push.x, z: push.z }, push.vertical);
+      } catch {
+        return;
+      }
+      leapDone(who);
+    });
+
+    // Each button: terracotta laid on its blocks, its color kept up to date.
+    const paint = (trap: Trap) => {
+      const color = buttonColor(trap.state === "held", trap.state === "cooling" ? now() - trap.since : undefined, cooldown);
+      if (color === trap.color) return;
+      trap.color = color;
+      for (const at of blocksOf(trap.button)) setBlock(dimension, at, color);
+    };
+    for (const trap of traps) paint(trap);
+
+    /** Runners still running whose body is over a box. */
+    const runnersOver = (box: WorldBox, below: number, above: number) =>
+      runners.flatMap((who) => {
+        const body = play.bodyOf(who);
+        return body && !safe.has(who.key) && !play.isOut(who) && over(box, body.location, below, above) ? [{ who, body }] : [];
+      });
+    /** Takes away every block in a box but air and liquids, until undone. */
+    const vanish = (box: WorldBox) => {
+      const taken = blocksOf(box)
+        .map((at) => ({ at, id: blockId(dimension, at) }))
+        .filter((block) => !walkThrough(block.id));
+      for (const block of taken) setBlock(dimension, block.at, "minecraft:air");
+      return () => taken.forEach((block) => setBlock(dimension, block.at, block.id));
+    };
+    /** Puts `id` in a box's empty blocks, until undone. */
+    const fillEmpty = (cells: Vector3[], id: string) => {
+      const placed = cells.filter((at) => blockId(dimension, at) === "minecraft:air");
+      for (const at of placed) setBlock(dimension, at, id);
+      return () => placed.forEach((at) => blockId(dimension, at) === id && setBlock(dimension, at, "minecraft:air"));
+    };
+    const setGates = (box: WorldBox, open: boolean) => {
+      for (const at of blocksOf(box)) {
+        const block = blockAt(dimension, at);
+        try {
+          if (block?.typeId.includes("fence_gate")) block.setPermutation(block.permutation.withState("open_bit", open));
+        } catch {
+          // unloaded
+        }
+      }
+    };
+    const boom = (at: Vector3) => {
+      try {
+        dimension.spawnParticle("minecraft:huge_explosion_emitter", at);
+      } catch {
+        // unloaded
+      }
+      dimension.playSound("random.explode", at, { volume: 2 });
+      for (const who of runners) {
+        const body = play.bodyOf(who);
+        if (body && Math.hypot(body.location.x - at.x, body.location.y - at.y, body.location.z - at.z) <= radius) hurt(who, "Boom!");
+      }
+    };
+
+    const spring = (trap: Trap) => {
+      trap.undo?.();
+      trap.undo = undefined;
+      dimension.playSound("random.click", middleOf(trap.button));
+      let lasts = open;
+      const { area } = trap;
+      if (trap.kind === "waterlog" || trap.kind === "lava" || trap.kind === "parkour") trap.undo = vanish(area);
+      else if (trap.kind === "tightrope") {
+        setGates(area, true);
+        trap.undo = () => setGates(area, false);
+      } else if (trap.kind === "slime") {
+        // The block under the way through pushes up into it, a layer at a time; runners in it are pushed back out.
+        const id = blockId(dimension, { x: area.min.x, y: area.min.y - 1, z: area.min.z });
+        const block = walkThrough(id) ? "minecraft:smooth_stone" : id;
+        const undos: (() => void)[] = [];
+        trap.undo = () => undos.splice(0).forEach((undo) => undo());
+        dimension.playSound("tile.piston.out", middleOf(area));
+        for (let y = area.min.y; y <= area.max.y; y++) {
+          scope.timeout(() => {
+            if (!trap.undo) return;
+            for (const { who, body } of runnersOver({ min: { ...area.min, y }, max: { ...area.max, y } }, 0.5, 0)) {
+              const s = along(body.location);
+              moveTo(who, body, { ...wayAt(Math.min(s, along(middleOf(area))) - 2, across(body.location), body.location.y), yaw: (Math.atan2(-ux, uz) * 180) / Math.PI });
+            }
+            undos.push(fillEmpty(blocksOf({ min: { ...area.min, y }, max: { ...area.max, y } }), block));
+          }, (y - area.min.y) * 2);
+        }
+      } else if (trap.kind === "cobweb") {
+        lasts = webTime;
+        const cells: Vector3[] = [];
+        for (const { who, body } of runnersOver(area, 1, 2)) {
+          const { x, y, z } = body.location;
+          for (let dy = 0; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) cells.push({ x: Math.floor(x) + dx, y: Math.floor(y) + dy, z: Math.floor(z) + dz });
+          if (!who.player) webbed.set(who.key, now() + webTime);
+        }
+        trap.undo = fillEmpty(cells, "minecraft:web");
+      } else {
+        lasts = FUSE + 5;
+        for (const drop of shuffled(trap.drops, play.random).slice(0, tntCount)) {
+          const tnt = spawnIn(play, "minecraft:tnt", drop);
+          scope.timeout(() => {
+            const at = tnt?.isValid ? tnt.location : drop;
+            removeEntity(tnt);
+            boom(at);
+          }, FUSE);
+        }
+      }
+      trap.until = now() + lasts;
+      const undo = trap.undo;
+      if (undo) {
+        scope.timeout(() => {
+          if (trap.undo !== undo) return;
+          undo();
+          trap.undo = undefined;
+        }, lasts);
+      }
+    };
+    play.notice(`${master.name} springs the traps. The rest: reach the Finish, ${needed} through wins.`);
+
+    // Each trap's stretch of the way, and how far short of a sprung trap a runner keeps.
     const stretch = new Map(
       traps.map((trap) => {
-        const { min, max } = trap.box;
+        const { min, max } = trap.area;
         const ends = [along(min), along({ x: max.x + 1, y: 0, z: min.z }), along({ x: min.x, y: 0, z: max.z + 1 }), along({ x: max.x + 1, y: 0, z: max.z + 1 })];
         return [trap, { lo: Math.min(...ends), hi: Math.max(...ends) }] as const;
       }),
     );
-    const keepOff = (trap: Trap) => (trap.kind === "tnt" ? radius + 1 : trap.kind === "water" ? 4 : 1.2);
-    /** A spot `s` along the way, beside `at` as far as it is off the way. */
-    const onWay = (at: Vector3, s: number): Vector3 => ({ x: at.x + ux * (s - along(at)), y: at.y, z: at.z + uz * (s - along(at)) });
+    const keepOff = (trap: Trap) => (trap.kind === "tnt" ? radius + 1 : trap.kind === "cobweb" ? 2 : 1.2);
+
+    // The bot runners.
     const approaches = new Map<string, Approach>();
-    const runBot = (who: Who, at: Vector3) => {
+    const progress = new Map<string, { best: number; since: number }>();
+    const airborne = new Map<string, number>();
+    /**
+     * Where a bot runs to: the Finish, or over a tightrope the fence a few blocks ahead nearest its
+     * own side of the way (so it keeps to the line it's on, and gets onto the nearest one).
+     */
+    const aimOf = (at: Vector3): Vector3 => {
+      const s = along(at);
+      const side = across(at);
+      const ahead = traps.flatMap((trap) => trap.fences).filter((fence) => along(fence) > s + 1 && along(fence) < s + 4);
+      if (ahead.length === 0) return goal;
+      const next = ahead.reduce((best, one) => {
+        const gap = Math.abs(across(one) - side) - Math.abs(across(best) - side);
+        return gap < -0.3 || (gap <= 0.3 && along(one) > along(best)) ? one : best;
+      });
+      return { x: next.x, y: at.y, z: next.z };
+    };
+    /** The Leap, for a bot stuck at a gap: onto the first ground past it, up to LEAP_REACH ahead. */
+    const leapBot = (who: Who, at: Vector3): boolean => {
+      const to = aimOf(at);
+      const gap = flat(at, to) || 1;
+      const wx = (to.x - at.x) / gap;
+      const wz = (to.z - at.z) / gap;
+      let past = false;
+      for (let d = 1; d <= LEAP_REACH; d += 0.25) {
+        const x = at.x + wx * d;
+        const z = at.z + wz * d;
+        const ground = !walkThrough(blockId(dimension, { x, y: at.y - 0.5, z })) && walkThrough(blockId(dimension, { x, y: at.y + 0.5, z }));
+        if (!ground) past = true;
+        else if (past) {
+          const land = Math.min(d + 0.5, LEAP_REACH);
+          return botLeap(play, who, { x: at.x + wx * land, y: at.y, z: at.z + wz * land }, LEAP_SPEED);
+        }
+      }
+      return false;
+    };
+    /** A bot running on toward the Finish, its Leap used when it's been stuck a while. */
+    const runOn = (who: Who, at: Vector3, speed: number) => {
+      const s = along(at);
+      const seen = progress.get(who.key);
+      if (!seen || s > seen.best + 0.5) progress.set(who.key, { best: s, since: now() });
+      else if (now() - seen.since > BOT_STUCK && !leapt.has(who.key) && leapBot(who, at)) {
+        leapDone(who);
+        return;
+      }
+      botParkour(play, who, aimOf(at), speed, 0.4);
+    };
+    const runBot = (who: Who, body: Entity, at: Vector3) => {
+      // Thrown somewhere it can't come back from (it never landed): back to the start.
+      if (standing(body)) airborne.delete(who.key);
+      else if (!airborne.has(who.key)) airborne.set(who.key, now());
+      else if (now() - airborne.get(who.key)! > BOT_AIRBORNE) {
+        airborne.delete(who.key);
+        moveTo(who, body, startOf(who));
+        return;
+      }
       if (botFlying(play, who)) return;
+      if (now() < (webbed.get(who.key) ?? 0)) {
+        progress.delete(who.key);
+        botStop(play, who);
+        return;
+      }
       const s = along(at);
       const trap = traps.filter((one) => stretch.get(one)!.hi > s).sort((p, q) => stretch.get(p)!.lo - stretch.get(q)!.lo)[0];
-      const span = trap && stretch.get(trap)!;
+      const span = trap && stretch.get(trap);
       if (!trap || !span || span.lo - keepOff(trap) - 2.5 > s) {
         approaches.delete(who.key);
-        botParkour(play, who, goal, BOT_WALK, 0.4);
+        runOn(who, at, BOT_WALK);
         return;
       }
       const inTrap = s > span.lo - 0.3;
       if (now() < trap.until) {
-        // Sprung: out of its way till it's over (on through a TNT's blast, when already in it).
+        // Sprung: out of its way till it's over (on through a TNT's blast or a cobweb's, when already in it).
         approaches.delete(who.key);
-        if (inTrap && trap.kind === "tnt") botParkour(play, who, goal, BOT_RUN, 0.4);
-        else if (s > span.lo - keepOff(trap)) botParkour(play, who, onWay(at, span.lo - keepOff(trap) - 0.3), BOT_WALK, 0.2);
+        progress.delete(who.key);
+        if (inTrap && (trap.kind === "tnt" || trap.kind === "cobweb")) botParkour(play, who, aimOf(at), BOT_RUN, 0.4);
+        else if (s > span.lo - keepOff(trap)) botParkour(play, who, wayAt(span.lo - keepOff(trap) - 0.3, across(at), at.y), BOT_WALK, 0.2);
         else botStop(play, who);
         return;
       }
       let plan = approaches.get(who.key);
       if (plan?.trap !== trap) {
-        // Its lever waiting, or already in it: run it. Ready: fake now and then (never a TNT: its fuse gives it away), else run it.
-        const fake = now() >= trap.ready && !inTrap && trap.kind !== "tnt" && play.random() < botOdds(play, BOT_FAKE);
+        // Its button cooling, or already in it: run it. Ready: fake now and then (never a TNT: its fuse gives it away), else run it.
+        const fake = trap.state === "ready" && !inTrap && trap.kind !== "tnt" && play.random() < botOdds(play, BOT_FAKE);
         approaches.set(who.key, (plan = { trap, plan: fake ? "in" : "run", until: 0 }));
       }
-      if (now() < trap.ready) plan.plan = "run";
+      if (trap.state !== "ready") plan.plan = "run";
+      if (plan.plan !== "run") progress.delete(who.key);
       if (plan.plan === "in") {
-        if (botParkour(play, who, onWay(at, span.lo + 0.1), BOT_WALK, 0.2)) Object.assign(plan, { plan: "hold", until: now() + botWait(play, FAKE_HOLD) + Math.floor(play.random() * 8) });
+        if (botParkour(play, who, wayAt(span.lo + 0.1, across(at), at.y), BOT_WALK, 0.2)) Object.assign(plan, { plan: "hold", until: now() + botWait(play, FAKE_HOLD) + Math.floor(play.random() * 8) });
       } else if (plan.plan === "hold") {
         botStop(play, who);
         if (now() >= plan.until) Object.assign(plan, { plan: "out", until: now() + botWait(play, FAKE_WAIT) });
       } else if (plan.plan === "out") {
-        if (botParkour(play, who, onWay(at, span.lo - 1.5), BOT_WALK * 1.2, 0.2) && now() >= plan.until) plan.plan = "run";
-      } else botParkour(play, who, goal, BOT_RUN, 0.4);
+        if (botParkour(play, who, wayAt(span.lo - 1.5, across(at), at.y), BOT_WALK * 1.2, 0.2) && now() >= plan.until) plan.plan = "run";
+      } else runOn(who, at, BOT_RUN);
     };
 
-    // The bot master: each runner's speed (to see where they'll be), and when it first saw each trap about to catch someone.
+    // The bot master: each runner's speed (to see where they'll be), when it first saw each trap about
+    // to catch someone, and the button it's walking to (then back to its spawn, stepping off).
     const speeds = new Map<string, { at: Vector3; x: number; z: number }>();
     const watching = new Map<Trap, { since: number; will: boolean }>();
     const react = botWait(play, BOT_REACT);
-    const masterBot = (tick: number) => {
-      const masterBody = play.bodyOf(master);
-      if (!masterBody || isPlayer(masterBody)) return;
+    let target: Trap | undefined;
+    let targetSince = 0;
+    let back = false;
+    const masterBot = (tick: number, masterBody: Entity) => {
       const moving = runners.flatMap((who) => {
         const body = play.bodyOf(who);
         if (!body || safe.has(who.key) || play.isOut(who)) return [];
@@ -229,15 +506,20 @@ export const TRAP_MASTER: MinigameDef = {
         speeds.set(who.key, speed);
         return [speed];
       });
+      if (target) {
+        if (target.state !== "ready" || now() - targetSince > BOT_GIVE_UP) back = true;
+        if (!back) botStep(play, master, middleOf(target.button), BOT_RUN, 0.2);
+        else if (!masterSpawn || botStep(play, master, masterSpawn, BOT_WALK, 0.4) || flat(masterBody.location, middleOf(target.button)) > 4) {
+          target = undefined;
+          back = false;
+        }
+        return;
+      }
       if (tick % 10 === 0 && moving[0]) botLook(play, master, moving[0].at, true);
       for (const trap of traps) {
-        if (now() < trap.ready) continue;
-        const delay = DELAY[trap.kind];
-        const middle = middleOf(trap.box);
-        const caught = moving.some(({ at, x, z }) => {
-          const then = { x: at.x + x * delay, y: at.y, z: at.z + z * delay };
-          return trap.kind === "tnt" ? Math.hypot(then.x - middle.x, then.z - middle.z) <= radius - 0.5 : inside(trap.box, then, trap.kind === "water" ? 1.5 : 0.3);
-        });
+        if (trap.state !== "ready") continue;
+        const ticks = flat(masterBody.location, middleOf(trap.button)) / botPace(play, BOT_RUN) + DELAY[trap.kind];
+        const caught = moving.some(({ at, x, z }) => over(trap.area, { x: at.x + x * ticks, y: at.y, z: at.z + z * ticks }, 1, 3));
         if (!caught) {
           watching.delete(trap);
           continue;
@@ -245,16 +527,27 @@ export const TRAP_MASTER: MinigameDef = {
         let seen = watching.get(trap);
         if (!seen) watching.set(trap, (seen = { since: tick, will: play.random() < botOdds(play, 0.75) }));
         if (seen.will && tick - seen.since >= react) {
-          // Its lever pulled, as a player hits it.
-          botLook(play, master, trap.lever);
-          botArm(play, master);
-          spring(trap);
           watching.delete(trap);
+          target = trap;
+          targetSince = now();
+          return;
         }
       }
     };
 
+    const ended = () => safe.size >= needed || safe.size + runners.filter((who) => !safe.has(who.key) && !play.isOut(who)).length < needed;
     await everyTick(play, total, (tick) => {
+      // The buttons: a press springs a ready trap; stepping off starts its cooldown. A bot master presses only the one it's after.
+      const masterBody = play.bodyOf(master);
+      for (const trap of traps) {
+        const on = !!masterBody && over(trap.button, masterBody.location, 0, 1) && (isPlayer(masterBody) || trap === target);
+        if (trap.state === "ready" && on) {
+          trap.state = "held";
+          spring(trap);
+        } else if (trap.state === "held" && !on) Object.assign(trap, { state: "cooling", since: now() });
+        else if (trap.state === "cooling" && now() - trap.since >= cooldown) trap.state = "ready";
+        paint(trap);
+      }
       for (const who of runners) {
         if (safe.has(who.key) || play.isOut(who)) continue;
         const body = play.bodyOf(who);
@@ -262,19 +555,35 @@ export const TRAP_MASTER: MinigameDef = {
         const at = body.location;
         if (over(finish, at, 1, 3)) {
           safe.add(who.key);
+          play.score(who, undefined);
           play.say(`${who.name} made it through.`);
           play.finish(who);
           continue;
         }
-        if (fellOut(field, body, floorY, 2)) sendBack(who, "You fell!");
-        else if (blockId(dimension, at).includes("water") || blockId(dimension, { x: at.x, y: at.y + 1, z: at.z }).includes("water")) sendBack(who, "Water!");
-        else if (!isPlayer(body)) runBot(who, at);
+        const feet = blockId(dimension, at);
+        const head = blockId(dimension, { x: at.x, y: at.y + 1, z: at.z });
+        if (fellOut(field, body, Math.min(...starts.map((spot) => spot.y)) - 1, 3)) hurt(who, "You fell!");
+        else if (feet.includes("lava") || head.includes("lava")) hurt(who, "Lava!");
+        else if (feet.includes("water") || head.includes("water")) hurt(who, "Water!");
+        else if (dripstone.some((box) => over(box, at, 0, 1))) hurt(who, "Dripstone!");
+        else if (!isPlayer(body)) runBot(who, body, at);
       }
-      masterBot(tick);
+      if (masterBody && !isPlayer(masterBody)) masterBot(tick, masterBody);
       if (tick % 5 === 0) play.clock(total - tick);
-      return safe.size >= needed;
+      return ended();
     });
-    for (const trap of traps) end(trap);
+    for (const trap of traps) trap.undo?.();
     return { winner: safe.size >= needed ? 1 : 0 };
   },
 };
+
+/** Takes a player's Leap feather away once it's used. */
+function takeFeather(player: Player): void {
+  try {
+    const inventory = player.getComponent(EntityComponentTypes.Inventory)?.container;
+    if (!inventory) return;
+    for (let slot = 0; slot < inventory.size; slot++) if (inventory.getItem(slot)?.typeId === LEAP_ITEM) inventory.setItem(slot);
+  } catch {
+    // gone
+  }
+}

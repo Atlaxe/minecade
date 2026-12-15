@@ -213,7 +213,7 @@ Shared work the minigames lean on, built before the minigames that need them.
    (`play.tiles`, in side order); the rules camera, spectator spawn and podium are the first
    copy's. Every copy is a ticking area while it plays (the server's 300-chunk room, Build Swap's
    limit). Montecarlo, Cook's Request, Paired Parkour, Carry Race.
-10. **Lists in pairs and groups.** Trap Master's nth lever works its nth trap, and Montecarlo's nth
+10. **Lists in pairs and groups.** Trap Master's nth button of a kind works its nth trap, and Montecarlo's nth
     hallway start is its nth hallway's (counts keep their order already); the checklist needs a rule
     that two lists have the same count. Montecarlo also groups its doors by the hallway box each is
     inside.
@@ -321,7 +321,7 @@ Shared work the minigames lean on, built before the minigames that need them.
 | Carry Race | `carryrace` | 2v2 | 60 s | Proposed | 9, 18, 19, 21 |
 | Cannon Duel | `cannons` | 2v2 | 60 s | Proposed | 11, 16 |
 | Hunter (Hunter vs. Runners) | `hunter` | 1v3 | 45 s | Built | |
-| Trap Master | `trapmaster` | 1v3 | 60 s | Proposed | 2, 10, 16, 21 |
+| Trap Master | `trapmaster` | 1v3 | 90 s | Proposed | 2, 10, 16, 21 |
 | Defend the Core | `core` | 1v3 | 60 s | Proposed | 13 |
 | Barnyard Bluff | `barnyard` | 1v3 | 75 s | Proposed, spike first | 22 |
 | Labyrinth | `labyrinth` | 1v3 | 60 s | Proposed | 20, 21, 22 |
@@ -375,7 +375,7 @@ side, so the size given is a single copy's.
 | Carry Race (tiled) | 20 x 40 a team | 6 | One maze; 2 copies make 40 x 40 |
 | Cannon Duel | 30 x 50 | 10 | A team and its cannon at each end |
 | Hunter | 42 x 22 | 6 | A 40 x 20 field |
-| Trap Master | 12 x 60 | 10 | A long gauntlet, the master's booth beside it |
+| Trap Master | 20 x 60 | 12 | A long gauntlet, the master's booth beside it |
 | Defend the Core | 30 x 30 | 8 | The core in the middle, the sides apart |
 | Barnyard Bluff | 30 x 30 | 8 | A fenced field for the herd, and the farmer's barn |
 | Labyrinth | 31 x 31 | 8 | The Maze box, the game builds the maze inside it |
@@ -1225,38 +1225,65 @@ home before time; otherwise the hunter wins.
 - **Game settings** (the numbers in `hunter.ts` today): `playTime`, **Time**, 45 s (20 to 120);
   `headStart`, **Hunter waits**, 2 s (0 to 10).
 
-### Trap Master (changed: more kinds of trap, water)
+### Trap Master (changed: 9 traps of 7 kinds, buttons, lives, a Leap)
 
-The trio cross a gauntlet to the Finish. The solo watches from a booth and hits levers, each
-springing its trap, and the lever then waits a few seconds. Four kinds of trap (the user):
+The trio cross a gauntlet to the Finish. The solo watches from a booth and jumps on its buttons, each
+springing its trap. 9 traps of 7 kinds (the user, 2026-12-15):
 
-- **Drop:** the floor in its box drops away for a moment.
-- **Vanish:** every block in its box (a parkour run) vanishes for a moment.
-- **TNT:** a lit TNT drops into its box and blows, throwing runners near it (a push, breaking no
-  blocks).
-- **Water:** water pours over its box for a moment.
+- **Water logs** (2): the logs over the water vanish; water costs a life.
+- **Lava** (2): the obsidian over the lava vanishes; lava costs a life.
+- **Slime** (1): after the slime jumps, a barrier with one way through; the block under that way
+  pushes up into it, a layer every 2 ticks, and pushes anyone in it 2 blocks back.
+- **TNT** (1): TNT falls from 3 random of its 6 drop spots and blows; a blast costs a life.
+- **Cobweb** (1): cobwebs 3 x 3 (feet and head) around each runner in its box, for 5 s.
+- **Tightrope** (1): two paths of fences and fence gates; the gates open, and the dripstone under
+  them costs a life.
+- **Parkour** (1): its jump blocks vanish.
 
-A runner who falls or is touched by water (the trap's or any in the gauntlet) dies and goes back to
-the start. The runners win if at least half get through before time; otherwise the master wins.
+Each vanished block, opened gate, filled way and cobweb comes back after **Trap lasts**. Each runner
+has 3 lives (top right) and one **Leap** (a feather, used once: thrown the way they look, Bridges'
+numbers). Water, lava, a TNT blast, the dripstone and falling below Kill Y each cost a life and send
+the runner back to the start (no second life lost for a second); with none left they're out. The
+runners win if at least half get through before time; otherwise the master (it ends early once half
+can no longer get through).
 
-- **Marks:** **Master spawn** (point): in the booth, facing the course; **Runner spawns** (point, 3);
-  a region and a point list for each kind, **Drop traps** and **Drop levers**, **Vanish traps** and
-  **Vanish levers**, **TNT traps** and **TNT levers**, **Water traps** and **Water levers** (1 each;
-  the nth lever of a kind works the nth trap of that kind; piece 10); **Finish** (region, 1); Kill
-  Y.
-- **Game settings:** `playTime`, **Time**, 60 s (30 to 120); `open`, **Trap lasts**, 20 tenths of a
-  second (5 to 60); `cooldown`, **Lever waits**, 5 s (1 to 20); `tntRadius`, **TNT blast**, 3 blocks
-  (1 to 6).
-- **Checklist Features:** each kind's traps and levers can be off, or 1 to 3 (its levers the same
-  count as its traps).
-- **Spawns:** a lever model at each Lever point; the TNT.
-- **Controls:** master: attack, "Hit a lever to spring its trap". Runners: move; jump; sprint.
-- **Bots:** the master springs a trap when a runner will be in it as it goes off (TNT aimed ahead);
-  runner bots parkour and fake at ready traps (step in, hold, back out) about 40% on Medium (piece
-  21). Runners who reach the Finish watch (`play.finish`).
-- **Notes:** water poured by the game is source blocks on the box's top layer, cleared when the trap
-  ends, flow and all.
-- **Test arena:** a plain strip with one trap of each kind.
+- **Buttons:** 2 x 2 floor blocks, laid as terracotta by the game: green ready; brown while the master
+  stands on it (jumping on it presses it too); once they step off, red, orange, yellow and lime
+  evenly across **Button cooldown**, then green. Not usable until green.
+- **Marks:** **Master spawn** (point): in the booth; **Runner spawns** (point, 3); **TNT drop spots**
+  (point, 6): where each TNT appears, over the course; regions **Water log traps (the logs)** (2),
+  **Lava traps (the obsidian)** (2), **Slime trap (the way through the barrier)**, **Cobweb trap**
+  (the space runners stand in), **Tightrope trap (fences and gates)**, **Tightrope dripstone** (the
+  dripstone blocks; leave a block of air between them and the fences), **Parkour trap (the jump
+  blocks)**; the buttons, each a 2 x 2 region of the booth's floor: **Water log buttons** (2), **Lava
+  buttons** (2), **Slime button**, **TNT button**, **Cobweb button**, **Tightrope button**, **Parkour
+  button** (the nth button of a kind works the nth trap of that kind; piece 10); **Finish** (region);
+  **Kill Y** (the fall line). Every trap and button can be off in Checklist Features, or 1 to 3 (TNT
+  drop spots 1 to 12). A trap box takes away every block in it but air and liquids, so mark only the
+  logs, the obsidian or the jump blocks.
+- **Game settings:** `playTime`, **Time**, 90 s (30 to 180); `lives`, **Runner lives**, 3 (1 to 5);
+  `open`, **Trap lasts**, 30 tenths of a second (5 to 100); `cooldown`, **Button cooldown**, 6 s (1 to
+  20); `tntRadius`, **TNT blast**, 3 blocks (1 to 6); `tntCount`, **TNT dropped**, 3 (1 to 6);
+  `cobwebTime`, **Cobwebs last**, 5 s (1 to 15).
+- **Spawns:** the TNT; the cobwebs; the slime trap's block (the block under the way through, smooth
+  stone when that's air or a liquid).
+- **Controls:** master: move, "Walk to a button"; jump, "Jump on a button to spring its trap".
+  Runners: move; jump; use, "Leap with the feather (once)".
+- **Bots:** the master walks onto a button when a runner will be in its trap by the time it gets
+  there and it goes off, then back to its spawn (it presses only the button it's after, so it can
+  cross others); runner bots parkour, walk a tightrope along the nearest fence line, keep out of a
+  sprung trap, fake at ready traps about 40% on Medium (piece 21), and use their Leap after 2 s
+  stuck at a gap. Nothing pushes a bot in Trap Master (the old TNT push is gone), and a bot in the air
+  over 5 s goes back to the start with no life lost. Bots never bounce on slime (common.ts: a bot
+  that lands on slime lands as a sneaking player does): a bot's step keeps its upward speed, so a
+  bounce carried it up and on, a likely cause of the user's "bots fly upward and keep moving".
+- **Calls made:** lives are the script's own (Block Party plays with no damage), one hazard one life;
+  every hazard sends back to the start; the cobweb and slime traps cost no life themselves; any water
+  or lava in the gauntlet costs a life, not only the traps'; the parkour trap's button makes its jump
+  blocks vanish; one cooldown for every button; terracotta blocks for the buttons, not a model (the
+  user said every color is terracotta).
+- **Test arena:** 20 x 12 x 60: the gauntlet with all 9 traps between glass walls (floor at y 3, Kill
+  Y 2), and the raised booth beside it with the 9 buttons in 3 rows of 3.
 
 ### Defend the Core
 

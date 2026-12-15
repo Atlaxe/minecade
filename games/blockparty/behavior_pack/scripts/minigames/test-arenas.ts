@@ -47,6 +47,10 @@ const GOLD = "minecraft:gold_block";
 const WATER = "minecraft:water";
 const FENCE = "minecraft:oak_fence";
 const AIR = "minecraft:air";
+const LOG = "minecraft:oak_log";
+const LAVA = "minecraft:lava";
+const OBSIDIAN = "minecraft:obsidian";
+const GATE: Block = { id: "minecraft:fence_gate", states: { direction: 1, open_bit: false, in_wall_bit: false } };
 
 const S = 0;
 const N = 180;
@@ -93,6 +97,11 @@ function disk(cx: number, cz: number, r: number, y: number, block: Block = STONE
 }
 
 const grown = (id: string): Block => ({ id, states: { growth: 7 } });
+/** Trap Master's button: 2 x 2 blocks of the booth's floor (y 6) from `x`, `z`. */
+const pad = (x: number, z: number): Cells => [
+  [x, 6, z],
+  [x + 1, 6, z + 1],
+];
 
 export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
   // ---- Quick reflexes ----------------------------------------------------------------------
@@ -585,39 +594,123 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
   },
 
   // ---- 1v3 ---------------------------------------------------------------------------------
-  // The gauntlet with one trap of each kind, and the master's booth beside it.
+  // The gauntlet with all 9 traps (x 2 to 6, glass walls either side, the floor at y 3), and the
+  // master's raised booth beside it with the 9 buttons in 3 rows of 3 (water logs, lava A; lava B,
+  // slime, TNT; cobweb, tightrope, parkour). Start, water logs, lava, water logs (one log wide), lava,
+  // slime up to a barrier with one way through, TNT under 6 drop spots, cobweb, a tightrope of two
+  // fence lines over dripstone, parkour over a pit, Finish.
   trapmaster: {
-    size: [12, 10, 60],
+    size: [20, 12, 60],
     fills: [
-      fill([3, 0, 0], [8, 0, 17]),
-      fill([3, 0, 10], [8, 0, 13], "minecraft:orange_concrete"),
-      ...[19, 21, 23, 25].map((z) => fill([3, 0, z], [8, 0, z], "minecraft:purple_concrete")),
-      fill([3, 0, 27], [8, 0, 55]),
-      fill([3, 0, 30], [8, 0, 34], "minecraft:red_concrete"),
-      fill([3, 0, 38], [8, 0, 42], "minecraft:light_blue_concrete"),
-      fill([3, 0, 56], [8, 0, 59], GOLD),
-      fill([10, 0, 28], [11, 4, 31]),
+      floor(20, 60),
+      fill([2, 1, 0], [6, 3, 59]),
+      ...walls(1, 0, 7, 59, 1, 6).slice(2),
+      fill([2, 1, 4], [6, 3, 7], WATER),
+      fill([3, 3, 4], [5, 3, 7], LOG),
+      fill([2, 2, 9], [6, 2, 12], LAVA),
+      fill([2, 3, 9], [6, 3, 12], OBSIDIAN),
+      fill([2, 1, 14], [6, 3, 17], WATER),
+      fill([4, 3, 14], [4, 3, 17], LOG),
+      fill([2, 2, 19], [6, 2, 22], LAVA),
+      fill([2, 3, 19], [6, 3, 22], OBSIDIAN),
+      fill([2, 3, 24], [6, 3, 26], "minecraft:slime"),
+      fill([2, 4, 27], [6, 6, 27]),
+      fill([4, 4, 27], [4, 5, 27], AIR),
+      fill([2, 1, 40], [6, 3, 46], AIR),
+      fill([2, 1, 40], [6, 1, 46], { id: "minecraft:pointed_dripstone", states: { hanging: false, dripstone_thickness: "tip" } }),
+      fill([3, 2, 40], [3, 2, 46], FENCE),
+      fill([5, 2, 40], [5, 2, 46], FENCE),
+      fill([3, 2, 43], [3, 2, 43], GATE),
+      fill([5, 2, 44], [5, 2, 44], GATE),
+      fill([2, 1, 48], [6, 3, 52], AIR),
+      fill([3, 3, 49], [5, 3, 49]),
+      fill([3, 3, 51], [5, 3, 51]),
+      fill([2, 3, 56], [6, 3, 59], GOLD),
+      fill([9, 1, 20], [18, 6, 34]),
+      fill([9, 7, 20], [9, 7, 34], GLASS),
     ],
     points: {
-      [MARKUP.master]: [[10, 5, 30, W]],
+      [MARKUP.master]: [[15, 7, 28, W]],
       [MARKUP.runners]: [
-        [4, 1, 1, S],
-        [5, 1, 1, S],
-        [7, 1, 1, S],
+        [3, 4, 1, S],
+        [4, 4, 1, S],
+        [5, 4, 1, S],
       ],
-      [MARKUP.dropLevers]: [[11, 5, 28]],
-      [MARKUP.vanishLevers]: [[11, 5, 29]],
-      [MARKUP.tntLevers]: [[11, 5, 30]],
-      [MARKUP.waterLevers]: [[11, 5, 31]],
+      [MARKUP.tntDrops]: [
+        [3, 9, 29],
+        [5, 9, 29],
+        [3, 9, 31],
+        [5, 9, 31],
+        [3, 9, 33],
+        [5, 9, 33],
+      ],
     },
     regions: {
-      [MARKUP.dropTraps]: [[[3, 0, 10], [8, 0, 13]]],
-      [MARKUP.vanishTraps]: [[[3, 0, 18], [8, 0, 26]]],
-      [MARKUP.tntTraps]: [[[3, 1, 30], [8, 3, 34]]],
-      [MARKUP.waterTraps]: [[[3, 1, 38], [8, 3, 42]]],
-      [MARKUP.finish]: [[[3, 0, 56], [8, 0, 59]]],
+      [MARKUP.waterLogTraps]: [
+        [
+          [3, 3, 4],
+          [5, 3, 7],
+        ],
+        [
+          [4, 3, 14],
+          [4, 3, 17],
+        ],
+      ],
+      [MARKUP.lavaTraps]: [
+        [
+          [2, 3, 9],
+          [6, 3, 12],
+        ],
+        [
+          [2, 3, 19],
+          [6, 3, 22],
+        ],
+      ],
+      [MARKUP.slimeTraps]: [
+        [
+          [4, 4, 27],
+          [4, 5, 27],
+        ],
+      ],
+      [MARKUP.cobwebTraps]: [
+        [
+          [2, 4, 35],
+          [6, 5, 38],
+        ],
+      ],
+      [MARKUP.tightropeTraps]: [
+        [
+          [3, 2, 40],
+          [5, 2, 46],
+        ],
+      ],
+      [MARKUP.dripstone]: [
+        [
+          [2, 1, 40],
+          [6, 1, 46],
+        ],
+      ],
+      [MARKUP.parkourTraps]: [
+        [
+          [3, 3, 49],
+          [5, 3, 51],
+        ],
+      ],
+      [MARKUP.waterLogButtons]: [pad(10, 22), pad(13, 22)],
+      [MARKUP.lavaButtons]: [pad(16, 22), pad(10, 26)],
+      [MARKUP.slimeButtons]: [pad(13, 26)],
+      [MARKUP.tntButtons]: [pad(16, 26)],
+      [MARKUP.cobwebButtons]: [pad(10, 30)],
+      [MARKUP.tightropeButtons]: [pad(13, 30)],
+      [MARKUP.parkourButtons]: [pad(16, 30)],
+      [MARKUP.finish]: [
+        [
+          [2, 3, 56],
+          [6, 3, 59],
+        ],
+      ],
     },
-    killY: -2,
+    killY: 2,
   },
   core: {
     size: [30, 8, 30],

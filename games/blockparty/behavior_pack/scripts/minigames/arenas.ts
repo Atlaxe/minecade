@@ -94,16 +94,27 @@ export const MARKUP = {
   cannon: "cannon",
   ammo: "ammo",
   target: "target",
-  /** Trap Master: the master's spot, and each kind of trap with its levers (the nth lever works the nth trap of its kind). */
+  /**
+   * Trap Master: the master's spot; each kind of trap's marks (the TNT's drop spots, the tightrope's
+   * dripstone pit); and each kind's buttons, 2 x 2 floor blocks each (the nth button of a kind works
+   * the nth trap of that kind).
+   */
   master: "master",
-  dropTraps: "dropTraps",
-  vanishTraps: "vanishTraps",
-  tntTraps: "tntTraps",
-  waterTraps: "waterTraps",
-  dropLevers: "dropLevers",
-  vanishLevers: "vanishLevers",
-  tntLevers: "tntLevers",
-  waterLevers: "waterLevers",
+  waterLogTraps: "waterLogTraps",
+  lavaTraps: "lavaTraps",
+  slimeTraps: "slimeTraps",
+  tntDrops: "tntDrops",
+  cobwebTraps: "cobwebTraps",
+  tightropeTraps: "tightropeTraps",
+  dripstone: "dripstone",
+  parkourTraps: "parkourTraps",
+  waterLogButtons: "waterLogButtons",
+  lavaButtons: "lavaButtons",
+  slimeButtons: "slimeButtons",
+  tntButtons: "tntButtons",
+  cobwebButtons: "cobwebButtons",
+  tightropeButtons: "tightropeButtons",
+  parkourButtons: "parkourButtons",
   /** Defend the Core. */
   core: "core",
   raider: "raider",
@@ -566,36 +577,48 @@ export const ARENAS: ArenaConfig[] = [
   ),
 
   // ---- 1v3 ---------------------------------------------------------------------------------
+  // The gauntlet's 9 traps of 7 kinds, each kind's buttons in the master's booth, and the Kill Y
+  // under the course (a runner below it loses a life).
   entry("trapmaster", "Trap Master", {
     spawns: false,
     killY: true,
     points: {
       [MARKUP.master]: player("Master spawn"),
       [MARKUP.runners]: player("Runner spawns", 3),
-      [MARKUP.dropLevers]: post("Drop levers"),
-      [MARKUP.vanishLevers]: post("Vanish levers"),
-      [MARKUP.tntLevers]: post("TNT levers"),
-      [MARKUP.waterLevers]: post("Water levers"),
+      [MARKUP.tntDrops]: post("TNT drop spots", 6),
     },
     regions: {
-      [MARKUP.dropTraps]: region("Drop traps"),
-      [MARKUP.vanishTraps]: region("Vanish traps"),
-      [MARKUP.tntTraps]: region("TNT traps"),
-      [MARKUP.waterTraps]: region("Water traps"),
+      [MARKUP.waterLogTraps]: region("Water log traps (the logs)", 2),
+      [MARKUP.lavaTraps]: region("Lava traps (the obsidian)", 2),
+      [MARKUP.slimeTraps]: region("Slime trap (the way through the barrier)"),
+      [MARKUP.cobwebTraps]: region("Cobweb trap"),
+      [MARKUP.tightropeTraps]: region("Tightrope trap (fences and gates)"),
+      [MARKUP.dripstone]: region("Tightrope dripstone"),
+      [MARKUP.parkourTraps]: region("Parkour trap (the jump blocks)"),
+      [MARKUP.waterLogButtons]: region("Water log buttons", 2),
+      [MARKUP.lavaButtons]: region("Lava buttons", 2),
+      [MARKUP.slimeButtons]: region("Slime button"),
+      [MARKUP.tntButtons]: region("TNT button"),
+      [MARKUP.cobwebButtons]: region("Cobweb button"),
+      [MARKUP.tightropeButtons]: region("Tightrope button"),
+      [MARKUP.parkourButtons]: region("Parkour button"),
       [MARKUP.finish]: region("Finish"),
     },
     settings: {
-      playTime: playTime(60, 30, 120, "Time"),
-      open: setting("Trap lasts", 20, 5, 60, TENTHS),
-      cooldown: setting("Lever waits", 5, 1, 20, SECONDS),
+      playTime: playTime(90, 30, 180, "Time"),
+      lives: setting("Runner lives", 3, 1, 5),
+      open: setting("Trap lasts", 30, 5, 100, TENTHS),
+      cooldown: setting("Button cooldown", 6, 1, 20, SECONDS),
       tntRadius: setting("TNT blast", 3, 1, 6, BLOCKS),
+      tntCount: setting("TNT dropped", 3, 1, 6),
+      cobwebTime: setting("Cobwebs last", 5, 1, 15, SECONDS),
     },
-    adjustable: Object.fromEntries(
-      (["drop", "vanish", "tnt", "water"] as const).flatMap((kind) => [
-        [`regions.${kind}Traps`, { off: true, min: 1, max: 3 }],
-        [`points.${kind}Levers`, { off: true, min: 1, max: 3 }],
-      ]),
-    ),
+    adjustable: {
+      ...Object.fromEntries(
+        [MARKUP.waterLogTraps, MARKUP.lavaTraps, MARKUP.slimeTraps, MARKUP.cobwebTraps, MARKUP.tightropeTraps, MARKUP.dripstone, MARKUP.parkourTraps, MARKUP.waterLogButtons, MARKUP.lavaButtons, MARKUP.slimeButtons, MARKUP.tntButtons, MARKUP.cobwebButtons, MARKUP.tightropeButtons, MARKUP.parkourButtons].map((key) => [`regions.${key}`, { off: true, min: 1, max: 3 }]),
+      ),
+      [`points.${MARKUP.tntDrops}`]: { off: true, min: 1, max: 12 },
+    },
   }),
   entry("core", "Defend the Core", {
     spawns: false,

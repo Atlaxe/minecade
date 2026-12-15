@@ -12,6 +12,7 @@ import { wallSpeed } from "../behavior_pack/scripts/minigames/hole-in-wall.ts";
 import { laneKind } from "../behavior_pack/scripts/minigames/snowball.ts";
 import { QUESTIONS } from "../behavior_pack/scripts/minigames/quiz.ts";
 import { TOWER_BLACKLIST } from "../behavior_pack/scripts/minigames/towers.ts";
+import { buttonColor } from "../behavior_pack/scripts/minigames/trap-master.ts";
 import cook from "../minigames/cook.json";
 import scramble from "../minigames/scramble.json";
 import survival from "../minigames/survival.json";
@@ -131,5 +132,13 @@ describe("the minigames' own numbers", () => {
     expect([0, 1, 2, 3].map((rank) => laneKind(rank, 4))).toEqual([0, 1, 1, 2]);
     expect(laneKind(0, 1)).toBe(0);
     expect(laneKind(1, 2)).toBe(2);
+  });
+
+  it("Trap Master: a button is brown while held, then red, orange, yellow and lime evenly across its cooldown, then green", () => {
+    const color = (cooled: number | undefined) => buttonColor(false, cooled, 100).replace("minecraft:", "").replace("_terracotta", "");
+    expect(buttonColor(true, undefined, 100)).toBe("minecraft:brown_terracotta");
+    expect(buttonColor(true, 50, 100)).toBe("minecraft:brown_terracotta");
+    expect([0, 24, 25, 49, 50, 74, 75, 99, 100, 500].map(color)).toEqual(["red", "red", "orange", "orange", "yellow", "yellow", "lime", "lime", "green", "green"]);
+    expect(color(undefined)).toBe("green");
   });
 });

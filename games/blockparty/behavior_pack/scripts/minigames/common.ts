@@ -585,6 +585,26 @@ export function jumpTicks(dy: number): number | undefined {
 /** Bots in the air on a jump of botLeap's, by body id: each tick's step (the way and speed it jumped) and the tick it jumped. */
 const flights = new Map<string, { x: number; z: number; at: number }>();
 
+/** Each bot's upward speed when last looked at in the air, by body id, and the tick. */
+const lastRise = new Map<string, { vy: number; at: number }>();
+
+/**
+ * Whether a bot in the air has just bounced (falling last tick, rising now): a slime block's bounce.
+ * A bot's step keeps its upward speed (stepBot), so a bounce would carry it up and on as long as it
+ * kept landing on slime; bots land on slime as a sneaking player does. Looked at each tick it's in the
+ * air (a second look in a tick sees nothing new).
+ */
+function bounced(body: Entity): boolean {
+  try {
+    const vy = body.getVelocity().y;
+    const last = lastRise.get(body.id);
+    lastRise.set(body.id, { vy, at: system.currentTick });
+    return last !== undefined && last.at === system.currentTick - 1 && last.vy < -0.15 && vy > 0.05;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A bot on a jump of botLeap's keeps the way and speed it jumped at until it lands, as a player's
  * jump does. True while it's in the air (it has moved this tick); false once it's down, or when it
@@ -596,8 +616,10 @@ export function botFlying(play: Play, who: Who): boolean {
   const flight = flights.get(body.id);
   if (!flight) return false;
   const age = system.currentTick - flight.at;
-  if ((age >= 3 && standing(body)) || age > 60 || play.pushed(who)) {
+  const bounce = bounced(body);
+  if ((age >= 3 && standing(body)) || age > 60 || play.pushed(who) || bounce) {
     flights.delete(body.id);
+    if (bounce) moveBot(body, 0, 0, 0);
     return false;
   }
   stepBot(body, flight.x, flight.z);
@@ -695,9 +717,10 @@ export function botParkour(play: Play, who: Who, target: Vector3, speed = BOT_WA
   const ux = dx / gap;
   const uz = dz / gap;
   const step = Math.min(botPace(play, speed), gap);
-  // Off the ground (walked off, or a push's end): it steers as it falls.
+  // Off the ground (walked off, or a push's end): it steers as it falls, never bouncing on.
   if (!standing(body)) {
-    stepBot(body, ux * step, uz * step);
+    if (bounced(body)) moveBot(body, ux * step, 0, uz * step);
+    else stepBot(body, ux * step, uz * step);
     return false;
   }
   const { dimension } = play;
