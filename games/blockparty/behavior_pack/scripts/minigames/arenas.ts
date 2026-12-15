@@ -279,7 +279,7 @@ export const ARENAS: ArenaConfig[] = [
     settings: {
       fuseMin: setting("Shortest fuse", 15, 5, 90, SECONDS),
       fuseMax: setting("Longest fuse", 30, 5, 90, SECONDS),
-      noPassBack: setting("No passing back for", 20, 0, 50, TENTHS),
+      noPassBack: setting("No passing back for", 0, 0, 50, TENTHS),
       holderSpeed: setting("Holder's speed", 1, 0, 3),
       killRadius: setting("Out within", 2, 0, 4, BLOCKS),
       blastRadius: setting("Hurt within", 5, 2, 10, BLOCKS),
@@ -292,7 +292,7 @@ export const ARENAS: ArenaConfig[] = [
     regions: { [MARKUP.platform]: region("Platform"), [MARKUP.wallStart]: region("Wall start") },
     settings: {
       walls: setting("Walls", 10, 3, 30),
-      firstSpeed: setting("First wall speed", 2, 1, 8, SPEED),
+      firstSpeed: setting("First wall speed", 4, 1, 8, SPEED),
       lastSpeed: setting("Last wall speed", 12, 1, 20, SPEED),
       holes: setting("Holes", 3, 1, 6),
     },
@@ -461,7 +461,7 @@ export const ARENAS: ArenaConfig[] = [
   entry("cactus", "Cactus Slap", {
     spawns: FOUR,
     killY: true,
-    settings: { playTime: playTime(60, 20, 120), knockback: knockback(40, 10, 80) },
+    settings: { playTime: playTime(60, 20, 120), knockback: knockback(30, 10, 80) },
     adjustable: { killY: { off: true } },
   }),
   entry("towers", "Towers of Fortune", {

@@ -63,7 +63,7 @@ export const LADDER: MinigameDef = {
         const body = play.bodyOf(who);
         if (!body) continue;
         const height = body.location.y - bottom;
-        if (height > (best.get(who.key) ?? 0)) best.set(who.key, height);
+        best.set(who.key, height); // current height: at time, the highest now places first
         if (over(top, body.location, 0, 2) && body.location.y >= top.min.y + 0.9) {
           finished.push(who.key);
           play.tell(who, "You reached the top!", 40);
