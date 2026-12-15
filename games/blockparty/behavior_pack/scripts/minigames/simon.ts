@@ -1,5 +1,6 @@
-// Simon Says (FFA; docs/plans/block-party-minigames.md). Each player faces a station of 4 colors (a
-// 2 x 2 the game lays, terracotta, lit as concrete). Commands come one at a time in the dialogue box,
+// Simon Says (FFA; docs/plans/block-party-minigames.md). Each player faces a station of 4 colors (built
+// in the map by the user: red, blue, yellow and green terracotta near the station's point, found
+// by the game and lit as concrete). Commands come one at a time in the dialogue box,
 // each with an answer time that shortens as it goes: hit a color, jump, sneak, spin around, look up,
 // look down. A command that starts with "Simon says" must be done; one without it must not be (the
 // user, 2026-11-27, in place of the plan's Do the Opposite and its "Don't" commands). Getting one
@@ -13,10 +14,10 @@
 // press in the first moments of a command is the last command's, and never counts against a player.
 // Bots do what Simon says about 85% of the time and fall for a command without it about 15% (a Medium
 // bot; the lobby's level moves both).
-import { ButtonState, InputButton, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
+import { ButtonState, InputButton, world, type Dimension, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botArm, botCrouch, botFace, botJump, botOdds, botSlip, botWait, everyTick, isPlayer, onPlan, pick, placesByOut, setBlock } from "./common.ts";
+import { blockId, botArm, botCrouch, botFace, botJump, botOdds, botSlip, botWait, everyTick, isPlayer, onPlan, pick, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 
 const COLORS = [
@@ -70,18 +71,33 @@ function livesText(lives: number): string {
   return `Lives ${color}${lives}`;
 }
 
-/** A station's 4 color blocks: left and right of its point (across the way it faces), two high. */
-function stationBlocks(spot: Spot): Vector3[] {
-  const yaw = ((spot.yaw ?? 0) * Math.PI) / 180;
-  // Across: the facing turned a quarter.
-  const across = { x: Math.round(Math.cos(yaw)), z: Math.round(Math.sin(yaw)) };
-  const base = { x: Math.floor(spot.x), y: Math.floor(spot.y), z: Math.floor(spot.z) };
-  return [
-    { x: base.x, y: base.y, z: base.z },
-    { x: base.x + across.x, y: base.y, z: base.z + across.z },
-    { x: base.x, y: base.y + 1, z: base.z },
-    { x: base.x + across.x, y: base.y + 1, z: base.z + across.z },
-  ];
+/** How far from a station's point its color blocks may be: across, and up or down. */
+const FIND_ACROSS = 6;
+const FIND_HEIGHT = 4;
+
+/**
+ * Each point's color blocks, found in the map as the user built them: every red, blue, yellow and
+ * green terracotta (or its concrete) within reach, by color. A block belongs to the nearest point,
+ * so two stations built close together never take each other's.
+ */
+function findColors(dimension: Dimension, points: readonly Spot[]): Vector3[][][] {
+  const found = points.map(() => COLORS.map((): Vector3[] => []));
+  points.forEach((point, which) => {
+    const base = { x: Math.floor(point.x), y: Math.floor(point.y), z: Math.floor(point.z) };
+    for (let dx = -FIND_ACROSS; dx <= FIND_ACROSS; dx++) {
+      for (let dy = -FIND_HEIGHT; dy <= FIND_HEIGHT; dy++) {
+        for (let dz = -FIND_ACROSS; dz <= FIND_ACROSS; dz++) {
+          const at = { x: base.x + dx, y: base.y + dy, z: base.z + dz };
+          const id = blockId(dimension, at);
+          const color = COLORS.findIndex((one) => one.off === id || one.on === id);
+          if (color < 0) continue;
+          const away = (other: Spot) => (other.x - at.x - 0.5) ** 2 + (other.y - at.y - 0.5) ** 2 + (other.z - at.z - 0.5) ** 2;
+          if (points.every((other) => away(point) <= away(other))) found[which][color].push(at);
+        }
+      }
+    }
+  });
+  return found;
 }
 
 /** What a player did during a command's answer time. */
@@ -161,10 +177,12 @@ export const SIMON: MinigameDef = {
     const everyone = play.sides.flat();
     const stations = field.points(MARKUP.stations);
     const display = field.points(MARKUP.display)[0];
-    const blocksOf = new Map(everyone.map((who, i) => [who.key, stations[i] ? stationBlocks(stations[i]) : []]));
-    const displayBlocks = display ? stationBlocks(display) : [];
+    // The stations are built in the map; the game only finds their color blocks and lights them.
+    const colors = findColors(dimension, display ? [...stations, display] : stations);
+    const blocksOf = new Map(everyone.map((who, i) => [who.key, colors[i] ?? COLORS.map((): Vector3[] => [])]));
+    const displayBlocks = display ? colors[stations.length] : [];
     const lay = (lit: number | undefined) => {
-      for (const blocks of [...blocksOf.values(), displayBlocks]) blocks.forEach((at, color) => setBlock(dimension, at, color === lit ? COLORS[color].on : COLORS[color].off));
+      for (const blocks of [...blocksOf.values(), displayBlocks]) blocks.forEach((ats, color) => ats.forEach((at) => setBlock(dimension, at, color === lit ? COLORS[color].on : COLORS[color].off)));
     };
     lay(undefined);
     const lives = new Map(everyone.map((who) => [who.key, Math.max(1, play.setting("hearts"))]));
@@ -182,7 +200,7 @@ export const SIMON: MinigameDef = {
       const blocks = who && blocksOf.get(who.key);
       const record = who && done.get(who.key);
       if (!blocks || !record) return;
-      const color = blocks.findIndex((b) => b.x === Math.floor(at.x) && b.y === Math.floor(at.y) && b.z === Math.floor(at.z));
+      const color = blocks.findIndex((ats) => ats.some((b) => b.x === Math.floor(at.x) && b.y === Math.floor(at.y) && b.z === Math.floor(at.z)));
       if (color < 0) return;
       record.hit ??= color;
       record.hits.add(color);
@@ -309,7 +327,7 @@ const ACT_HOLD = 14;
 const SPIN_TICKS = 10;
 
 /** A bot does the command's action the way a player does it: a hit with a swing, a jump, a crouch, a spin, a look up or down. */
-function botAct(play: Play, who: Who, body: Entity, record: Done, command: Command, blocks: readonly Vector3[]): void {
+function botAct(play: Play, who: Who, body: Entity, record: Done, command: Command, blocks: readonly (readonly Vector3[])[]): void {
   const { scope } = play;
   const turnBy = (pitch: number, yawStep: number, ticks: number) => {
     for (let t = 1; t <= ticks; t++) {
@@ -330,7 +348,7 @@ function botAct(play: Play, who: Who, body: Entity, record: Done, command: Comma
       const color = command.simon && play.random() > botOdds(play, 0.95) ? (command.color + 1) % COLORS.length : command.color;
       record.hit ??= color;
       record.hits.add(color);
-      const target = blocks[color];
+      const target = blocks[color]?.[0];
       if (target) {
         botFace(body, { x: target.x + 0.5, y: target.y, z: target.z + 0.5 });
         botArm(play, who);

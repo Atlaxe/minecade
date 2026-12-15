@@ -88,6 +88,16 @@ function row(count: number, first: At, dx: number, dz: number): At[] {
   return Array.from({ length: count }, (_, i): At => [x + dx * i, y, z + dz * i, ...facing]);
 }
 
+/** Simon Says' 4 color blocks, a 2 x 2 at x, y, z (the real maps are built by the user). */
+function simonColors(x: number, y: number, z: number): Fill[] {
+  return [
+    fill([x, y, z], [x, y, z], "minecraft:red_terracotta"),
+    fill([x + 1, y, z], [x + 1, y, z], "minecraft:blue_terracotta"),
+    fill([x, y + 1, z], [x, y + 1, z], "minecraft:yellow_terracotta"),
+    fill([x + 1, y + 1, z], [x + 1, y + 1, z], "minecraft:lime_terracotta"),
+  ];
+}
+
 /** A round platform's rows, `r` from its middle. */
 function disk(cx: number, cz: number, r: number, y: number, block: Block = STONE): Fill[] {
   const rows: Fill[] = [];
@@ -116,7 +126,7 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
   },
   simon: {
     size: [30, 10, 16],
-    fills: [floor(30, 16)],
+    fills: [floor(30, 16), ...[4, 11, 18, 25].flatMap((x) => simonColors(x, 1, 9)), ...simonColors(15, 4, 14)],
     spawns: row(4, [4, 1, 4, S], 7, 0),
     points: { [MARKUP.stations]: row(4, [4, 1, 7, N], 7, 0), [MARKUP.display]: [[15, 4, 14, N]] },
   },
