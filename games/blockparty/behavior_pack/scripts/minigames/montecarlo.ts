@@ -1,7 +1,11 @@
 // Montecarlo (FFA, tiled; docs/plans/block-party-minigames.md): a run of hallways, each ending in a
-// wall of doors: one (or two) lead on to the next hallway. Through the last hallway's right door is
-// the Finish. Fastest through wins; at time the rest place by hallways passed, then by who got there
-// first. Each player plays their own copy, each copy with its own right doors at random.
+// wall of doors, all shut at the start: one (or two) lead on to the next hallway, the walls behind
+// the right ones (the Door passages marks) cleared when the game lays it so the way on is open. Through the last
+// hallway's right door is the Finish. There are no checkpoints: a player who gets through a door just
+// keeps walking, and only a wrong door sends them back to the very first hallway's start, every
+// door left as it was (a right door opened stays open). Fastest through wins; at time the rest place by
+// hallways passed, then by who got there first. Each player plays their own copy, each copy with its
+// own right doors at random; a hallway always keeps at least one wrong door and one right one.
 // The doors are real oak doors (the user, 2026-11-27), hung in every doorway that has none (the test
 // arena's, an arena map's open doorways): open one and a right door stays open, so you walk through
 // and on to the next hallway; a wrong one has a creeper or a skeleton behind it that "kills" you (the
@@ -14,7 +18,7 @@
 import { BlockPermutation, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockAt, botArm, botFace, botStep, everyTick, inside, moveTo, onPlan, placesBy, removeEntity, shuffled, spawnIn, tilesOf, yawToward } from "./common.ts";
-import { middleOf, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
+import { fill, middleOf, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 
 const DOOR = "minecraft:wooden_door";
 const CREEPER = "blockparty:creeper";
@@ -40,6 +44,8 @@ interface Course {
   doors: Door[][];
   right: Set<Door>;
   finish: WorldBox;
+  /** Walls to clear behind the right doors. */
+  passages: WorldBox[];
 }
 
 /** A Doors mark's door: its doorway is the block before it, toward its hallway's start. */
@@ -65,7 +71,10 @@ function doorOf(region: WorldBox, start: Vector3): Door {
 function doorsOf(field: Field): Door[][] {
   const starts = field.points(MARKUP.hallwayStarts);
   const all = field.regions(MARKUP.doors);
-  return field.regions(MARKUP.hallways).map((hall, h) => all.filter((box) => inside(hall, middleOf(box), 0.6)).map((box) => doorOf(box, starts[h] ?? middleOf(hall))));
+  const halls = field.regions(MARKUP.hallways);
+  // A door belongs to the hallway whose middle is nearest (a mark just outside a box still counts).
+  const gap = (hall: WorldBox, box: WorldBox) => Math.hypot(middleOf(hall).x - middleOf(box).x, middleOf(hall).z - middleOf(box).z);
+  return halls.map((hall, h) => all.filter((box) => halls.every((other) => gap(hall, box) <= gap(other, box))).map((box) => doorOf(box, starts[h] ?? middleOf(hall))));
 }
 
 /** Hangs a shut oak door in each of a door's doorway columns that's open two blocks high. */
@@ -111,7 +120,21 @@ function courseOf(field: Field, rightDoors: number, random: () => number): Cours
   const doors = doorsOf(field);
   const right = new Set<Door>();
   for (const group of doors) for (const door of shuffled(group, random).slice(0, Math.min(rightDoors, Math.max(1, group.length - 1)))) right.add(door);
-  return { hallways, starts, doors, right, finish };
+  return { hallways, starts, doors, right, finish, passages: field.regions(MARKUP.passages) };
+}
+
+/** Clears the wall behind each right door: the nearest Door passage not already taken, so the way on is open. */
+function openPassages(dimension: Dimension, course: Course): void {
+  const free = [...course.passages];
+  for (const group of course.doors) {
+    for (const door of group) {
+      if (!course.right.has(door) || free.length === 0) continue;
+      const at = middleOf(door.region);
+      free.sort((a, b) => Math.hypot(middleOf(a).x - at.x, middleOf(a).z - at.z) - Math.hypot(middleOf(b).x - at.x, middleOf(b).z - at.z));
+      const passage = free.shift()!;
+      fill(dimension, passage.min, passage.max, "minecraft:air");
+    }
+  }
 }
 
 const PLAN = onPlan("montecarlo");
@@ -154,8 +177,16 @@ export const MONTECARLO: MinigameDef = {
     const backAfter = play.setting("backAfter") * 2;
     const courses = new Map(everyone.map((who, i) => [who.key, courseOf(tiles[i] ?? tiles[0], rightDoors, play.random)]));
     // An arena map's open doorways get doors too.
-    for (const course of courses.values()) for (const door of course?.doors.flat() ?? []) hang(dimension, door);
+    for (const course of courses.values()) {
+      for (const door of course?.doors.flat() ?? []) {
+        hang(dimension, door);
+        setOpen(dimension, door, false);
+      }
+      if (course) openPassages(dimension, course);
+    }
+    /** The furthest hallway each has reached, and the one they stand in now. */
     const hall = new Map(everyone.map((who) => [who.key, 0]));
+    const here = new Map(everyone.map((who) => [who.key, 0]));
     const reachedAt = new Map(everyone.map((who) => [who.key, 0]));
     const finished: string[] = [];
     const showHall = (who: (typeof everyone)[number]) => {
@@ -222,12 +253,27 @@ export const MONTECARLO: MinigameDef = {
         const body = play.bodyOf(who);
         const course = courses.get(who.key);
         if (!body || !course) continue;
-        const h = hall.get(who.key) ?? 0;
+        // Where they are now: the hallway they stand in (walking on through a right door just moves it on).
+        const inHall = course.hallways.findIndex((box) => inside(box, body.location, 0.3));
+        if (inHall >= 0 && inHall !== here.get(who.key)) {
+          here.set(who.key, inHall);
+          aim.delete(who.key);
+        }
+        const h = here.get(who.key) ?? 0;
+        if (h > (hall.get(who.key) ?? 0)) {
+          hall.set(who.key, h);
+          reachedAt.set(who.key, tick);
+          showHall(who);
+          play.tell(who, "Right door!", 30);
+        }
         const backAt = goingBack.get(who.key);
         if (backAt !== undefined) {
           if (tick >= backAt) {
             goingBack.delete(who.key);
-            const start = course.starts[h];
+            // Back to the very first hallway; every door stays as it was.
+            here.set(who.key, 0);
+            aim.delete(who.key);
+            const start = course.starts[0];
             if (start) moveTo(who, body, start);
           }
           continue;
@@ -243,20 +289,8 @@ export const MONTECARLO: MinigameDef = {
         // (a right door's leads on; a doorway with no door in it, a wrong one, strikes).
         const opened = doors.find((door) => !course.right.has(door) && isOpen(dimension, door));
         const entered = doors.find((door) => inside(door.region, body.location, 0.1));
-        if (entered && course.right.has(entered)) {
-          const next = h + 1;
-          hall.set(who.key, next);
-          reachedAt.set(who.key, tick);
-          tried.set(who.key, new Set());
-          aim.delete(who.key);
-          const start = course.starts[next];
-          if (start) moveTo(who, body, start);
-          else moveTo(who, body, middleOf(course.finish));
-          showHall(who);
-          play.tell(who, "Right door!", 30);
-          continue;
-        }
-        const wrong = opened ?? entered;
+        // A right door entered just carries on through: no checkpoint, no move.
+        const wrong = opened ?? (entered && !course.right.has(entered) ? entered : undefined);
         if (wrong) {
           tried.get(who.key)?.add(wrong);
           strike(who, body, wrong, tick);
@@ -266,12 +300,17 @@ export const MONTECARLO: MinigameDef = {
         // A bot: to a door it hasn't tried here, opened with a swing; through it when it's the right one.
         let door = aim.get(who.key);
         if (!door) {
+          const known = doors.find((one) => course.right.has(one) && isOpen(dimension, one));
           const untried = doors.filter((one) => !tried.get(who.key)?.has(one));
-          door = untried[Math.floor(play.random() * untried.length)] ?? doors[0];
+          door = known ?? untried[Math.floor(play.random() * untried.length)] ?? doors[0];
           if (door) aim.set(who.key, door);
         }
         if (!door) continue;
-        if (course.right.has(door) && isOpen(dimension, door)) botStep(play, who, door.behind, BOT_WALK, 0.1);
+        if (course.right.has(door) && isOpen(dimension, door)) {
+          // Through the opened door and on to the next hallway (or the finish).
+          const next = course.starts[h + 1] ?? middleOf(course.finish);
+          if (!botStep(play, who, door.behind, BOT_WALK, 0.6) || inside(door.region, body.location, 0.1)) botStep(play, who, next, BOT_WALK, 0.5);
+        }
         else if (botStep(play, who, door.front, BOT_WALK, 0.3)) {
           botFace(body, door.behind);
           botArm(play, who);

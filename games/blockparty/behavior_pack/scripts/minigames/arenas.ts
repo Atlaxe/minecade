@@ -55,6 +55,7 @@ export const MARKUP = {
   hallways: "hallways",
   hallwayStarts: "hallwayStarts",
   doors: "doors",
+  passages: "passages",
   /** Climb the Ladder. */
   top: "top",
   /** Snowball Sniper's target lanes. */
@@ -350,7 +351,7 @@ export const ARENAS: ArenaConfig[] = [
   entry("montecarlo", "Montecarlo", {
     spawns: { min: 1, ...inside },
     points: { [MARKUP.hallwayStarts]: player("Hallway starts", 4) },
-    regions: { [MARKUP.hallways]: region("Hallways", 4), [MARKUP.doors]: region("Doors", 12), [MARKUP.finish]: region("Finish") },
+    regions: { [MARKUP.hallways]: region("Hallways", 4), [MARKUP.doors]: region("Doors", 12), [MARKUP.passages]: region("Door passages (wall to clear)", 12), [MARKUP.finish]: region("Finish") },
     settings: {
       playTime: playTime(60, 30, 120),
       rightDoors: setting("Right doors per hallway", 1, 1, 2),
