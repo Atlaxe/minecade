@@ -471,6 +471,7 @@ export class BlockPartySpike extends Minigame<Config> {
       // Out of a minigame: the end's bonus Stars count it.
       out: (who) => this.loop?.stats.out(who.key),
       notice: (text, ticks) => void this.notice(text, "", ticks),
+      headline: (title, subtitle, ticks) => this.headline(title, subtitle, ticks),
       say: (text) => this.everyone(text),
       random: () => this.ctx.random(),
       botSkill: () => this.botSkill,

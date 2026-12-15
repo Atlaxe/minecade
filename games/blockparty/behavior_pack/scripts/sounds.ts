@@ -91,6 +91,12 @@ export function playRaw(sound: string, volume = 1, pitch = 1): void {
   }
 }
 
+/**
+ * Cue volumes are scaled up (never past 1): the music plays at full strength (MUSIC_RANGE) and drowned the
+ * ticks and results sounds (the user, 2026-12-15). shortcut: a guess at the cause, unheard; lower it if cues turn harsh.
+ */
+const SFX_BOOST = 2;
+
 /** One of a cue's sounds, at random; undefined when it has none. */
 export function pickCue(key: string, random: () => number = Math.random): CuePlay | undefined {
   const plays = cueOf(key);
@@ -105,7 +111,7 @@ export function playCue(key: string, random: () => number = Math.random): boolea
   const sound = () => {
     for (const player of world.getAllPlayers()) {
       try {
-        player.playSound(play.sound, { volume: play.volume, pitch: play.pitch, location: hearAt(player) });
+        player.playSound(play.sound, { volume: Math.min(1, play.volume * SFX_BOOST), pitch: play.pitch, location: hearAt(player) });
       } catch {
         // gone, or a sound this client hasn't got
       }

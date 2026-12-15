@@ -35,8 +35,9 @@
 //      everyone is back on their pieces (the bots a moment after the players), the arena is
 //      cleared, the board's time is back and the board's camera waits high over the board view;
 //      the stars fade as it comes down into the board view.
-// Nothing is a title (the user, 2026-11-18): the countdown and the results are notices in the
-// dialogue box with no speaker (dialogue.ts, notify; NOTICE for how long). The announcement's steps,
+// Nothing is a title but the countdown (the user, 2026-12-15: the minigame's name as the title, the count as
+// the subtitle): the results are notices in the dialogue box with no speaker (dialogue.ts, notify; NOTICE for
+// how long). The announcement's steps,
 // the countdown and Go play the user's sound map's minigame.* events.
 import { EasingType, EntityComponentTypes, EquipmentSlot, GameMode, InputPermissionCategory, StructureRotation, StructureSaveMode, system, world, type Dimension, type Entity, type ItemStack, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, log, placeArena, turnedSize, turnsToFit, type ArenaMap, type Hit, type MapConfig, type QuarterTurns, type Scope } from "@minecade/minigame-core";
@@ -87,6 +88,8 @@ export interface RunnerHost {
    * call), for `ticks` or until the next notice; a line break starts a row.
    */
   notice(text: string, ticks?: number): void;
+  /** A real title (name) with a subtitle for everyone, up `ticks` then fading: the countdown. */
+  headline(title: string, subtitle: string, ticks: number): void;
   say(text: string): void;
   random(): number;
   /** How well the bots play (the lobby's Bots option; bot-skill.ts). */
@@ -426,7 +429,7 @@ export class MinigameRunner {
       for (const who of [...everyone, ...onlookers]) clearCamera(who.player);
       for (const count of ["3", "2", "1"]) {
         if (current.forced) break;
-        this.host.notice(`${def.name}\n${count}`, NOTICE.count + 5);
+        this.host.headline(def.name, count, NOTICE.count + 5);
         playCue(eventCue("minigame.countdown"));
         await this.host.scope.wait(20);
       }

@@ -117,6 +117,7 @@ export function blockpartyHud(): Record<string, Control> {
     clock: {
       type: "image",
       texture: "textures/ui/hud_tip_text_background",
+      alpha: 0.5,
       size: ["100%c + 8px", CLOCK_BOX],
       anchor_from: "top_left",
       anchor_to: "top_left",
