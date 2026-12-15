@@ -1,79 +1,68 @@
-// Labyrinth (1v3; docs/plans/block-party-minigames.md): a maze with walls 2 blocks tall. The trio
-// start at one side and must reach the Exit; the hunter chases them with a camera high over their own
-// head that sees over every wall, and catches a runner with a hit (out). A runner who gets out watches
-// the rest (play.finish). The trio win once every runner still free has got out, at least one of them
-// (the user, 2026-11-27: so a caught runner, a bot's too, doesn't lose it for the others); the hunter
-// wins by catching them all, or when time runs out with a runner still inside. The time left shows top
-// left. The game builds a random maze in the Maze box each time (a map with Maze off keeps its own).
-// Bots: the hunter takes the maze's shortest way to the nearest runner; runners take it to the exit.
+// Labyrinth (1v3; docs/plans/block-party-minigames.md): a maze, 56 x 36 blocks, walls of birch leaves
+// 1 block thick and 3 tall, corridors 2 blocks wide, with loops and shortcuts (labyrinth-maze.ts). The
+// trio start in one corner and must reach the Exit, the opposite corner; the hunter starts in the
+// middle and chases them with a camera high over their own head that sees over every wall, and
+// catches a runner with a hit (out). A runner who gets out watches the rest (play.finish). The trio
+// win once every runner still free has got out, at least one of them (the user, 2026-11-27: so a
+// caught runner, a bot's too, doesn't lose it for the others); the hunter wins by catching them all,
+// or when time runs out with a runner still inside. The time left shows top left. Two portal rooms
+// (a crying obsidian pad, in the left and the right part of the maze) take whoever steps on one to
+// the other (the real nether portal block would send them to the Nether). The whole maze is built
+// inside the "Maze area" box when the game starts, random each time.
+// Bots: runners walk the maze's cell graph by a route of their own (random taste per bot, now and
+// then a portal); the hunter wanders, heads for where it last saw a runner, a random junction or a
+// portal, and chases straight only when it sees one (a clear line within SIGHT blocks).
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, botArm, botLook, botWalkTo, everyTick, flat, isPlayer, onPlan, setBlock, shuffled } from "./common.ts";
-import { middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { BOT_RUN, BOT_WALK, botArm, botLook, botPace, everyTick, flat, isPlayer, onPlan, setBlock, stepToward } from "./common.ts";
+import { over, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { setFree } from "../sounds.ts";
+import { cellCenter, cellOf, clearLine, generateMaze, layoutFor, pickPortals, route, solidAt, wanderGoal, type Layout, type Maze } from "./labyrinth-maze.ts";
 
-const WALL = "minecraft:stone_bricks";
+const WALL = "minecraft:birch_leaves";
+const PAD = "minecraft:crying_obsidian";
+const EXIT_FLOOR = "minecraft:gold_block";
 /** How close a bot hunter gets to catch. */
 const CATCH = 1.4;
+/** How far a bot hunter sees a runner, with nothing in the way. */
+const SIGHT = 12;
+/** How close to a portal pad's middle takes you through, and how long before the next trip. */
+const PAD_REACH = 1.1;
+const PAD_COOLDOWN = 80;
 
-/** Lays a random maze in a box (cells on even steps from its corner, walls between), two blocks tall from its floor. */
-function buildMaze(play: Play, box: WorldBox): void {
-  const w = box.max.x - box.min.x + 1;
-  const d = box.max.z - box.min.z + 1;
-  const y0 = box.min.y;
-  const cw = Math.floor((w + 1) / 2);
-  const cd = Math.floor((d + 1) / 2);
-  const open = new Uint8Array(w * d);
-  const seen = new Uint8Array(cw * cd);
-  const stack: [number, number][] = [[0, 0]];
-  seen[0] = 1;
-  open[0] = 1;
-  while (stack.length > 0) {
-    const [cx, cz] = stack[stack.length - 1];
-    const next = shuffled(
-      [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ] as const,
-      play.random,
-    ).find(([dx, dz]) => cx + dx >= 0 && cz + dz >= 0 && cx + dx < cw && cz + dz < cd && !seen[(cx + dx) * cd + cz + dz]);
-    if (!next) {
-      stack.pop();
-      continue;
-    }
-    const [dx, dz] = next;
-    const nx = cx + dx;
-    const nz = cz + dz;
-    seen[nx * cd + nz] = 1;
-    // The cell and the wall between it and the last one open.
-    open[nx * 2 * d + nz * 2] = 1;
-    open[(cx * 2 + dx) * d + (cz * 2 + dz)] = 1;
-    stack.push([nx, nz]);
-  }
-  for (let x = 0; x < w; x++) {
-    for (let z = 0; z < d; z++) {
-      const block = open[x * d + z] ? "minecraft:air" : WALL;
-      setBlock(play.dimension, { x: box.min.x + x, y: y0, z: box.min.z + z }, block);
-      setBlock(play.dimension, { x: box.min.x + x, y: y0 + 1, z: box.min.z + z }, block);
-    }
-  }
+type Cell = [number, number];
+
+interface Geometry {
+  layout: Layout;
+  /** The footprint's corner (the lowest x and z), the floor's y and the y players stand at. */
+  fx: number;
+  fz: number;
+  floorY: number;
+  standY: number;
 }
 
-/** Clears a spot (two tall) and its four neighbors, so it joins the maze. */
-function clearAround(play: Play, at: Vector3, y0: number): void {
-  for (const [dx, dz] of [
-    [0, 0],
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ]) {
-    for (const dy of [0, 1]) setBlock(play.dimension, { x: Math.floor(at.x) + dx, y: y0 + dy, z: Math.floor(at.z) + dz }, "minecraft:air");
-  }
+function geometryOf(field: Field): Geometry | undefined {
+  const area = field.regions(MARKUP.maze)[0];
+  if (!area) return undefined;
+  const layout = layoutFor(area.max.x - area.min.x + 1, area.max.z - area.min.z + 1);
+  return layout ? { layout, fx: area.min.x + layout.x0, fz: area.min.z + layout.z0, floorY: area.min.y - 1, standY: area.min.y } : undefined;
 }
+
+/** A cell's first block, as the world's corner of its 2 x 2. */
+function cellBox(g: Geometry, [c, r]: Cell): WorldBox {
+  const x = g.fx + g.layout.ox + 3 * c + 1;
+  const z = g.fz + g.layout.oz + 3 * r + 1;
+  return { min: { x, y: g.floorY, z }, max: { x: x + 1, y: g.floorY, z: z + 1 } };
+}
+
+/** A cell's middle in the world, at standing height. */
+function worldCenter(g: Geometry, [c, r]: Cell): Vector3 {
+  const [x, z] = cellCenter(g.layout, c, r);
+  return { x: g.fx + x, y: g.standY, z: g.fz + z };
+}
+
+const sameCell = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 
 export const LABYRINTH: MinigameDef = {
   id: "labyrinth",
@@ -82,14 +71,14 @@ export const LABYRINTH: MinigameDef = {
   rules: "Runners: out of the maze before time, everyone not caught. Hunter: catch them all, or keep one in till time.",
   tutorial: [
     {
-      objective: "You see the maze from high over your head. Catch the runners with a hit: catch them all, or keep one inside till time, and you win.",
+      objective: "You see the maze from high over your head. Catch the runners with a hit: catch them all, or keep one inside till time, and you win. The purple pads take you from one end to the other.",
       controls: [
         { input: "move", what: "Chase them; you see over the walls" },
         { input: "attack", what: "Catch" },
       ],
     },
     {
-      objective: "Find the way out of the maze before time; the hunter sees over the walls. Once everyone not caught is out, you win.",
+      objective: "Find the way out of the maze before time; the hunter sees over the walls. The exit is the gold corner. Purple pads carry you across the maze. Once everyone not caught is out, you win.",
       controls: [
         { input: "move", what: "Find the exit" },
         { input: "sprint", what: "Run" },
@@ -98,29 +87,48 @@ export const LABYRINTH: MinigameDef = {
   ],
   ...onPlan("labyrinth"),
   problem(field) {
-    if (!field.regions(MARKUP.exit)[0]) return "its arena map has no Exit";
-    return field.points(MARKUP.hunter)[0] ? undefined : "its arena map has no Hunter spawn";
+    return geometryOf(field) ? undefined : "its arena map has no Maze area of at least 56 x 36 blocks (either way around)";
   },
   spawns(field, sides) {
-    return [field.points(MARKUP.hunter).slice(0, sides[0] ?? 1), field.points(MARKUP.runners).slice(0, sides[1] ?? 0)];
+    const g = geometryOf(field);
+    if (!g) return [[], []];
+    const { layout } = g;
+    const spot = (x: number, z: number): Spot => ({ x: g.fx + x + 0.5, y: g.standY, z: g.fz + z + 0.5, yaw: 0 });
+    // The runners in the first cell's 2 x 2, the hunter in the middle cell's.
+    const hunter = [spot(layout.ox + 3 * Math.floor(layout.cols / 2) + 1, layout.oz + 3 * Math.floor(layout.rows / 2) + 1)];
+    const runners = [spot(layout.ox + 1, layout.oz + 1), spot(layout.ox + 2, layout.oz + 1), spot(layout.ox + 1, layout.oz + 2)];
+    return [hunter.slice(0, sides[0] ?? 1), runners.slice(0, sides[1] ?? 0)];
   },
   async play(play: Play): Promise<Outcome> {
     const { field, scope, sides } = play;
     const [hunters, runners] = sides;
     const hunter = hunters[0];
-    const exit = field.regions(MARKUP.exit)[0];
-    const goal = middleOf(exit);
-    const maze = field.regions(MARKUP.maze)[0];
+    const g = geometryOf(field);
+    if (!g) return { winner: 0 };
+    const { layout } = g;
     const total = play.setting("playTime") * 20;
     const headStart = play.setting("headStart") * 20;
     const height = play.setting("cameraHeight");
-    const standY = Math.floor(field.points(MARKUP.runners)[0]?.y ?? field.min.y + 1);
-    if (maze) {
-      buildMaze(play, maze);
-      for (const spot of [...field.points(MARKUP.hunter), ...field.points(MARKUP.runners)]) clearAround(play, spot, maze.min.y);
-      for (let x = exit.min.x; x <= exit.max.x; x++) for (let z = exit.min.z; z <= exit.max.z; z++) clearAround(play, { x, y: 0, z }, maze.min.y);
+    const wallHeight = play.setting("wallHeight");
+    const { standY } = g;
+    const maze: Maze = generateMaze(layout.cols, layout.rows, play.random, play.setting("shortcuts") / 100);
+    const portals = pickPortals(maze, play.random);
+    const exitCell: Cell = [layout.cols - 1, layout.rows - 1];
+    const exit = cellBox(g, exitCell);
+    const goal = worldCenter(g, exitCell);
+    for (let x = 0; x < layout.fw; x++) {
+      for (let z = 0; z < layout.fd; z++) {
+        if (!solidAt(layout, maze, x, z)) continue;
+        for (let dy = 0; dy < wallHeight; dy++) setBlock(play.dimension, { x: g.fx + x, y: standY + dy, z: g.fz + z }, WALL, { persistent_bit: true, update_bit: false });
+      }
     }
-    const area: WorldBox = maze ?? { min: field.min, max: { x: field.min.x + field.size[0] - 1, y: field.min.y, z: field.min.z + field.size[2] - 1 } };
+    const paint = (box: WorldBox, block: string) => {
+      for (let x = box.min.x; x <= box.max.x; x++) for (let z = box.min.z; z <= box.max.z; z++) setBlock(play.dimension, { x, y: box.min.y, z }, block);
+    };
+    paint(exit, EXIT_FLOOR);
+    for (const cell of portals) paint(cellBox(g, cell), PAD);
+    const pads = portals.map((cell) => worldCenter(g, cell));
+
     const out = new Set<string>();
     const free = new Set<string>();
     /** Runners still in the maze: neither caught nor out of it (one who left the game isn't). */
@@ -137,11 +145,51 @@ export const LABYRINTH: MinigameDef = {
       const who = runners.find((one) => play.bodyOf(one)?.id === hitEntity.id);
       if (who) catchRunner(who);
     });
+
+    // Bots: a route is a list of cells; a bot drops the ones behind it as it goes (a portal skips some).
+    const here = (at: Vector3): Cell => cellOf(layout, at.x - g.fx, at.z - g.fz);
+    const plans = new Map<string, { path: Cell[]; at: number; seen?: Cell }>();
+    const tastes = new Map<string, Map<number, number>>();
+    /** A bot's own taste in routes: each way between two cells costs a little more or less to it. */
+    const costFor = (key: string, spread: number) => {
+      let taste = tastes.get(key);
+      if (!taste) tastes.set(key, (taste = new Map()));
+      return (a: number, b: number) => {
+        const edge = Math.min(a, b) * 1000 + Math.max(a, b);
+        let extra = taste.get(edge);
+        if (extra === undefined) taste.set(edge, (extra = play.random() * spread));
+        return 1 + extra;
+      };
+    };
+    /** One step along the plan's route; true once it has run out. */
+    const walk = (who: Who, speed: number): boolean => {
+      const body = play.bodyOf(who);
+      const plan = plans.get(who.key);
+      if (!body || !plan || isPlayer(body) || play.pushed(who)) return false;
+      const cur = here(body.location);
+      const index = plan.path.findIndex((cell) => sameCell(cell, cur));
+      if (index > 0) plan.path.splice(0, index);
+      if (plan.path.length < 2) return true;
+      const next = plan.path[1];
+      const there = worldCenter(g, next);
+      const mine = worldCenter(g, cur);
+      const linked = Math.abs(next[0] - cur[0]) + Math.abs(next[1] - cur[1]) === 1;
+      const aim = !linked || (flat(body.location, mine) > 0.6 && !clearLine(layout, maze, [body.location.x - g.fx, body.location.z - g.fz], [there.x - g.fx, there.z - g.fz])) ? mine : there;
+      stepToward(body, { x: aim.x, y: body.location.y, z: aim.z }, botPace(play, speed), 0.25);
+      return false;
+    };
+    let tickNow = 0;
+    const stale = (who: Who, body: Vector3, maxAge: number): boolean => {
+      const plan = plans.get(who.key);
+      return !plan || plan.path.length < 2 || tickNow - plan.at > maxAge || !plan.path.some((cell) => sameCell(cell, here(body)));
+    };
+
+    const cooldown = new Map<string, number>();
     play.freeze(hunter, headStart);
-    const paths = new Map<string, { path: Vector3[]; at: number }>();
     play.notice("Run! Everyone not caught must get out.");
     play.dimension.playSound("note.bell", goal, { volume: 1.2 });
     await everyTick(play, total, (tick) => {
+      tickNow = tick;
       // The hunter's camera, high over their head.
       const hunterBody = play.bodyOf(hunter);
       if (hunterBody && hunter.player && tick % 2 === 0) {
@@ -151,6 +199,33 @@ export const LABYRINTH: MinigameDef = {
         } catch {
           // gone
         }
+      }
+      // The portal pads: a glow, and a trip to the other one for whoever steps on one.
+      if (tick % 5 === 0) {
+        for (const pad of pads) {
+          try {
+            play.dimension.spawnParticle("minecraft:basic_portal_particle", { x: pad.x + (play.random() - 0.5) * 1.6, y: standY + 0.2 + play.random() * 1.6, z: pad.z + (play.random() - 0.5) * 1.6 });
+          } catch {
+            // not loaded
+          }
+        }
+      }
+      for (const who of [hunter, ...runners]) {
+        if (out.has(who.key) || free.has(who.key) || (cooldown.get(who.key) ?? 0) > tick) continue;
+        const body = play.bodyOf(who);
+        if (!body) continue;
+        const from = pads.findIndex((pad) => flat(body.location, pad) < PAD_REACH);
+        if (from < 0 || Math.abs(body.location.y - standY) > 1.5) continue;
+        const to = pads[1 - from];
+        try {
+          play.dimension.playSound("mob.endermen.portal", body.location, { volume: 0.6 });
+          body.teleport({ x: to.x, y: body.location.y, z: to.z });
+          play.dimension.playSound("mob.endermen.portal", to, { volume: 0.6 });
+          for (let i = 0; i < 12; i++) play.dimension.spawnParticle("minecraft:basic_portal_particle", { x: to.x + (play.random() - 0.5), y: standY + play.random() * 2, z: to.z + (play.random() - 0.5) });
+        } catch {
+          // gone
+        }
+        cooldown.set(who.key, tick + PAD_COOLDOWN);
       }
       for (const who of runners) {
         if (out.has(who.key) || free.has(who.key)) continue;
@@ -163,17 +238,43 @@ export const LABYRINTH: MinigameDef = {
           play.finish(who);
           continue;
         }
-        if (!isPlayer(body)) botWalkTo(play, who, area, standY, goal, paths, BOT_WALK * 0.95);
+        if (isPlayer(body)) continue;
+        // Its own route to the exit, now and then through a portal; worked out again only when it's off it.
+        if (stale(who, body.location, 600)) plans.set(who.key, { path: route(maze, here(body.location), exitCell, costFor(who.key, 1.5), [portals[0], portals[1]], 1 + play.random() * 6), at: tick });
+        if (walk(who, BOT_WALK * 0.95)) stepToward(body, goal, botPace(play, BOT_WALK), 0.4);
       }
       if (hunterBody && !isPlayer(hunterBody) && tick >= headStart) {
-        const prey = runners.filter((who) => !out.has(who.key) && !free.has(who.key)).map((who) => ({ who, body: play.bodyOf(who) })).filter((one) => one.body).sort((a, b) => flat(a.body!.location, hunterBody.location) - flat(b.body!.location, hunterBody.location))[0];
-        if (prey?.body) {
-          if (flat(prey.body.location, hunterBody.location) < CATCH) {
-            botLook(play, hunter, prey.body.location, true);
-            botArm(play, hunter);
-            catchRunner(prey.who);
+        const prey = runners
+          .filter((who) => !out.has(who.key) && !free.has(who.key))
+          .map((who) => ({ who, body: play.bodyOf(who) }))
+          .filter((one) => one.body)
+          .sort((a, b) => flat(a.body!.location, hunterBody.location) - flat(b.body!.location, hunterBody.location));
+        const near = prey[0];
+        if (near?.body && flat(near.body.location, hunterBody.location) < CATCH) {
+          botLook(play, hunter, near.body.location, true);
+          botArm(play, hunter);
+          catchRunner(near.who);
+        } else {
+          const at = here(hunterBody.location);
+          const seen = prey.find((one) => flat(one.body!.location, hunterBody.location) <= SIGHT && clearLine(layout, maze, [hunterBody.location.x - g.fx, hunterBody.location.z - g.fz], [one.body!.location.x - g.fx, one.body!.location.z - g.fz]));
+          let plan = plans.get(hunter.key);
+          if (seen?.body) {
+            // In sight: straight after it (the shortest way), worked out again every half second.
+            const cell = here(seen.body.location);
+            if (!plan || tick - plan.at >= 10) plan = { path: route(maze, at, cell, () => 1), at: tick, seen: cell };
+            else plan.seen = cell;
+            plans.set(hunter.key, plan);
+            walk(hunter, BOT_RUN * 0.9);
+          } else {
+            // Not in sight: where it last saw one, else a random junction or a portal, by a route of its own.
+            if (!plan || plan.path.length < 2 || tick - plan.at > 400 || !plan.path.some((cell) => sameCell(cell, at))) {
+              const lastSeen = plan?.seen && !sameCell(plan.seen, at) ? plan.seen : undefined;
+              const target = wanderGoal(maze, play.random, lastSeen, [portals[0], portals[1]], at);
+              plan = { path: route(maze, at, target, costFor(hunter.key, 1), [portals[0], portals[1]], 1 + play.random() * 3), at: tick };
+              plans.set(hunter.key, plan);
+            }
+            walk(hunter, BOT_WALK * 1.1);
           }
-          else botWalkTo(play, hunter, area, standY, prey.body.location, paths, BOT_RUN * 0.9);
         }
       }
       if (tick % 5 === 0) play.clock(total - tick);

@@ -112,8 +112,7 @@ export const MARKUP = {
   farmer: "farmer",
   hiders: "hiders",
   herd: "herd",
-  /** Labyrinth (with hunter and runners). */
-  exit: "exit",
+  /** Labyrinth: the area its maze is built in. */
   maze: "maze",
   /** Boss Fight. */
   boss: "boss",
@@ -621,16 +620,18 @@ export const ARENAS: ArenaConfig[] = [
       guesses: setting("Guesses", 4, 3, 10),
     },
   }),
+  // The game builds the maze (56 x 36 blocks, either way around) inside the Maze area; its start, exit,
+  // hunter spot and portal rooms are worked out from the maze, so nothing else is marked.
   entry("labyrinth", "Labyrinth", {
     spawns: false,
-    points: { [MARKUP.hunter]: player("Hunter spawn"), [MARKUP.runners]: player("Runner spawns", 3) },
-    regions: { [MARKUP.exit]: region("Exit"), [MARKUP.maze]: region("Maze") },
+    regions: { [MARKUP.maze]: region("Maze area (at least 56 x 36, standing level at its bottom)") },
     settings: {
       playTime: playTime(60, 30, 120, "Time"),
       headStart: setting("Hunter waits", 3, 0, 10, SECONDS),
       cameraHeight: setting("Hunter's camera height", 8, 4, 20, BLOCKS),
+      wallHeight: setting("Wall height", 3, 2, 6, BLOCKS),
+      shortcuts: setting("Shortcuts (walls knocked out)", 12, 0, 40, PERCENT),
     },
-    adjustable: { [`regions.${MARKUP.maze}`]: { off: true } },
   }),
   entry("bossfight", "Boss Fight", {
     spawns: false,

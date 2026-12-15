@@ -643,19 +643,11 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     points: { [MARKUP.farmer]: [[2, 1, 2, S]], [MARKUP.hiders]: row(3, [15, 1, 15, S], 2, 0) },
     regions: { [MARKUP.herd]: [[[6, 1, 6], [28, 3, 28]]] },
   },
-  // The border only: the game builds the maze in the Maze box.
+  // A plain floor, turned to fit the 40 x 60 slot: the game builds the maze, its portals and its exit inside the Maze area.
   labyrinth: {
-    size: [31, 8, 31],
-    fills: [floor(31, 31), ...walls(0, 0, 30, 30, 1, 2, STONE), fill([28, 0, 28], [29, 0, 29], GOLD)],
-    points: {
-      [MARKUP.hunter]: [[15, 1, 15, S]],
-      [MARKUP.runners]: [
-        [1, 1, 1, S],
-        [2, 1, 1, S],
-        [1, 1, 2, S],
-      ],
-    },
-    regions: { [MARKUP.exit]: [[[28, 0, 28], [29, 0, 29]]], [MARKUP.maze]: [[[1, 1, 1], [29, 2, 29]]] },
+    size: [36, 8, 56],
+    fills: [floor(36, 56)],
+    regions: { [MARKUP.maze]: [[[0, 1, 0], [35, 4, 55]]] },
   },
   bossfight: {
     size: [30, 24, 30],
