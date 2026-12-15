@@ -2,8 +2,10 @@
 // in the middle; each player stands at the edge of their own pit. Cast your fishing rod, hook a mob,
 // and reel it in: it flies up in an arc toward you, over your head and down behind you (the user,
 // 2026-11-27: a reel pulls the mob your way), so stand with your pit at your back. Land it in your pit
-// to score (chickens 1, pigs 2, sheep 2, cows 3). A creeper in a pit blows, and that pit's player
-// loses 3: reel one in standing at someone else's pit. Most points wins. A hook landing on a mob hooks
+// to score (chickens 1, pigs 2, sheep 2, cows 3). A mob in a pit stays there and keeps scoring for
+// that pit, until anyone hooks it out of it and reels it into their own (players stand on platforms, and
+// reach other pits' mobs from them). The pool is refilled as mobs leave it. A creeper in a pit blows, and
+// that pit's player loses 3: reel one in standing at someone else's pit. Most points wins. A hook landing on a mob hooks
 // it; the second use reels it in, from up to the reach away. One that lands outside every pit goes
 // back to the pool. Each player sees their own points (a team's, in a 2v2) top right, nobody else's;
 // the time left shows top left. Vanilla farm mobs; the creeper is the game's own (blockparty:creeper:
@@ -38,6 +40,8 @@ interface Mob {
   entity: Entity;
   type: string;
   points: number;
+  /** The pit it lies in (it stays there, and scores for its owner, until someone hooks it out). */
+  pit?: number;
   /** In the air: from, to, ticks flown; and who threw it. */
   flying?: { from: Vector3; to: Vector3; t: number; by: Who };
 }
@@ -93,14 +97,33 @@ export const HOOK_MOB: MinigameDef = {
     const most = play.setting("mobs");
     const creepers = play.setting("creeperShare") / 100;
     const reach = play.setting("reach");
+    /** Points lost to creepers, by side; a side's score is its pits' mobs less this. */
+    const lost = sides.map(() => 0);
     const scores = sides.map(() => 0);
+    const pitSide = pits.map((_, pit) => {
+      const owner = everyone.find((who) => pitOf.get(who.key) === pit);
+      return owner ? sideOf.get(owner.key) : undefined;
+    });
     const mobs: Mob[] = [];
     const hooked = new Map<string, Mob>();
     // Each side's own points, top right for its players alone.
     const showScore = (side: number) => {
       for (const who of sides[side] ?? []) play.score(who, `Points ${scores[side]}`);
     };
-    sides.forEach((_, side) => showScore(side));
+    const recount = () => {
+      sides.forEach((_, side) => {
+        scores[side] = mobs.reduce((sum, mob) => sum + (mob.pit !== undefined && pitSide[mob.pit] === side ? mob.points : 0), 0) - lost[side];
+        showScore(side);
+      });
+    };
+    recount();
+    const refill = () => {
+      while (mobs.filter((mob) => mob.pit === undefined).length < most) {
+        const before = mobs.length;
+        spawnMob();
+        if (mobs.length === before) break;
+      }
+    };
     const spawnMob = () => {
       const creeper = play.random() < creepers;
       const kind = creeper ? { type: CREEPER, points: -CREEPER_COST } : pick(MOBS, play.random);
@@ -112,6 +135,11 @@ export const HOOK_MOB: MinigameDef = {
     const throwMob = (mob: Mob, by: Who, to: Vector3) => {
       if (mob.flying || !mob.entity.isValid) return;
       mob.flying = { from: { ...mob.entity.location }, to, t: 0, by };
+      if (mob.pit !== undefined) {
+        // Taken out of a pit: its owner loses it, and the pool is not what it was.
+        mob.pit = undefined;
+        recount();
+      }
       for (const [key, one] of hooked) if (one === mob) hooked.delete(key);
       // A creeper lights up and swells as it flies.
       if (mob.type === CREEPER) {
@@ -163,11 +191,7 @@ export const HOOK_MOB: MinigameDef = {
         return;
       }
       const owner = everyone.find((who) => pitOf.get(who.key) === pit);
-      const side = owner ? sideOf.get(owner.key) : undefined;
-      if (side !== undefined) {
-        scores[side] += mob.points;
-        showScore(side);
-      }
+      const side = pitSide[pit];
       if (mob.type === CREEPER) {
         try {
           dimension.spawnParticle("minecraft:huge_explosion_emitter", at);
@@ -175,13 +199,22 @@ export const HOOK_MOB: MinigameDef = {
           // unloaded
         }
         dimension.playSound("random.explode", at, { volume: 2 });
+        if (side !== undefined) lost[side] += CREEPER_COST;
         if (owner) play.tell(owner, "A creeper blew up in your pit!", 40);
+        mobs.splice(mobs.indexOf(mob), 1);
+        removeEntity(mob.entity);
       } else {
+        // It stays in the pit, scoring, until someone hooks it out again.
         dimension.playSound("random.pop", at);
+        mob.pit = pit;
+        try {
+          mob.entity.teleport(spotIn(pits[pit], play.random, 1));
+        } catch {
+          // gone
+        }
       }
-      mobs.splice(mobs.indexOf(mob), 1);
-      removeEntity(mob.entity);
-      spawnMob();
+      recount();
+      refill();
     };
     // Each bot's spot at its own pit (where it stands at Go), and its walk to another pit with a creeper.
     const home = new Map<string, Vector3>();
@@ -197,7 +230,8 @@ export const HOOK_MOB: MinigameDef = {
       for (const mob of [...mobs]) {
         if (!mob.entity.isValid) {
           mobs.splice(mobs.indexOf(mob), 1);
-          spawnMob();
+          recount();
+          refill();
           continue;
         }
         const flight = mob.flying;
@@ -215,8 +249,10 @@ export const HOOK_MOB: MinigameDef = {
             mob.flying = undefined;
             land(mob);
           }
-        } else if (tick % 10 === 0 && !inside(pool, mob.entity.location, 1)) {
-          mob.entity.teleport(spotIn(pool, play.random, 1));
+        } else if (tick % 10 === 0) {
+          // Mobs stay where they are: in the pool, or in their pit.
+          const home = mob.pit === undefined ? pool : pits[mob.pit];
+          if (!inside(home, mob.entity.location, 1)) mob.entity.teleport(spotIn(home, play.random, 1));
         }
       }
       // Bots: the nearest good mob into their own pit, reeled the way a player does it; now and then a
@@ -233,7 +269,7 @@ export const HOOK_MOB: MinigameDef = {
         };
         const raid = raids.get(who.key);
         if (raid) {
-          const creepers = mobs.filter((one) => one.type === CREEPER && !one.flying);
+          const creepers = mobs.filter((one) => one.type === CREEPER && !one.flying && one.pit === undefined);
           if (tick >= raid.until || creepers.length === 0) {
             raids.delete(who.key);
             returning.add(who.key);
@@ -253,7 +289,7 @@ export const HOOK_MOB: MinigameDef = {
         if (tick < (nextBot.get(who.key) ?? 0)) continue;
         nextBot.set(who.key, tick + botWait(play, BOT_EVERY) + Math.floor(play.random() * botWait(play, 40)));
         const own = sideOf.get(who.key) ?? 0;
-        const creeper = mobs.some((one) => one.type === CREEPER && !one.flying);
+        const creeper = mobs.some((one) => one.type === CREEPER && !one.flying && one.pit === undefined);
         // The leading side among the others (a bot knows the points, as a sharp player would guess them).
         const others = sides.map((_, side) => side).filter((side) => side !== own);
         const leader = others.sort((a, b) => scores[b] - scores[a])[0];
@@ -263,7 +299,7 @@ export const HOOK_MOB: MinigameDef = {
           raids.set(who.key, { at: reelSpot(theirs, pool), until: tick + RAID_TICKS });
           continue;
         }
-        const good = mobs.filter((one) => one.type !== CREEPER && !one.flying && flat(one.entity.location, body.location) <= reach).sort((a, b) => flat(a.entity.location, body.location) - flat(b.entity.location, body.location))[0];
+        const good = mobs.filter((one) => one.type !== CREEPER && !one.flying && one.pit === undefined && flat(one.entity.location, body.location) <= reach).sort((a, b) => flat(a.entity.location, body.location) - flat(b.entity.location, body.location))[0];
         if (!good) continue;
         if (play.random() < botOdds(play, 0.7)) reel(good);
         else {
