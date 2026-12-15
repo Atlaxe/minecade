@@ -576,6 +576,7 @@ export class MinigameRunner {
           world.structureManager.place(structure.id, dimension, min, { rotation: ROTATIONS[structure.turns], includeEntities: false });
         }
         log.info(`blockparty: ${def.name} on its arena map ${structure.map}${structure.turns > 0 ? `, turned ${structure.turns * 90} degrees to fit the arena slot` : ""}`);
+        this.wallIn(laid.field);
         return laid.field;
       } catch (error) {
         log.warn(`blockparty: placing ${def.name}'s arena map ${structure.map} failed: ${describeError(error)}`);
@@ -584,11 +585,32 @@ export class MinigameRunner {
         const test = this.testLaid(def);
         await this.loadArena(test.field);
         def.build(dimension, test.field.min, this.host.random);
+        this.wallIn(test.field);
         return test.field;
       }
     }
     def.build(dimension, laid.field.min, this.host.random);
+    this.wallIn(laid.field);
     return laid.field;
+  }
+
+  /** A shell of barrier blocks one block outside the arena's box, so no player, mob or fluid ever leaves it. */
+  private wallIn(field: Field): void {
+    const { min, size } = field;
+    const lo = { x: min.x - 1, y: min.y - 1, z: min.z - 1 };
+    const hi = { x: min.x + size[0], y: min.y + size[1], z: min.z + size[2] };
+    const barrier = "minecraft:barrier";
+    const { dimension } = this.host;
+    try {
+      fill(dimension, lo, { x: hi.x, y: lo.y, z: hi.z }, barrier);
+      fill(dimension, { x: lo.x, y: hi.y, z: lo.z }, hi, barrier);
+      fill(dimension, lo, { x: lo.x, y: hi.y, z: hi.z }, barrier);
+      fill(dimension, { x: hi.x, y: lo.y, z: lo.z }, hi, barrier);
+      fill(dimension, lo, { x: hi.x, y: hi.y, z: lo.z }, barrier);
+      fill(dimension, { x: lo.x, y: lo.y, z: hi.z }, hi, barrier);
+    } catch (error) {
+      log.warn(`blockparty: walling in the minigame's arena failed: ${describeError(error)}`);
+    }
   }
 
   /** The minigame's test arena, centered where arenas go. */
@@ -665,14 +687,20 @@ export class MinigameRunner {
     const { min, size } = field;
     const manager = world.tickingAreaManager;
     if (manager.hasTickingArea(ARENA_AREA)) manager.removeTickingArea(ARENA_AREA);
-    await manager.createTickingArea(ARENA_AREA, { dimension: this.host.dimension, from: min, to: { x: min.x + size[0] - 1, y: min.y + size[1] - 1, z: min.z + size[2] - 1 } });
+    // One block more each way: the barrier wall stands just outside the box.
+    await manager.createTickingArea(ARENA_AREA, { dimension: this.host.dimension, from: { x: min.x - 1, y: min.y - 1, z: min.z - 1 }, to: { x: min.x + size[0], y: min.y + size[1], z: min.z + size[2] } });
   }
 
-  /** Clears the arena's box, so the next one is laid on nothing. */
+  /** Clears the arena's box and its barrier wall, and what is left lying or standing in it, so the next one is laid on nothing. */
   private clearArena(field: Field): void {
     const { min, size } = field;
     try {
-      fill(this.host.dimension, min, { x: min.x + size[0] - 1, y: min.y + size[1] - 1, z: min.z + size[2] - 1 }, "minecraft:air");
+      const lo = { x: min.x - 1, y: min.y - 1, z: min.z - 1 };
+      const hi = { x: min.x + size[0], y: min.y + size[1], z: min.z + size[2] };
+      fill(this.host.dimension, lo, hi, "minecraft:air");
+      for (const entity of this.host.dimension.getEntities({ location: lo, volume: { x: hi.x - lo.x + 1, y: hi.y - lo.y + 1, z: hi.z - lo.z + 1 } })) {
+        if (entity.typeId !== "minecraft:player" && !entity.typeId.startsWith("blockparty:")) entity.remove();
+      }
       const manager = world.tickingAreaManager;
       if (manager.hasTickingArea(ARENA_AREA)) manager.removeTickingArea(ARENA_AREA);
     } catch (error) {
