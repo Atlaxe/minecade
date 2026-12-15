@@ -160,15 +160,12 @@ export const MARKUP = {
 
 /**
  * A minigame map's own podium, the older way (the user, 2026-11-18), and a checkmark each map can
- * clear (Requirements in the Panel's map viewer): 4 spots, 1st place to 4th, and the Podium camera,
- * built inside the map's Arena box, no structure of the shared kind. With the row cleared the map
- * marks none and its results play on the shared Podium structure (PODIUM_ARENA, below).
+ * clear (Requirements in the Panel's map viewer): 4 spots, 1st place to 4th, built inside the map's
+ * Arena box, their shot in front of them. With the row cleared the map marks none and its results
+ * play on the shared Podium structure (PODIUM_ARENA, below), whose camera is that map's.
  */
-const OWN_PODIUM = {
-  [MARKUP.podium]: { label: "Podium on this map (clear: the Podium structure)", count: 4, marker: "player" },
-  [MARKUP.podiumCamera]: { label: "Podium camera" },
-} as const;
-const OWN_PODIUM_ADJUSTABLE = { [`points.${MARKUP.podium}`]: { off: true }, [`points.${MARKUP.podiumCamera}`]: { off: true } };
+const OWN_PODIUM = { [MARKUP.podium]: { label: "Podium on this map (clear: the Podium structure)", count: 4, marker: "player" } } as const;
+const OWN_PODIUM_ADJUSTABLE = { [`points.${MARKUP.podium}`]: { off: true } };
 
 /** The podium map's arena id (blockparty-podium), and the boxes that mark each place's podium, 1st to 4th. */
 export const PODIUM_ID = "podium";
@@ -176,11 +173,10 @@ export const PODIUM_PLACES = ["place1", "place2", "place3", "place4"] as const;
 
 /**
  * The minigame podium (the user, 2026-12-15): one structure for every minigame, a map of its own
- * under the minigames (blockparty-podium), placed where the results play. It marks 4 spots, 1st
+ * under the minigames (blockparty-podium), placed away from the arena and the board where the results play. It marks 4 spots, 1st
  * place to 4th as built, each placed standing where a player stands with their facing taken; one
  * box round each place's podium (the same size across, each holding its own spot); and the Podium
- * camera (Take my facing), which can be turned off in the Checklist Features: the shot then stands
- * in front of the podium. After a minigame the podium under each player is the one for their place
+ * camera (Take my facing), always required there. After a minigame the podium under each player is the one for their place
  * (minigame-podium.ts, podiumArrangement): two tied for 1st both stand on a 1st place podium.
  */
 export const PODIUM_ARENA: ArenaConfig = {
@@ -197,7 +193,6 @@ export const PODIUM_ARENA: ArenaConfig = {
       [MARKUP.podiumCamera]: { label: "Podium camera" },
     },
     regions: Object.fromEntries(PODIUM_PLACES.map((name, place) => [name, { label: `${["1st", "2nd", "3rd", "4th"][place]} place podium`, inside: STRUCTURE_REGION }])),
-    adjustable: { [`points.${MARKUP.podiumCamera}`]: { off: true } },
   },
 };
 

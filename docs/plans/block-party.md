@@ -1470,8 +1470,9 @@ no longer marked on each arena map: it's a map of its own under the minigames, *
 by the user. Its checklist: the Arena box (the structure, at most the arena slot), **Podium spots**
 (4, 1st place to 4th as built, standing with facing), **1st to 4th place podium** (one box round
 each podium, the same size across, each holding its own spot) and the **Podium camera** (can be
-turned off). After a minigame the arena is cleared behind the black and the structure is placed
-where arenas go; each player stands on the podium for their place (`podiumRanks`,
+always required there). After a minigame the structure is placed behind the black far from the
+arena and the board (PODIUM_AT in `spike.ts`, x 2000, z 300, its own bounds and ticking area, not
+turned; the arena stays where it is till everyone goes back, then both are cleared); each player stands on the podium for their place (`podiumRanks`,
 `podiumArrangement`): ties share a place, and the next place counts everyone ahead, so two tied for
 1st both stand on a 1st place podium and the other two on 3rd and 4th (1, 1, 3, 4); a 2v2's
 winners are 1st and its losers 3rd. Each slot left to right takes the copy of its place's box (its
@@ -1481,8 +1482,9 @@ number of players stay as built. A map that can't be used (a spot or box missing
 different sizes, a box not holding its spot) is named in chat, and the arena's own marked podium
 (the old way, below) or the stand-in plays instead. **Each minigame map has a checkmark** (the user,
 2026-12-15; the Panel's Requirements group, "Podium on this map"): checked, the map marks its own
-podium spots and camera and the results play there, with no structure (the text below); cleared,
-the map marks none and the shared Podium structure is used. Servers don't get a map's checkmarks,
+podium spots (no camera: the shot stands in front of them) and the results play there, with no
+structure (the text below); cleared, the map marks none and the shared Podium structure is used,
+with the camera of that map. Servers don't get a map's checkmarks,
 so the game goes by the markers: a map that marks its own podium uses it, one that doesn't uses the
 shared one (take the markers off a map when clearing the checkmark).
 

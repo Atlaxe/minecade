@@ -62,6 +62,8 @@ export interface RunnerHost {
   scope: Scope;
   dimension: Dimension;
   arenaPlace(): ArenaPlace;
+  /** The middle of the floor where the shared podium goes: away from the board and the arena. */
+  podiumPlace(): Vector3;
   /** A minigame's published arena maps (the "arenas" server variable). */
   arenaMaps(id: string): readonly ArenaMap[];
   /** The star field fades in over everyone's view, its stars rushing past; resolves once it's fully up. */
@@ -179,7 +181,7 @@ interface Laid {
   config?: MapConfig;
 }
 
-/** The shared podium (minigame-podium.ts; blockparty-podium's map) laid where arenas go: where, its markup there, and the structure to place. */
+/** The shared podium (minigame-podium.ts; blockparty-podium's map) laid away from the arena: where, its markup there, and the structure to place. */
 interface SharedPodium {
   field: Field;
   structure: string;
@@ -776,12 +778,11 @@ export class MinigameRunner {
     }
     // Fully black: everyone onto the podium, and the camera on it.
     await this.host.scope.wait(Math.ceil(PODIUM_FADE.in * 20) + 1);
-    if (shared && arranged && (await this.placePodium(field, shared, sharedLoading, arranged.swaps))) {
+    if (shared && arranged && (await this.placePodium(shared, sharedLoading, arranged.swaps))) {
       // Each player's spot is on the podium of their place; ties share one.
       layout = podiumLayout({ ...shared.field, points: (name) => (name === MARKUP.podium ? arranged.spots : shared.field.points(name)) }, standing.length, standIn.spots, location);
     } else {
-      // The arena is gone when the podium failed after it was cleared: the stand-in goes where it stood.
-      if (arranged) layout = podiumLayout({ ...field, points: () => [] }, standing.length, standIn.spots, location);
+      // The podium failed (named in chat): the arena's own podium, or the stand-in in the arena.
       if (!layout.marked) {
         try {
           for (const { at, block } of standIn.blocks) fill(this.host.dimension, at, at, block);
@@ -807,8 +808,8 @@ export class MinigameRunner {
   }
 
   /**
-   * The shared podium laid where arenas go (one of blockparty-podium's published maps, turned a quarter
-   * when only that fits the arena slot), or undefined: none published, or one that can't be used (the
+   * The shared podium laid where the host says (one of blockparty-podium's published maps, never turned;
+   * it's no part of the board or the arena), or undefined: none published, or one that can't be used (the
    * reason is named in chat), and the arena's own marked podium or the stand-in plays instead.
    */
   private layPodium(): SharedPodium | undefined {
@@ -816,10 +817,9 @@ export class MinigameRunner {
     const arena = maps.length > 0 ? maps[Math.floor(this.host.random() * maps.length)] : undefined;
     const size = arena && arenaSize(arena.config);
     if (!arena || !size) return undefined;
-    const place = this.host.arenaPlace();
-    const turns: QuarterTurns = place.slot ? (turnsToFit(size, place.slot) ?? 0) : 0;
-    const turned = turnedSize(size, turns);
-    const min: [number, number, number] = [Math.floor(place.middle.x - turned[0] / 2), Math.floor(place.middle.y), Math.floor(place.middle.z - turned[2] / 2)];
+    const middle = this.host.podiumPlace();
+    const turns: QuarterTurns = 0;
+    const min: [number, number, number] = [Math.floor(middle.x - size[0] / 2), Math.floor(middle.y), Math.floor(middle.z - size[2] / 2)];
     const field = mapField(arena.config, placeArena(arena.config, min, turns));
     const problem = world.structureManager.get(arena.structure) ? podiumProblem(field) : `its structure ${arena.structure} isn't on this server`;
     if (problem) {
@@ -831,18 +831,16 @@ export class MinigameRunner {
   }
 
   /**
-   * Behind the black: the minigame's arena goes and the shared podium is placed, then each player's
-   * slot gets the podium for their place: every place's box is saved first, and each swap clears its
-   * slot's box and puts the saved one there. True when it's done; false (named in chat) when it
-   * failed, and the arena is gone either way.
+   * Behind the black: the shared podium is placed, away from the arena, then each player's slot gets
+   * the podium for their place: every place's box is saved first, and each swap clears its slot's box
+   * and puts the saved one there. True when it's done; false (named in chat) when it failed.
    */
-  private async placePodium(arena: Field, shared: SharedPodium, loading: Promise<unknown> | undefined, swaps: readonly PodiumSwap[]): Promise<boolean> {
+  private async placePodium(shared: SharedPodium, loading: Promise<unknown> | undefined, swaps: readonly PodiumSwap[]): Promise<boolean> {
     const { dimension } = this.host;
     const manager = world.structureManager;
     const saved = new Map<number, string>();
     try {
       await loading;
-      this.clearArena(arena);
       manager.place(shared.structure, dimension, shared.field.min, { rotation: ROTATIONS[shared.turns], includeEntities: false });
       this.wallIn(shared.field);
       for (const { place, from } of swaps) {

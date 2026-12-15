@@ -132,16 +132,16 @@ describe("Block Party's arenas", () => {
       const points = arena.map?.points as Record<string, { label?: string; count?: number }>;
       expect(points[MARKUP.podium]).toMatchObject({ count: 4 });
       expect(arena.map?.adjustable?.[`points.${MARKUP.podium}`]).toEqual({ off: true });
-      expect(arena.map?.adjustable?.[`points.${MARKUP.podiumCamera}`]).toEqual({ off: true });
+      expect(points[MARKUP.podiumCamera]).toBeUndefined();
     }
     const plain: MapConfig = { name: "Plain", spawns: [[1, 1, 1], [3, 1, 1], [5, 1, 1], [7, 1, 1]], spectatorSpawn: [2, 6, 2], regions: { [STRUCTURE_REGION]: [{ min: [0, 0, 0], max: [19, 9, 19] }], [MARKUP.floor]: [{ min: [2, 0, 2], max: [16, 0, 16] }] } };
     const requires = arenaRequirements(ARENAS[0]);
     expect(mapChecklist(plain, { kind: "game", maxPlayers: 4, requires }).ready).toBe(false);
-    const cleared = { [`points.${MARKUP.podium}`]: false, [`points.${MARKUP.podiumCamera}`]: false };
+    const cleared = { [`points.${MARKUP.podium}`]: false };
     expect(mapChecklist({ ...plain, requirements: cleared }, { kind: "game", maxPlayers: 4, requires }).ready).toBe(true);
   });
 
-  it("ask the podium map for 4 spots, a box for each place and a camera it can do without", () => {
+  it("ask the podium map for 4 spots, a box for each place and a camera", () => {
     expect(config.arenas).toEqual([...ARENAS, PODIUM_ARENA]);
     const base: MapConfig = {
       name: "Podium",
@@ -158,7 +158,8 @@ describe("Block Party's arenas", () => {
     const ready = (more: Partial<MapConfig>) => mapChecklist({ ...base, ...more }, { kind: "game", maxPlayers: 4, requires }).ready;
     expect(ready({ points, regions: base.regions })).toBe(false);
     expect(ready({ points, regions })).toBe(false);
-    expect(ready({ points, regions, requirements: { [`points.${MARKUP.podiumCamera}`]: false } })).toBe(true);
+    expect(ready({ points, regions })).toBe(false);
+    expect(ready({ points: { ...points, [MARKUP.podiumCamera]: [[10, 6, 2, 0, 10]] }, regions })).toBe(true);
   });
 
   it("say why an arena map can't be played, and its test arena stands in", () => {

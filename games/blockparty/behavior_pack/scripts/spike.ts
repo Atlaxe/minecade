@@ -220,6 +220,8 @@ const JUMP_MODES: readonly { id: JumpMode; label: string }[] = [
 
 /** Where arenas are placed: far east of the board, their middle at x and z, their floor from y. */
 const ARENA_AT: Vec3 = [2000, 0, 0];
+/** Where the minigame podium structure is placed: far south of the arenas, in no arena or board. */
+const PODIUM_AT: Vec3 = [2000, 0, 300];
 const ARENA_AREA = "minecade:blockparty_arena";
 /** How long a test arena's marks show, in ticks (a minute). */
 const MARKS_SHOWN = 1200;
@@ -433,7 +435,8 @@ export class BlockPartySpike extends Minigame<Config> {
     } else this.boardMiddle = this.config.board.at;
     const box = boardBox(this.spaces);
     const arenaBox = { min: [ARENA_AT[0] - 100, -64, ARENA_AT[2] - 100] as Vec3, max: [ARENA_AT[0] + 100, 319, ARENA_AT[2] + 100] as Vec3 };
-    this.map.extendBounds([box, arenaBox]);
+    const podiumBox = { min: [PODIUM_AT[0] - 100, -64, PODIUM_AT[2] - 100] as Vec3, max: [PODIUM_AT[0] + 100, 319, PODIUM_AT[2] + 100] as Vec3 };
+    this.map.extendBounds([box, arenaBox, podiumBox]);
     const watchers = () => world.getAllPlayers();
     const dimension = world.getDimension("overworld");
     this.pieces = new Pieces(this.scope, {
@@ -457,6 +460,7 @@ export class BlockPartySpike extends Minigame<Config> {
       scope: this.scope,
       dimension,
       arenaPlace: () => this.arenaPlace(),
+      podiumPlace: () => ({ x: PODIUM_AT[0], y: this.arenaPlace().middle.y, z: PODIUM_AT[2] }),
       arenaMaps: (id) => this.ctx.vars.arenas[id] ?? [],
       starsIn: () => this.starsIn(),
       behindStars: (work, reveal) => this.behindStars(work, reveal),
