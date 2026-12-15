@@ -763,9 +763,9 @@ export class MinigameRunner {
     const first = def.spawns(field, sides.map((side) => side.length)).flat()[0];
     const floor = Math.floor((first?.y ?? field.min.y + 1) - 1);
     const standIn = standInPodium(middle, floor, yawToward(middle, location), standing.length);
-    // The arena's own marked podium (maps from before the shared one), else the stand-in; the shared podium replaces it below.
+    // The arena's own marked podium when the map has one (its checkmark), else the shared podium, else the stand-in.
     let layout = podiumLayout(field, standing.length, standIn.spots, location);
-    const arranged = shared && podiumArrangement(shared.field, podiumRanks(places));
+    const arranged = shared && !layout.marked ? podiumArrangement(shared.field, podiumRanks(places)) : undefined;
     const watching = [...everyone, ...onlookers];
     for (const who of watching) {
       try {
@@ -781,7 +781,7 @@ export class MinigameRunner {
       layout = podiumLayout({ ...shared.field, points: (name) => (name === MARKUP.podium ? arranged.spots : shared.field.points(name)) }, standing.length, standIn.spots, location);
     } else {
       // The arena is gone when the podium failed after it was cleared: the stand-in goes where it stood.
-      if (shared) layout = podiumLayout({ ...field, points: () => [] }, standing.length, standIn.spots, location);
+      if (arranged) layout = podiumLayout({ ...field, points: () => [] }, standing.length, standIn.spots, location);
       if (!layout.marked) {
         try {
           for (const { at, block } of standIn.blocks) fill(this.host.dimension, at, at, block);

@@ -158,6 +158,18 @@ export const MARKUP = {
   bombSites: "bombSites",
 } as const;
 
+/**
+ * A minigame map's own podium, the older way (the user, 2026-11-18), and a checkmark each map can
+ * clear (Requirements in the Panel's map viewer): 4 spots, 1st place to 4th, and the Podium camera,
+ * built inside the map's Arena box, no structure of the shared kind. With the row cleared the map
+ * marks none and its results play on the shared Podium structure (PODIUM_ARENA, below).
+ */
+const OWN_PODIUM = {
+  [MARKUP.podium]: { label: "Podium on this map (clear: the Podium structure)", count: 4, marker: "player" },
+  [MARKUP.podiumCamera]: { label: "Podium camera" },
+} as const;
+const OWN_PODIUM_ADJUSTABLE = { [`points.${MARKUP.podium}`]: { off: true }, [`points.${MARKUP.podiumCamera}`]: { off: true } };
+
 /** The podium map's arena id (blockparty-podium), and the boxes that mark each place's podium, 1st to 4th. */
 export const PODIUM_ID = "podium";
 export const PODIUM_PLACES = ["place1", "place2", "place3", "place4"] as const;
@@ -219,15 +231,16 @@ const player = (label: string, count?: number): MapEntryRequirement => ({ label,
 const post = (label: string, count?: number): MapEntryRequirement => ({ label, ...(count !== undefined ? { count } : {}) });
 const region = (label: string, count?: number): MapEntryRequirement => ({ label, ...inside, ...(count !== undefined ? { count } : {}) });
 
-/** The checklist every arena has around a minigame's own: the spectator spawn. */
+/** The checklist every arena has around a minigame's own: the spectator spawn, and the podium on the map (a checkmark). */
 function entry(id: string, name: string, map: MapRequirementsConfig, options: { teams?: boolean; height?: number } = {}): ArenaConfig {
+  const points = (map.points ?? {}) as Record<string, MapEntryRequirement>;
   return {
     id,
     name,
     maxPlayers: 4,
     ...(options.teams ? { teams: TWO_TEAMS } : {}),
     box: { footprint: ARENA_SLOT_FOOTPRINT, height: options.height ?? ARENA_HEIGHT },
-    map: { ...map, spectatorSpawn: true },
+    map: { ...map, spectatorSpawn: true, points: { ...points, ...OWN_PODIUM }, adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE } },
   };
 }
 

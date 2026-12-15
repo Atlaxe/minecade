@@ -1479,8 +1479,12 @@ lowest corner on the slot's, so it rests where the slot's did, the player standi
 on the original); a slot already holding its place's podium is left alone, and slots past the
 number of players stay as built. A map that can't be used (a spot or box missing, boxes of
 different sizes, a box not holding its spot) is named in chat, and the arena's own marked podium
-(the old way, below) or the stand-in plays instead. Arena checklists no longer ask for a podium or
-camera; the text below is the older, per-arena podium, still the fallback for maps that mark one.
+(the old way, below) or the stand-in plays instead. **Each minigame map has a checkmark** (the user,
+2026-12-15; the Panel's Requirements group, "Podium on this map"): checked, the map marks its own
+podium spots and camera and the results play there, with no structure (the text below); cleared,
+the map marks none and the shared Podium structure is used. Servers don't get a map's checkmarks,
+so the game goes by the markers: a map that marks its own podium uses it, one that doesn't uses the
+shared one (take the markers off a map when clearing the checkmark).
 
 **Built 2026-11-18** (the user asked: "minigame podium, where players go for minigame results,
 shows players losing and gaining coins, and doing winning and sad emotes and then holding them";

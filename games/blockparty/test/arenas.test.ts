@@ -127,8 +127,21 @@ describe("Block Party's arenas", () => {
     expect(camera.x - podium[0].x).toBe(8);
   });
 
-  it("ask the podium map, and no minigame's, for 4 spots, a box for each place and a camera it can do without", () => {
-    for (const arena of ARENAS) expect((arena.map?.points as Record<string, unknown>)?.[MARKUP.podium]).toBeUndefined();
+  it("ask every minigame map for a podium of its own that a map can clear to use the Podium structure instead", () => {
+    for (const arena of ARENAS) {
+      const points = arena.map?.points as Record<string, { label?: string; count?: number }>;
+      expect(points[MARKUP.podium]).toMatchObject({ count: 4 });
+      expect(arena.map?.adjustable?.[`points.${MARKUP.podium}`]).toEqual({ off: true });
+      expect(arena.map?.adjustable?.[`points.${MARKUP.podiumCamera}`]).toEqual({ off: true });
+    }
+    const plain: MapConfig = { name: "Plain", spawns: [[1, 1, 1], [3, 1, 1], [5, 1, 1], [7, 1, 1]], spectatorSpawn: [2, 6, 2], regions: { [STRUCTURE_REGION]: [{ min: [0, 0, 0], max: [19, 9, 19] }], [MARKUP.floor]: [{ min: [2, 0, 2], max: [16, 0, 16] }] } };
+    const requires = arenaRequirements(ARENAS[0]);
+    expect(mapChecklist(plain, { kind: "game", maxPlayers: 4, requires }).ready).toBe(false);
+    const cleared = { [`points.${MARKUP.podium}`]: false, [`points.${MARKUP.podiumCamera}`]: false };
+    expect(mapChecklist({ ...plain, requirements: cleared }, { kind: "game", maxPlayers: 4, requires }).ready).toBe(true);
+  });
+
+  it("ask the podium map for 4 spots, a box for each place and a camera it can do without", () => {
     expect(config.arenas).toEqual([...ARENAS, PODIUM_ARENA]);
     const base: MapConfig = {
       name: "Podium",
