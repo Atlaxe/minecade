@@ -6,12 +6,14 @@
 // cannon is the spot for now. The shot is a lit TNT (the user, 2026-11-27, in place of a snowball)
 // flown by script on a snowball's arc; it goes off where it lands or in the Target, its blast the
 // script's (a puff, a bang and a shove for anyone close), so it never breaks the arena, and a stray
-// vanilla blast from one is canceled. Bots: the loader walks between pile and cannon; the aimer fires
-// with some error.
+// vanilla blast from one is canceled. Each cannon is built of vanilla blocks at its mark (an iron
+// block and a dispenser facing the target, a log wheel each side) and each Ammo mark gets a small
+// pile of TNT blocks, only into air so a map's own art stays (the user's models replace them).
+// Bots: the loader walks between pile and cannon; the aimer fires with some error.
 import { EntityComponentTypes, world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
-import { BOT_WALK, blockId, botAim, botArm, botHold, botLook, botStep, everyTick, flat, inside, isPlayer, item, now, onPlan, removeEntity, spawnIn, winnerBy } from "./common.ts";
-import { middleOf, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { BOT_WALK, blockId, botAim, botArm, botHold, botLook, botStep, everyTick, flat, inside, isPlayer, item, now, onPlan, removeEntity, setBlock, spawnIn, winnerBy } from "./common.ts";
+import { middleOf, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 
 /** How close counts as at the pile or the cannon. */
 const NEAR = 1.8;
@@ -25,6 +27,29 @@ const DRAG = 0.99;
 const FUSE = 70;
 /** How far the blast shoves people, and how hard. */
 const BLAST = 3.5;
+
+/** Puts a block in only where there's air (a map's own blocks stay). */
+function putAir(play: Play, at: Vector3, id: string, states?: Record<string, string | number | boolean>): void {
+  const cell = { x: Math.floor(at.x), y: Math.floor(at.y), z: Math.floor(at.z) };
+  if (blockId(play.dimension, cell) === "minecraft:air") setBlock(play.dimension, cell, id, states);
+}
+
+/** A cannon of vanilla blocks at its mark, facing its yaw: the barrel (an iron block and a dispenser) in front, a log wheel each side. */
+function buildCannon(play: Play, at: Spot): void {
+  const yaw = ((at.yaw ?? 0) * Math.PI) / 180;
+  const fx = Math.round(-Math.sin(yaw));
+  const fz = Math.round(Math.cos(yaw));
+  const facing = fx > 0 ? 5 : fx < 0 ? 4 : fz < 0 ? 2 : 3;
+  const cell = (ahead: number, aside: number): Vector3 => ({ x: at.x + fx * ahead + fz * aside, y: at.y, z: at.z + fz * ahead - fx * aside });
+  putAir(play, cell(1, 0), "minecraft:iron_block");
+  putAir(play, cell(2, 0), "minecraft:dispenser", { facing_direction: facing });
+  for (const aside of [-1, 1]) putAir(play, cell(1, aside), "minecraft:dark_oak_log", { pillar_axis: fx !== 0 ? "z" : "x" });
+}
+
+/** An ammo pile: three TNT blocks beside the Ammo mark (not on it, where the loader stands). */
+function buildPile(play: Play, at: Vector3): void {
+  for (const [dx, dy, dz] of [[1, 0, 0], [1, 1, 0], [1, 0, 1]]) putAir(play, { x: at.x + dx, y: at.y + dy, z: at.z + dz }, "minecraft:tnt");
+}
 
 interface Shot {
   tnt: Entity;
@@ -89,6 +114,8 @@ export const CANNONS: MinigameDef = {
       showHits(s);
     });
     const shots: Shot[] = [];
+    cannons.forEach((cannon) => cannon && buildCannon(play, cannon));
+    ammo.forEach((pile) => pile && buildPile(play, pile));
     // A stray vanilla blast from a shot (it outlived the script somehow) breaks nothing and hurts nobody.
     scope.subscribeBefore(world.beforeEvents.explosion, (event) => {
       const id = event.source?.id;
@@ -151,7 +178,8 @@ export const CANNONS: MinigameDef = {
           return true;
         }
         const block = blockId(dimension, shot.at);
-        if (block !== "minecraft:air" && block !== "") {
+        // Not in its first ticks: it leaves from over its own barrel.
+        if (shot.age >= 2 && block !== "minecraft:air" && block !== "") {
           // Landed: a hit when it came down at the Target's foot, as a ball's landing counted.
           blow(shot, inside(targets[shot.side], shot.at, 1));
           return true;

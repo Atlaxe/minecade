@@ -11,13 +11,15 @@
 // are vanilla's when this server will spawn them; when it won't (it said so in the log), a stand-in
 // flies in their place, a thrown ball trailing smoke (blue flame for a blue one) that blasts where it
 // lands and hurts the trio round it, a black one withering too. For now the Wither is the player as
-// they are (the Wither form and a boss bar come with their spikes, pieces 22 and 23). Bots: the Wither
-// hovers and fires at the nearest player; the trio shoot from range and close in to hit.
+// they are, made invisible, with a stand-in Wither following it (blockparty:wither_boss: a wither
+// skeleton model scaled up, carrying vanilla's boss bar, its health the Wither's share; a real Wither
+// model is the user's art to swap in). Bots: the Wither hovers and fires at the nearest player; the
+// trio shoot from range and close in to hit.
 import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, type Vector3 } from "@minecraft/server";
 import { log } from "@minecade/minigame-core";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botAim, botArm, botDrawing, botLook, botShoot, botStep, botWait, everyTick, fellOut, flat, floorOf, grounded, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, removeEntity, throwFrom, wear } from "./common.ts";
+import { botAim, botArm, botDrawing, botLook, botShoot, botStep, botWait, everyTick, fellOut, flat, floorOf, grounded, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, removeEntity, spawnIn, throwFrom, wear } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 /** Ticks between the Wither's skulls (a player's and a bot's), and a bot trio's arrows (the bots' a Medium bot's: botWait). */
@@ -91,7 +93,16 @@ export const BOSS_FIGHT: MinigameDef = {
     let health = maxHealth;
     let bossDown = false;
     const resting = new Set<string>();
-    const showStatus = () => play.status(`Wither ${Math.ceil(health)} of ${maxHealth}`);
+    /** The stand-in Wither that follows the boss and carries the boss bar (none if this server doesn't know it: the boss stays visible). */
+    let shell: Entity | undefined;
+    const showStatus = () => {
+      play.status(`Wither ${Math.ceil(health)} of ${maxHealth}`);
+      try {
+        shell?.getComponent(EntityComponentTypes.Health)?.setCurrentValue(Math.max(0.5, (health / maxHealth) * 100));
+      } catch {
+        // gone
+      }
+    };
     const showLives = (who: Who) => play.score(who, `Lives ${lives.get(who.key) ?? 0}`);
     const out = (who: Who) => {
       if (play.isOut(who)) return;
@@ -171,6 +182,22 @@ export const BOSS_FIGHT: MinigameDef = {
       play.give(who, item("minecraft:arrow", { amount: 64, free: true }), 2);
       wear(who, { chest: "minecraft:chainmail_chestplate" });
       showLives(who);
+    }
+    const bossAt = play.bodyOf(boss);
+    shell = bossAt ? spawnIn(play, "blockparty:wither_boss", bossAt.location, bossAt.getRotation().y, "Wither") : undefined;
+    if (shell && bossAt) {
+      try {
+        bossAt.addEffect("invisibility", total + 200, { showParticles: false });
+        scope.add(() => {
+          try {
+            bossAt.removeEffect("invisibility");
+          } catch {
+            // gone
+          }
+        });
+      } catch {
+        // gone
+      }
     }
     showStatus();
     const share = () => health / maxHealth;
@@ -300,6 +327,13 @@ export const BOSS_FIGHT: MinigameDef = {
         botHealth.set(key, nowHealth);
       }
       const bossBody = play.bodyOf(boss);
+      if (bossBody && shell?.isValid) {
+        try {
+          shell.teleport(bossBody.location, { rotation: bossBody.getRotation() });
+        } catch {
+          // gone
+        }
+      }
       if (bossBody && fellOut(field, bossBody, floorY)) moveTo(boss, bossBody, field.points(MARKUP.boss)[0]);
       if (bossBody && !isPlayer(bossBody) && !bossDown) {
         const prey = nearestOf(play, bossBody.location, trio.filter((who) => !resting.has(who.key)));

@@ -16,7 +16,7 @@ import type { Entity, Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botSlip, botStep, botStop, everyTick, flat, jumpTicks, moveTo, onPlan, pick, placesBy, removeEntity, setBlock, spawnIn, walkThrough } from "./common.ts";
-import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 
 const CARTS = ["minecraft:minecart", "minecraft:chest_minecart", "minecraft:hopper_minecart"] as const;
 const TNT_CART = "minecraft:tnt_minecart";
@@ -55,6 +55,21 @@ function laneOf(box: WorldBox, random: () => number, speed: number, index: numbe
   return { box, alongX, dir: index % 2 === 0 ? 1 : -1, speed: speed * (0.8 + random() * 0.4), cross: alongX ? (box.min.z + box.max.z + 1) / 2 : (box.min.x + box.max.x + 1) / 2 };
 }
 
+/** A lane from a marked start to a marked end (a block each): it runs that way, its speed a little off the setting's. */
+function markedLane(from: Spot, to: Spot, random: () => number, speed: number): Lane {
+  const fx = Math.floor(from.x);
+  const fz = Math.floor(from.z);
+  const tx = Math.floor(to.x);
+  const tz = Math.floor(to.z);
+  const alongX = Math.abs(tx - fx) >= Math.abs(tz - fz);
+  const y = Math.floor(from.y);
+  const box: WorldBox = alongX
+    ? { min: { x: Math.min(fx, tx), y, z: fz }, max: { x: Math.max(fx, tx), y, z: fz } }
+    : { min: { x: fx, y, z: Math.min(fz, tz) }, max: { x: fx, y, z: Math.max(fz, tz) } };
+  const dir = (alongX ? tx - fx : tz - fz) < 0 ? -1 : 1;
+  return { box, alongX, dir, speed: speed * (0.8 + random() * 0.4), cross: (alongX ? fz : fx) + 0.5 };
+}
+
 function laneStart(lane: Lane): number {
   const lo = lane.alongX ? lane.box.min.x : lane.box.min.z;
   const hi = (lane.alongX ? lane.box.max.x : lane.box.max.z) + 1;
@@ -88,7 +103,10 @@ export const MINECARTS: MinigameDef = {
   ],
   ...onPlan("minecarts"),
   problem(field) {
-    return field.regions(MARKUP.finish)[0] ? undefined : "its arena map has no Finish";
+    if (!field.regions(MARKUP.finish)[0]) return "its arena map has no Finish";
+    if (field.points(MARKUP.cartStarts).length !== field.points(MARKUP.cartEnds).length) return "its arena map has a different number of Cart starts and Cart ends";
+    if (field.points(MARKUP.logStarts).length !== field.points(MARKUP.logEnds).length) return "its arena map has a different number of Log starts and Log ends";
+    return undefined;
   },
   spawns(field, sides) {
     return inOrder(field.spawns, sides);
@@ -108,12 +126,21 @@ export const MINECARTS: MinigameDef = {
     const logMin = play.setting("logMin");
     const logMax = Math.max(logMin, play.setting("logMax"));
     const respawn = play.setting("respawn") * 2;
-    const tracks = field.regions(MARKUP.tracks).map((box, i) => laneOf(box, play.random, cartSpeed, i));
-    const waters = field.regions(MARKUP.waterLanes).map((box, i) => laneOf(box, play.random, logSpeed, i + 1));
+    // Lanes are the marked starts and ends (nth start to nth end); a map with none falls back to its lane boxes.
+    const lanesOf = (starts: string, ends: string, boxes: string, speed: number, first: number): Lane[] => {
+      const from = field.points(starts);
+      const to = field.points(ends);
+      return from.length ? from.map((spot, i) => markedLane(spot, to[i], play.random, speed)) : field.regions(boxes).map((box, i) => laneOf(box, play.random, speed, i + first));
+    };
+    const tracks = lanesOf(MARKUP.cartStarts, MARKUP.cartEnds, MARKUP.tracks, cartSpeed, 0);
+    const waters = lanesOf(MARKUP.logStarts, MARKUP.logEnds, MARKUP.waterLanes, logSpeed, 1);
     const carts: Cart[] = [];
     const logs: Log[] = [];
-    const nextCart = tracks.map(() => Math.floor(play.random() * cartGap));
-    const nextLog = waters.map(() => 0);
+    // When each lane's first cart and log appear: the delay, then each lane a stagger later than the one before.
+    const nextCart = tracks.map((_, i) => (play.setting("cartDelay") + i * play.setting("cartStagger")) * 2);
+    const nextLog = waters.map((_, i) => (play.setting("logDelay") + i * play.setting("logStagger")) * 2);
+    /** Ticks in a row each player has stood in the water. */
+    const wet = new Map<string, number>();
     /** How far along the crossing each player has got (the start's line is 0), and when. */
     const startLine = field.spawns[0] ?? goal;
     const crossing = (at: Vector3) => flat(at, startLine);
@@ -332,7 +359,11 @@ export const MINECARTS: MinigameDef = {
           continue;
         }
         const at = body.location;
-        if (blockId(dimension, at).includes("water") && !onLog(at)) {
+        // Only actually in it counts: below the surface, not on a log, for 3 ticks (a hop over it or a skim off its edge doesn't).
+        const swimming = blockId(dimension, at).includes("water") && !onLog(at) && at.y - Math.floor(at.y) < 0.85;
+        wet.set(who.key, swimming ? (wet.get(who.key) ?? 0) + 1 : 0);
+        if ((wet.get(who.key) ?? 0) >= 3) {
+          wet.set(who.key, 0);
           sendBack(who, "In the water!", tick);
           continue;
         }

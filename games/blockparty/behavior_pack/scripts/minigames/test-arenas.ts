@@ -176,6 +176,13 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
       [MARKUP.tracks]: [7, 9, 11, 26, 28, 30].map((z): Cells => [[0, 2, z], [29, 2, z]]),
       [MARKUP.waterLanes]: [16, 18, 20].map((z): Cells => [[0, 1, z], [29, 1, z]]),
     },
+    // Lanes alternate ways: a start at one end, its end at the other.
+    points: {
+      [MARKUP.cartStarts]: [7, 9, 11, 26, 28, 30].map((z, i): At => [i % 2 === 0 ? 0 : 29, 2, z, 0]),
+      [MARKUP.cartEnds]: [7, 9, 11, 26, 28, 30].map((z, i): At => [i % 2 === 0 ? 29 : 0, 2, z, 0]),
+      [MARKUP.logStarts]: [16, 18, 20].map((z, i): At => [i % 2 === 0 ? 0 : 29, 1, z, 0]),
+      [MARKUP.logEnds]: [16, 18, 20].map((z, i): At => [i % 2 === 0 ? 29 : 0, 1, z, 0]),
+    },
   },
   risinglava: {
     size: [20, 44, 20],

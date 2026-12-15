@@ -13,7 +13,7 @@ import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, typ
 /** How far round the hill's edge a bot on it still goes after someone (blocks): a climber at its foot. */
 const EDGE = 1.5;
 /** How close a foe is for a bot off the hill to stop and fight rather than climb. */
-const BOT_REACH = 2.4;
+const BOT_REACH = 2.2;
 
 /** Whether a spot is on the hill or right at its foot (EDGE blocks round it). */
 function atHill(hill: WorldBox, at: Vector3): boolean {
