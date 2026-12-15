@@ -131,9 +131,9 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
   },
   tntrun: {
     size: [20, 20, 20],
-    fills: [floor(20, 20, "minecraft:yellow_concrete", 2), floor(20, 20, "minecraft:orange_concrete", 8), floor(20, 20, "minecraft:red_concrete", 14)],
+    fills: [floor(20, 20, "minecraft:tnt", 2), floor(20, 20, "minecraft:tnt", 8), floor(20, 20, "minecraft:tnt", 14)],
     spawns: row(4, [6, 15, 10, S], 3, 0),
-    regions: { [MARKUP.floor]: [[[0, 2, 0], [19, 14, 19]]] },
+    regions: { [MARKUP.floor]: [[[0, 2, 0], [19, 2, 19]], [[0, 8, 0], [19, 8, 19]], [[0, 14, 0], [19, 14, 19]]] },
     killY: 0,
   },
   eggdrop: {
@@ -678,10 +678,6 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
         [20, 1, 10],
         [10, 1, 20],
         [20, 1, 20],
-        [15, 1, 8],
-        [15, 1, 22],
-        [8, 1, 15],
-        [22, 1, 15],
       ],
     },
     regions: { [MARKUP.squadRoom]: [[[2, 1, 2], [5, 3, 5]]] },

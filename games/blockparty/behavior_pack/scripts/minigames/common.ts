@@ -410,6 +410,26 @@ export function sideMap(sides: readonly (readonly Who[])[]): Map<string, number>
 }
 
 /** Ticks since the server started (for cooldowns kept across ticks). */
+/**
+ * Sets someone's size by hundredths of normal (rounded to a quarter, 50 to 200): the entity event
+ * blockparty:scale_<hundredths>, which bot.json has and the private players pack must have for
+ * players (the event fails quietly without it, and nothing changes). Put back at the minigame's end
+ * (a player's too by the runner's cleanup) and when a player joins during it.
+ */
+export function setScale(play: Play, who: Who, hundredths: number): void {
+  const event = (value: number) => `blockparty:scale_${value}`;
+  const apply = (value: number) => {
+    try {
+      const body = play.bodyOf(who);
+      if (body?.isValid) body.triggerEvent(event(value));
+    } catch {
+      // gone, or no such event
+    }
+  };
+  apply(Math.min(200, Math.max(50, Math.round(hundredths / 25) * 25)));
+  play.scope.add(() => apply(100));
+}
+
 export function now(): number {
   return system.currentTick;
 }

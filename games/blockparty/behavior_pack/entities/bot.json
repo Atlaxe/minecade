@@ -45,6 +45,36 @@
         "minecraft:physics": {
           "has_gravity": false
         }
+      },
+      "blockparty:scale_50": {
+        "minecraft:scale": {
+          "value": 0.5
+        }
+      },
+      "blockparty:scale_75": {
+        "minecraft:scale": {
+          "value": 0.75
+        }
+      },
+      "blockparty:scale_125": {
+        "minecraft:scale": {
+          "value": 1.25
+        }
+      },
+      "blockparty:scale_150": {
+        "minecraft:scale": {
+          "value": 1.5
+        }
+      },
+      "blockparty:scale_175": {
+        "minecraft:scale": {
+          "value": 1.75
+        }
+      },
+      "blockparty:scale_200": {
+        "minecraft:scale": {
+          "value": 2.0
+        }
       }
     },
     "components": {
@@ -96,6 +126,114 @@
         "add": {
           "component_groups": [
             "blockparty:floating"
+          ]
+        }
+      },
+      "blockparty:scale_50": {
+        "remove": {
+          "component_groups": [
+            "blockparty:scale_75",
+            "blockparty:scale_125",
+            "blockparty:scale_150",
+            "blockparty:scale_175",
+            "blockparty:scale_200"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "blockparty:scale_50"
+          ]
+        }
+      },
+      "blockparty:scale_75": {
+        "remove": {
+          "component_groups": [
+            "blockparty:scale_50",
+            "blockparty:scale_125",
+            "blockparty:scale_150",
+            "blockparty:scale_175",
+            "blockparty:scale_200"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "blockparty:scale_75"
+          ]
+        }
+      },
+      "blockparty:scale_100": {
+        "remove": {
+          "component_groups": [
+            "blockparty:scale_50",
+            "blockparty:scale_75",
+            "blockparty:scale_125",
+            "blockparty:scale_150",
+            "blockparty:scale_175",
+            "blockparty:scale_200"
+          ]
+        }
+      },
+      "blockparty:scale_125": {
+        "remove": {
+          "component_groups": [
+            "blockparty:scale_50",
+            "blockparty:scale_75",
+            "blockparty:scale_150",
+            "blockparty:scale_175",
+            "blockparty:scale_200"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "blockparty:scale_125"
+          ]
+        }
+      },
+      "blockparty:scale_150": {
+        "remove": {
+          "component_groups": [
+            "blockparty:scale_50",
+            "blockparty:scale_75",
+            "blockparty:scale_125",
+            "blockparty:scale_175",
+            "blockparty:scale_200"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "blockparty:scale_150"
+          ]
+        }
+      },
+      "blockparty:scale_175": {
+        "remove": {
+          "component_groups": [
+            "blockparty:scale_50",
+            "blockparty:scale_75",
+            "blockparty:scale_125",
+            "blockparty:scale_150",
+            "blockparty:scale_200"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "blockparty:scale_175"
+          ]
+        }
+      },
+      "blockparty:scale_200": {
+        "remove": {
+          "component_groups": [
+            "blockparty:scale_50",
+            "blockparty:scale_75",
+            "blockparty:scale_125",
+            "blockparty:scale_150",
+            "blockparty:scale_175"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "blockparty:scale_200"
           ]
         }
       }
