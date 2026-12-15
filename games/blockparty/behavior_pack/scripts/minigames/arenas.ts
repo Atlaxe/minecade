@@ -38,6 +38,8 @@ export const MARKUP = {
   enderman: "enderman",
   /** Button Mash. */
   buttons: "buttons",
+  /** Lift Off: where each player goes to lift off. */
+  liftoffs: "liftoffs",
   /** Egg Drop: where the eggs fall. */
   drop: "drop",
   /** Hole in the Wall: the platform, and the wall where it starts. */
@@ -243,9 +245,9 @@ export const ARENAS: ArenaConfig[] = [
       cone: setting("Looking at it within", 15, 5, 45, "degrees"),
     },
   }),
-  entry("buttonmash", "Button Mash", {
+  entry("buttonmash", "Lift Off", {
     spawns: FOUR,
-    points: { [MARKUP.buttons]: post("Buttons", 4) },
+    points: { [MARKUP.buttons]: post("Target blocks (one for each spawn)", 4), [MARKUP.liftoffs]: player("Lift-off spots (one for each spawn)", 4) },
     settings: { playTime: playTime(10, 5, 30, "Time") },
   }),
   entry("anvilrain", "Anvil Rain", {

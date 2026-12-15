@@ -1,16 +1,17 @@
-// Button Mash (FFA; docs/plans/block-party-minigames.md): each player faces a big button of their
-// own. On Go, hit it as many times as you can; your count shows top right (yours alone: nobody sees
-// who's ahead), the time left top left. When time's up a cutscene goes through the players from last
-// place to first: each blasts up into the sky on a firework trail, higher for more hits, the winner
+// Lift Off (once Button Mash; the id stays buttonmash so its map keeps its place; FFA; docs/plans/
+// block-party-minigames.md): each player has a target block of their own (the Target blocks marks, built in the
+// map). On Go, punch as many times as you can; your count shows top right (yours alone: nobody sees
+// who's ahead), the time left top left. When time's up a TNT blast sounds and a cutscene goes through the
+// players from last place to first: each is moved to their Lift-off spot (the map's mark, else where they
+// stand) and blasts up into the sky on a firework trail, higher for more hits, the winner
 // last and highest, the camera rising with them (the user, 2026-11-27). Most hits wins; equal counts
-// tie. The button is the board's coin for now (a model of its own comes later). A hit is any left
-// click (a swing, read the way Adventure mode can't hide it; at most one a tick), or a hit on the
-// button itself, so every press counts wherever the player looks. Players are held in place
+// tie. A hit is any left click (a swing, read the way Adventure mode can't hide it; at most one a
+// tick), so every punch counts wherever the player looks. Players are held in place
 // throughout. Bots hit every 3 to 5 ticks (a Medium bot's: botWait).
-import { EasingType, EntitySwingSource, MolangVariableMap, system, world, type Entity, type Vector3 } from "@minecraft/server";
+import { EasingType, EntitySwingSource, MolangVariableMap, system, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botArm, botFace, botWait, everyTick, isPlayer, moveTo, onPlan, placesBy, spawnIn } from "./common.ts";
+import { botArm, botFace, botWait, everyTick, isPlayer, moveTo, onPlan, placesBy } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { setFree } from "../sounds.ts";
 
@@ -25,18 +26,18 @@ const CAMERA_EVERY = 2;
 
 export const BUTTON_MASH: MinigameDef = {
   id: "buttonmash",
-  name: "Button Mash",
+  name: "Lift Off",
   kind: "ffa",
-  rules: "Hit your button as many times as you can before time's up. Most hits wins.",
+  rules: "Punch your target block as many times as you can before time's up. Most hits wins.",
   tutorial: [
     {
-      objective: "Hit your own button as fast as you can until time's up. Most hits wins, and blasts off highest.",
-      controls: [{ input: "attack", what: "Hit your button" }],
+      objective: "Punch your own target block as fast as you can until time's up. Most hits wins, and lifts off highest.",
+      controls: [{ input: "attack", what: "Punch your target" }],
     },
   ],
   ...onPlan("buttonmash"),
   problem(field) {
-    return field.points(MARKUP.buttons).length >= 2 ? undefined : "its arena map needs a button for each spawn";
+    return field.points(MARKUP.buttons).length >= 2 ? undefined : "its arena map needs a target block for each spawn";
   },
   spawns(field, sides) {
     return inOrder(field.spawns, sides);
@@ -47,11 +48,8 @@ export const BUTTON_MASH: MinigameDef = {
     const buttons = field.points(MARKUP.buttons);
     const total = play.setting("playTime") * 20;
     const hits = new Map(everyone.map((who) => [who.key, 0]));
-    const buttonOf = new Map<string, Entity>();
-    everyone.forEach((who, i) => {
-      const spot = buttons[i];
-      const button = spot && spawnIn(play, "blockparty:coin", spot, spot.yaw);
-      if (button) buttonOf.set(who.key, button);
+    const liftoffs = field.points(MARKUP.liftoffs);
+    everyone.forEach((who) => {
       play.freeze(who, total + LAUNCH * everyone.length + 100);
       play.score(who, "Hits 0");
     });
@@ -75,10 +73,6 @@ export const BUTTON_MASH: MinigameDef = {
       const who = whoOf(player.id);
       if (who && CLICKS.has(swingSource)) hit(who);
     });
-    scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
-      const who = whoOf(damagingEntity.id);
-      if (who && buttonOf.get(who.key)?.id === hitEntity.id) hit(who);
-    });
     const nextBotHit = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, 3]));
     const soonest = botWait(play, 3);
     const latest = botWait(play, 5);
@@ -87,9 +81,9 @@ export const BUTTON_MASH: MinigameDef = {
       for (const who of everyone) {
         if (who.player) continue;
         const body = play.bodyOf(who);
-        const button = buttonOf.get(who.key);
-        if (!body || !button?.isValid) continue;
-        if (tick === 0) botFace(body, button.location);
+        const target = buttons[everyone.indexOf(who)];
+        if (!body || !target) continue;
+        if (tick === 0) botFace(body, target);
         if (tick >= (nextBotHit.get(who.key) ?? 0)) {
           botArm(play, who);
           hit(who);
@@ -99,6 +93,7 @@ export const BUTTON_MASH: MinigameDef = {
     });
     mashing = false;
     play.clock(undefined);
+    dimension.playSound("random.explode", { x: field.min.x + field.size[0] / 2, y: field.min.y + 2, z: field.min.z + field.size[2] / 2 }, { volume: 3 });
     const places = placesBy(everyone.map((who) => who.key), (key) => hits.get(key) ?? 0);
     // The launches, last place first: each blasts up, higher for more hits, the camera rising with them.
     const best = Math.max(1, ...hits.values());
@@ -120,10 +115,14 @@ export const BUTTON_MASH: MinigameDef = {
       const who = everyone.find((one) => one.key === key);
       const body = who && play.bodyOf(who);
       if (!who || !body) continue;
-      const start = { ...body.location };
-      // The camera stands out in front, the button's side, and keeps level with them as they rise.
-      const button = buttonOf.get(key);
-      const toward = button?.isValid ? button.location : { x: start.x, y: start.y, z: start.z + 1 };
+      const back = { ...body.location };
+      // To their lift-off spot, if the map marks one.
+      const pad = liftoffs[everyone.indexOf(who)];
+      if (pad) moveTo(who, body, pad);
+      const start = pad ? { x: pad.x, y: pad.y, z: pad.z } : back;
+      // The camera stands out in front (the way they face), and keeps level with them as they rise.
+      const yaw = ((pad?.yaw ?? body.getRotation().y) * Math.PI) / 180;
+      const toward = { x: start.x - Math.sin(yaw), y: start.y, z: start.z + Math.cos(yaw) };
       const dx = toward.x - start.x;
       const dz = toward.z - start.z;
       const length = Math.hypot(dx, dz) || 1;
@@ -154,7 +153,7 @@ export const BUTTON_MASH: MinigameDef = {
         }
       });
       // Put back before they land.
-      moveTo(who, body, { ...start, yaw: undefined });
+      moveTo(who, body, { ...back, yaw: undefined });
     }
     return { places };
   },

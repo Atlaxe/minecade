@@ -119,7 +119,7 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     size: [24, 20, 12],
     fills: [floor(24, 12)],
     spawns: row(4, [3, 1, 3, S], 6, 0),
-    points: { [MARKUP.buttons]: row(4, [3, 1, 5, N], 6, 0) },
+    points: { [MARKUP.buttons]: row(4, [3, 1, 5, N], 6, 0), [MARKUP.liftoffs]: row(4, [3, 1, 9, N], 6, 0) },
   },
   anvilrain: {
     size: [20, 20, 20],
