@@ -378,7 +378,7 @@ side, so the size given is a single copy's.
 | Trap Master | 12 x 60 | 10 | A long gauntlet, the master's booth beside it |
 | Defend the Core | 30 x 30 | 8 | The core in the middle, the sides apart |
 | Barnyard Bluff | 30 x 30 | 8 | A fenced field for the herd, and the farmer's barn |
-| Labyrinth | 31 x 31 | 8 | The Maze box, the game builds the maze inside it |
+| Labyrinth | 36 x 56 | 8 | The Maze area, the game builds the 56 x 36 maze inside it |
 | Boss Fight | 30 x 30 | 24 | An open walled floor, room above for the boss |
 | Bomb Disposal | 30 x 30 | 8 | Bomb sites spread across the floor |
 
@@ -1304,25 +1304,37 @@ three; the hiders win if any is still hidden at time, or when the guesses run ou
 
 ### Labyrinth (new)
 
-A maze with walls 2 blocks tall. The trio start at one side and must reach the Exit; the hunter
-chases them with a camera high over their own head that sees over every wall (the user's custom
-view), and catches a runner with a hit (out). The trio win once every runner still uncaught has got
-out, at least one of them (the user, 2026-11-27, changing "all three must get out": caught runners,
-bots' too, no longer lose it for the rest); a runner who gets out watches the rest. The hunter wins
-by catching all the runners, or when time runs out with an uncaught runner still inside.
+A maze of birch leaf walls (persistent, 1 block thick, 3 tall by default) with corridors 2 blocks
+wide, 56 x 36 blocks (18 x 11 cells of a 3 block pitch plus a border block or two; turned when the
+Maze area is taller than wide). The trio start in one corner and must reach the Exit (the gold
+corner, opposite); the hunter starts in the middle cell and chases them with a camera high over their
+own head that sees over every wall (the user's custom view), and catches a runner with a hit (out).
+The trio win once every runner still uncaught has got out, at least one of them (the user,
+2026-11-27, changing "all three must get out": caught runners, bots' too, no longer lose it for the
+rest); a runner who gets out watches the rest. The hunter wins by catching all the runners, or when
+time runs out with an uncaught runner still inside.
 
-- **Marks:** **Hunter spawn** (point); **Runner spawns** (point, 3); **Exit** (region, 1); **Maze**
-  (region, 1): the game builds a random maze with 2-tall walls inside it each time.
+After a perfect maze, a share of the remaining walls is knocked out (**Shortcuts**), so there are
+loops and several routes (the user, 2026-12-15). Two portal rooms, a 2 x 2 crying obsidian pad in
+the left and the right part of the maze (random cells, never the start, exit or hunter's cell), take
+whoever steps on one to the other, with an 80 tick wait before the next trip (a stand-in for the
+nether portal: the real block would send players to the Nether).
+
+- **Marks:** **Maze area** (region, 1, at least 56 x 36 either way around, its bottom layer the
+  level players stand at). Everything else is worked out from the maze: runner spawns, hunter spawn,
+  exit and portals. Nothing in the area is cleared first; the arena is placed fresh each time.
 - **Game settings:** `playTime`, **Time**, 60 s (30 to 120); `headStart`, **Hunter waits**, 3 s (0
-  to 10); `cameraHeight`, **Hunter's camera height**, 8 blocks (4 to 20).
-- **Checklist Features:** Maze can be off: the map's own maze stays as it is.
+  to 10); `cameraHeight`, **Hunter's camera height**, 8 blocks (4 to 20); `wallHeight`, **Wall
+  height**, 3 (2 to 6); `shortcuts`, **Shortcuts (walls knocked out)**, 12% (0 to 40).
 - **Needs:** the hunter's camera (piece 20), a `follow_orbit` preset raised over them; the hunter
   can look like a big mob (piece 22, a look only).
 - **Controls:** hunter: move, "Chase them; you see over the walls"; attack, "Catch". Runners: move,
   "Find the exit"; sprint.
-- **Bots:** the hunter takes the maze's shortest way to the nearest runner; runners head for the
-  exit by the maze's way, with a wrong turn now and then.
-- **Test arena:** a plain floor, the game's random maze on it.
+- **Bots:** every bot walks the maze's cell graph. Runners take a route of their own to the exit
+  (random taste per bot, now and then a portal). The hunter does not beeline: it wanders to random
+  junctions, to where it last saw a runner, or to a portal, and chases directly only when a runner is
+  within 12 blocks with a clear line.
+- **Test arena:** a plain 36 x 56 floor (turned to fit the 40 x 60 slot) with the Maze area over it.
 
 ### Boss Fight (changed: boss bar, powers lost)
 
