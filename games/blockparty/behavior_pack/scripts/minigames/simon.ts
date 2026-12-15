@@ -228,7 +228,7 @@ export const SIMON: MinigameDef = {
       const window = action === "spin" ? Math.max(shortest, SPIN_TIME) : shortest;
       for (const who of everyone) done.set(who.key, fresh());
       lay(action === "hit" ? command.color : undefined);
-      play.notice(words(command), window + 10);
+      play.title(words(command), undefined, window + 10);
       // Each bot's answer at its moment (a Medium bot's: botOdds, botSlip and botWait), always inside the answer time.
       const botDoes = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, command.simon ? play.random() < botOdds(play, BOT_RIGHT) : play.random() < botSlip(play, BOT_FOOLED)]));
       const botAt = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, Math.min(window - 1, botWait(play, 6 + Math.floor(play.random() * Math.max(1, window - 14))))]));

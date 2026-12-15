@@ -47,11 +47,14 @@ export const MINING: MinigameDef = {
     const points = new Map(everyone.map((who) => [who.key, 0]));
     for (const who of everyone) play.score(who, "Points 0");
     const pointsOf = new Map(ORES.map((ore) => [ore.id, ore.points]));
+    // A punched or touched redstone ore lights up and becomes another block: it is the same ore (it could not be mined before).
+    const lit = pointsOf.get("minecraft:redstone_ore");
+    if (lit !== undefined) pointsOf.set("minecraft:lit_redstone_ore", lit);
     // Fill every mine: stone, ores through it.
     for (const mine of new Set(mineOf.values())) {
       for (const at of blocksOf(mine)) setBlock(dimension, at, play.random() < share ? byWeight(ORES, play.random).id : STONE);
     }
-    const canBreak = [STONE, ...ORES.map((ore) => ore.id)];
+    const canBreak = [STONE, ...pointsOf.keys()];
     for (const who of everyone) {
       play.give(who, item("minecraft:diamond_pickaxe", { canDestroy: canBreak }), 0);
       try {
