@@ -339,7 +339,7 @@ side, so the size given is a single copy's.
 |---|---|---|---|
 | Hot Floor | 24 x 24 | 12 | A floor of 1 x 1 tiles, at least 6 x 6 (18 x 18 plays well), raised over a drop |
 | Mob Freeze | 20 x 50 | 10 | A long run from the spawns to the Warden, the Finish just before it |
-| Simon Says | 30 x 16 | 10 | 4 stations in a row, and a Display everyone can see |
+| Simon Says | 30 x 16 | 10 | 4 stations of red, blue, yellow and green terracotta, no marks: a hit on any block counts by its type (barrier and chiseled quartz ignored) |
 | Enderman Roulette | 20 x 20 | 10 | The players in a row facing the Enderman |
 | Button Mash | 24 x 12 | 48 | 4 buttons in a row; the whole height open over the spawns for the launches |
 | Anvil Rain | 20 x 20 | 20 | Anvils fall from the Floor box's top |

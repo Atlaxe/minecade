@@ -31,9 +31,6 @@ export const MARKUP = {
   mob: "mob",
   /** Mob Freeze, Minecart Dodge, Montecarlo, Paired Parkour, Carry Race, Trap Master: the finish. */
   finish: "finish",
-  /** Simon Says: each player's colors, and the big display. */
-  stations: "stations",
-  display: "display",
   /** Enderman Roulette. */
   enderman: "enderman",
   /** Button Mash. */
@@ -283,7 +280,6 @@ export const ARENAS: ArenaConfig[] = [
   }),
   entry("simon", "Simon Says", {
     spawns: FOUR,
-    points: { [MARKUP.stations]: post("Stations", 4), [MARKUP.display]: post("Display") },
     settings: {
       hearts: setting("Lives", 3, 1, 5),
       firstWindow: setting("First answer time", 30, 10, 60, TENTHS),
@@ -291,7 +287,6 @@ export const ARENAS: ArenaConfig[] = [
       commands: setting("Most commands", 20, 5, 40),
       dontShare: setting("Commands without Simon says", 35, 0, 70, PERCENT),
     },
-    adjustable: { [`points.${MARKUP.display}`]: { off: true } },
   }),
   entry("enderman", "Enderman Roulette", {
     spawns: FOUR,

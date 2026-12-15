@@ -128,7 +128,6 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     size: [30, 10, 16],
     fills: [floor(30, 16), ...[4, 11, 18, 25].flatMap((x) => simonColors(x, 1, 9)), ...simonColors(15, 4, 14)],
     spawns: row(4, [4, 1, 4, S], 7, 0),
-    points: { [MARKUP.stations]: row(4, [4, 1, 7, N], 7, 0), [MARKUP.display]: [[15, 4, 14, N]] },
   },
   enderman: {
     size: [20, 10, 20],
