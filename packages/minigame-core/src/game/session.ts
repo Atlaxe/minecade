@@ -10,8 +10,10 @@ import { describeError, log } from "../log.ts";
 import { normalizePlayer } from "../player.ts";
 import { homePort } from "../vars.ts";
 import type { EndReason } from "../protocol/index.ts";
+import type { ServerContext } from "../context.ts";
 import type { Scope, ScopeCounts } from "../scope.ts";
 import type { GameContext, Minigame } from "./minigame.ts";
+import { registerLobbyCommand } from "./lobby-command.ts";
 import { endPreview, registerPreviewCommands, replayAll } from "./preview.ts";
 import { draw, endReason } from "./results.ts";
 import { removeLeftoverObjectives } from "./sidebar.ts";
@@ -21,8 +23,11 @@ const EMPTY_WAIT_SECONDS = 10;
 
 export function runGameServer(factory: (ctx: GameContext) => Minigame): void {
   let game: Minigame | undefined;
+  let booted: ServerContext | undefined;
   registerPreviewCommands(() => game);
+  registerLobbyCommand(() => booted);
   bootServer((server) => {
+    booted = server;
     const { root, transport, vars } = server;
     removeLeftoverObjectives();
     const report = () =>
