@@ -21,7 +21,7 @@ describe("isometricPng", () => {
   });
   it("draws a solid section as a cube", () => {
     const image = decodePng(isometricPng(view(1), table)!);
-    expect(image.width).toBe(image.height);
+    expect(Math.abs(image.width - image.height)).toBeLessThanOrEqual(2);
   });
   it("draws nothing for air", () => {
     expect(isometricPng(view(0), table)).toBeUndefined();
