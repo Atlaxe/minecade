@@ -1032,6 +1032,12 @@ function emptyAll(player: Player | undefined): void {
     const equipment = player.getComponent(EntityComponentTypes.Equippable);
     for (const slot of [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, EquipmentSlot.Feet, EquipmentSlot.Offhand]) equipment?.setEquipment(slot, undefined);
     for (const effect of player.getEffects()) player.removeEffect(effect.typeId);
+    // Size back to normal (the players pack's event; none without it).
+    try {
+      player.triggerEvent("blockparty:scale_100");
+    } catch {
+      // no such event
+    }
     player.extinguishFire();
   } catch {
     // gone

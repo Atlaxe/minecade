@@ -4,11 +4,12 @@
 // breaking the Core; the defenders by taking the raider down or holding until time. Bots: the raider
 // heads for the core and fights back when a defender is close; defenders chase the raider. The time
 // shows top left and the raider's own hits on the Core top right; nothing else shows who's ahead (the
-// user, 2026-11-27).
+// user, 2026-11-27). The raider is bigger and the defenders smaller (Game settings, quarters of normal
+// size; setScale in common.ts: bots by bot.json's events, players by the private players pack's).
 import { world } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botArm, botFace, botStep, botWait, everyTick, flat, Hearts, isPlayer, item, moveTo, now, onPlan, setBlock, wear } from "./common.ts";
+import { botArm, botFace, botStep, botWait, everyTick, flat, Hearts, isPlayer, item, moveTo, now, onPlan, setBlock, setScale, wear } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
 const CORE_BLOCK = "minecraft:beacon";
@@ -22,14 +23,14 @@ export const CORE: MinigameDef = {
   rules: "Raider: break the Core. Defenders: take the raider down, or hold out till time.",
   tutorial: [
     {
-      objective: "Break the Core: hit it until it gives. The defenders keep coming back, so fight them off when they close in.",
+      objective: "You are big and strong. Break the Core: hit it until it gives. The three small defenders keep coming back, so fight them off when they close in.",
       controls: [
         { input: "attack", what: "Hit the core and the defenders" },
         { input: "move", what: "Get to the core" },
       ],
     },
     {
-      objective: "Fight the raider off the Core. You come back a moment after going down. Take the raider down, or hold out till time.",
+      objective: "You are small, the raider is big. Fight the raider off the Core. You come back a moment after going down. Take the raider down, or hold out till time.",
       controls: [
         { input: "attack", what: "Hit the raider" },
         { input: "move", what: "Chase the raider" },
@@ -78,12 +79,14 @@ export const CORE: MinigameDef = {
     };
     const hearts = new Hearts(play, down, 10);
     hearts.setMax(raider, play.setting("raiderHearts") * 2);
+    setScale(play, raider, play.setting("raiderScale"));
     play.give(raider, item("minecraft:iron_sword"), 0);
     wear(raider, { head: "minecraft:iron_helmet", chest: "minecraft:iron_chestplate", legs: "minecraft:iron_leggings", feet: "minecraft:iron_boots" });
     for (const who of defenders) {
       play.give(who, item("minecraft:stone_sword"), 0);
       wear(who, { chest: "minecraft:leather_chestplate" });
       hearts.setMax(who, 10);
+      setScale(play, who, play.setting("defenderScale"));
     }
     play.score(raider, `Core hits 0 of ${needed}`);
     const hitCore = () => {

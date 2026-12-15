@@ -264,8 +264,9 @@ export const ARENAS: ArenaConfig[] = [
   entry("tntrun", "TNT Run", {
     spawns: FOUR,
     killY: true,
-    regions: { [MARKUP.floor]: region("Floor") },
+    regions: { [MARKUP.floor]: region("Floor (the TNT layers)") },
     settings: { delay: setting("Vanishes after", 4, 1, 20, TENTHS), playTime: playTime(90, 30, 180) },
+    adjustable: { [`regions.${MARKUP.floor}`]: { min: 1, max: 6 } },
   }),
   entry("eggdrop", "Egg Drop", {
     spawns: FOUR,
@@ -605,6 +606,8 @@ export const ARENAS: ArenaConfig[] = [
       coreHits: setting("Hits to break the core", 20, 5, 60),
       raiderHearts: setting("Raider's hearts", 20, 10, 60, "hearts"),
       respawn: setting("Defenders back after", 3, 0, 10, SECONDS),
+      raiderScale: setting("Raider's size", 150, 100, 200, PERCENT),
+      defenderScale: setting("Defenders' size", 75, 50, 100, PERCENT),
     },
   }),
   entry("barnyard", "Barnyard Bluff", {
@@ -645,17 +648,18 @@ export const ARENAS: ArenaConfig[] = [
   }),
   entry("bomb", "Bomb Disposal", {
     spawns: false,
-    points: { [MARKUP.bomber]: player("Bomber spawn"), [MARKUP.squad]: player("Squad spawns", 3), [MARKUP.bombSites]: post("Bomb sites", 8) },
+    points: { [MARKUP.bomber]: player("Bomber spawn"), [MARKUP.squad]: player("Squad spawns", 3), [MARKUP.bombSites]: post("Bomb sites", 4) },
     regions: { [MARKUP.squadRoom]: region("Squad room") },
     settings: {
       plantTime: setting("Time to plant", 15, 5, 30, SECONDS),
-      fuse: setting("Fuse", 60, 30, 120, SECONDS),
-      bombs: setting("Bombs", 3, 1, 5),
+      fuse: setting("Time", 90, 30, 180, SECONDS),
+      bombs: setting("Most bombs down at once", 3, 2, 4),
+      makeEvery: setting("Bomb cooldown", 12, 3, 30, SECONDS),
+      defuseGoal: setting("Bombs to defuse", 6, 3, 12),
       defuseTime: setting("Defusing takes", 4, 1, 10, SECONDS),
       respawn: setting("Back after going down", 3, 0, 10, SECONDS),
       bomberHearts: setting("Bomber's hearts", 20, 10, 60, "hearts"),
     },
-    adjustable: { [`points.${MARKUP.bombSites}`]: { min: 6, max: 12 } },
   }),
 ];
 

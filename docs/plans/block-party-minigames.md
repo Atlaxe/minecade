@@ -526,17 +526,19 @@ lands on you is out. Anvils never stay on the floor: a landed anvil is removed a
 
 ### TNT Run
 
-Every floor block a player steps on vanishes a moment after. Layers under it catch a fall; below the
-last, a player is out. Last one in wins; the rest place by when they fell.
+Every TNT block a player steps on is lit and vanishes a moment after. Layers under it catch a fall;
+below the last, a player is out. Last one in wins; the rest place by when they fell. The user builds
+the floors themselves (TNT layers); the game only activates them, it lays nothing (2026-12-15).
 
-- **Marks:** 4 spawns on the top layer; **Floor** (region, 1): every block inside it vanishes once
-  stepped on (build the layers inside it, from any blocks); Kill Y.
+- **Marks:** 4 spawns on the top layer; **Floor** (region, 1 to 6, one per layer or a whole stack):
+  every block inside vanishes once stepped on; Kill Y.
 - **Game settings:** `delay`, **Vanishes after**, 4 tenths of a second (1 to 20); `playTime`, **Time
   limit**, 90 s (30 to 180).
 - **Controls:** move, "Keep moving"; jump, "Hop the gaps"; sprint.
 - **Bots:** keep walking toward blocks nobody has stepped on.
 - **Notes:** the blocks under all four corners of a player's feet go, so edges don't hold anyone up.
-- **Test arena:** 3 plain layers, 6 blocks apart.
+  Stepping on one plays a fuse hiss and smoke; it goes with a puff, never a real explosion.
+- **Test arena:** 3 TNT layers, 6 blocks apart, each its own Floor region.
 
 ### Egg Drop
 
@@ -1263,13 +1265,19 @@ the start. The runners win if at least half get through before time; otherwise t
 The raider, with strong gear and many hearts, must break the Core. The three defenders, each with a
 few hearts and back at their spawn a moment after going down, fight the raider off. Real damage
 (piece 13). The raider wins by breaking the Core; the defenders by taking the raider down or holding
-until time.
+until time. The raider is big and the defenders small (the user, 2026-12-15).
 
 - **Marks:** **Core** (point): the game stands the core there; **Raider spawn** (point);
   **Defender spawns** (point, 3).
 - **Game settings:** `playTime`, **Time**, 60 s (30 to 120); `coreHits`, **Hits to break the core**,
   20 (5 to 60); `raiderHearts`, **Raider's hearts**, 20 (10 to 60); `respawn`, **Defenders back
-  after**, 3 s (0 to 10).
+  after**, 3 s (0 to 10); `raiderScale`, **Raider's size**, 150 % (100 to 200); `defenderScale`,
+  **Defenders' size**, 75 % (50 to 100). Sizes round to a quarter.
+- **Size:** `setScale` (common.ts) triggers the entity event `blockparty:scale_<hundredths>`. Bots:
+  `bot.json` has the groups and events. Players: the private players pack's `player.json`
+  (workshop block-party-players) must add the same `minecraft:scale` component groups and events
+  (50, 75, 125, 150, 175, 200, and 100 removing them all); without them the event fails quietly and
+  players stay normal size. The runner's cleanup sends `scale_100` to every player after each minigame.
 - **Gives:** the raider's and the defenders' kits (in code); the raider's extra hearts as vanilla's
   Health Boost.
 - **Controls:** raider: attack, "Hit the core and the defenders"; move. Defenders: attack, "Hit the
@@ -1351,34 +1359,40 @@ nothing; the Wither wins when the trio are all out or time runs out.
   fits 40 x 60 (the user, 2026-11-26).
 - **Test arena:** a plain walled platform.
 
-### Bomb Disposal (new design, kept)
+### Bomb Disposal (reworked 2026-12-15)
 
-The user asked for better mechanics and kept this design (2026-11-26):
-
-1. **Plant** (15 s): the trio wait in a room while the Bomber walks the arena and plants 3 bombs,
-   each at any of the map's Bomb sites (use on a site). There is no freeze: the room's walls keep the
-   squad in, and anyone leaving the Squad room region while planting goes back to their spawn. A map
-   with no room holds the squad only until planting ends.
-2. **Defuse:** once the room opens, damage is real both ways: the Bomber has an iron sword, each
-   defuser a wooden sword. The trio hunt for the bombs, which tick (louder closer). Standing at a bomb
-   defuses it over 4 seconds, twice as fast with two; progress shows to the defusers (piece 19). A
-   defuser who goes down loses that bomb's progress and goes to their spawn, the Bomber to theirs,
-   both held for "Back after going down".
-3. **End:** the trio win by defusing all 3 before the fuse runs out; otherwise the bombs go off and
-   the Bomber wins.
+1. **Plant** (15 s): the trio wait in a room while the Bomber walks the arena and plants the 2
+   starting bombs, each at one of the map's 4 Bomb sites (jump or use at a site). No freeze: the
+   room's walls keep the squad in, and anyone leaving the Squad room while planting goes back to
+   their spawn. A map with no room holds the squad only until planting ends.
+2. **Defuse:** the room opens, damage is real both ways (Bomber: iron sword, defusers: wooden
+   swords). The Bomber is fast (Speed II; a bot Bomber walks 1.5 times as fast). Bombs tick (louder
+   closer). Standing at a bomb defuses it over 4 s, twice as fast with two. A defuser who goes down
+   loses that bomb's progress and goes to their spawn, the Bomber to theirs, both held for "Back
+   after going down".
+3. **More bombs:** the Bomber can have 3 down at once (setting). Another is made after the Bomb
+   cooldown (counted from the start of the defuse and from each bomb set down) and set at a free site
+   (jump or use). When a defuse leaves two still down and no bomb is coming, the next one takes half
+   the cooldown.
+4. **End:** the squad win by defusing **Bombs to defuse** in all (a defused site is free again);
+   when the time runs out the bombs left go off and the Bomber wins.
 
 - **Marks:** **Bomber spawn** (point); **Squad spawns** (point, 3); **Squad room** (region): where
-  the trio wait; **Bomb sites** (point, 6 to 12).
-- **Game settings:** `plantTime`, **Time to plant**, 15 s (5 to 30); `fuse`, **Fuse**, 60 s (30 to
-  120); `bombs`, **Bombs**, 3 (1 to 5); `defuseTime`, **Defusing takes**, 4 s (1 to 10); `respawn`,
-  **Back after going down**, 3 s (0 to 10); `bomberHearts`, **Bomber's hearts**, 20 (10 to 60).
-- **Spawns:** the bombs, a model of the game's own.
-- **Gives:** the Bomber an iron sword, each defuser a wooden sword.
-- **Controls:** Bomber: use, "Plant a bomb"; attack, "Fight the squad". Squad: move, "Find the bombs by
-  their ticking"; stand at a bomb to defuse it; attack, "Fight the Bomber".
-- **HUD:** the Bomber's "Planted N of M", the squad's "Defused N of M" and "Defusing 40%".
-- **Bots:** the Bomber plants at random sites; squad bots head for the nearest bomb they can hear.
-- **Test arena:** a plain walled platform with sites and the room.
+  the trio wait; **Bomb sites** (point, 4).
+- **Game settings:** `plantTime`, **Time to plant**, 15 s (5 to 30); `fuse`, **Time**, 90 s (30 to
+  180); `bombs`, **Most bombs down at once**, 3 (2 to 4); `makeEvery`, **Bomb cooldown**, 12 s (3 to
+  30); `defuseGoal`, **Bombs to defuse**, 6 (3 to 12); `defuseTime`, **Defusing takes**, 4 s (1 to
+  10); `respawn`, **Back after going down**, 3 s (0 to 10); `bomberHearts`, **Bomber's hearts**, 20
+  (10 to 60).
+- **Spawns:** the bombs, a model of the game's own (TNT blocks for now).
+- **Gives:** the Bomber an iron sword and Speed II, each defuser a wooden sword.
+- **Controls:** Bomber: jump or use at a free site, "Plant a bomb"; attack, "Fight the squad". Squad:
+  move, "Find the bombs by their ticking"; stand at a bomb to defuse it; attack, "Fight the Bomber".
+- **HUD:** the Bomber's "Planted N of 2" then "Bombs N of M, next in S s"; the squad's "Defused N of
+  G" and "Defusing 40%".
+- **Bots:** the Bomber plants at random sites, then makes bombs at the nearest free site when one is
+  ready and otherwise fights; squad bots head for the nearest bomb they can hear.
+- **Test arena:** a plain walled platform with 4 sites and the room.
 
 ## Build order
 
