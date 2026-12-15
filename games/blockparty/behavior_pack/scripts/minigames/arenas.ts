@@ -374,8 +374,7 @@ export const ARENAS: ArenaConfig[] = [
     settings: {
       rounds: setting("Rounds", 3, 1, 6),
       roundTime: setting("Round time", 30, 10, 60, SECONDS),
-      ring: setting("Chests this far out", 3, 2, 6, BLOCKS),
-      perChest: setting("Items in a chest", 12, 4, 27),
+      ring: setting("Chests this far out", 1, 1, 4, BLOCKS),
     },
   }),
   entry("snowball", "Snowball Sniper", {

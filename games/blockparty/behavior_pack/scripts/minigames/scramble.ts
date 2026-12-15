@@ -1,4 +1,4 @@
-// Item Scramble (FFA; docs/plans/block-party-minigames.md): each player starts in a ring of 8 chests
+// Item Scramble (FFA; docs/plans/block-party-minigames.md): each player starts in a plus of 4 chests
 // of their own. An item is called, and everyone searches their chests, full of random items, for it:
 // having it in your inventory is a find. Finds score by order, 3 for the first, then 2 and 1. A new
 // item each round, the chests refilled. Most points after the rounds wins.
@@ -23,17 +23,15 @@ const FILL: readonly string[] = file.fill;
 const FIND_POINTS = [3, 2, 1];
 /** Ticks the item to find stays up as a title. */
 const CALL_TICKS = 70;
-/** The 8 chests around a spawn, as steps out (times the ring's distance). */
+/** The 4 chests around a spawn in a plus, as steps out (times the ring's distance), each facing the player. */
 const RING = [
-  [1, 0],
-  [1, 1],
-  [0, 1],
-  [-1, 1],
-  [-1, 0],
-  [-1, -1],
-  [0, -1],
-  [1, -1],
+  { dx: 1, dz: 0, face: "west" },
+  { dx: 0, dz: 1, face: "north" },
+  { dx: -1, dz: 0, face: "east" },
+  { dx: 0, dz: -1, face: "south" },
 ] as const;
+/** Items across a player's chests, all different (the called one included). */
+const TOTAL_ITEMS = 27;
 
 function itemName(id: string): string {
   return id.replace("minecraft:", "").replace(/_/g, " ");
@@ -42,21 +40,6 @@ function itemName(id: string): string {
 /** "Golden Carrot": an item's name for its title. */
 function titleName(id: string): string {
   return itemName(id).replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-/** How many of an item make a full stack (1 for one that doesn't stack, or that this server doesn't know). */
-const fullStacks = new Map<string, number>();
-function fullStack(id: string): number {
-  let amount = fullStacks.get(id);
-  if (amount === undefined) {
-    try {
-      amount = 1;
-    } catch {
-      amount = 1;
-    }
-    fullStacks.set(id, amount);
-  }
-  return amount;
 }
 
 /** A chest's open and close sounds at `at`, as when a player looks in it for a moment. */
@@ -103,7 +86,7 @@ export const SCRAMBLE: MinigameDef = {
   rules: "Search your chests for the item called. The first to find it scores the most.",
   tutorial: [
     {
-      objective: "An item is called: search your ring of chests for it and take it. The first to find it scores 3, then 2 and 1. A new item each round.",
+      objective: "An item is called: search your 4 chests for it and take it. The first to find it scores 3, then 2 and 1. A new item each round.",
       controls: [
         { input: "use", what: "Open a chest" },
         { input: "move", what: "Get to your chests" },
@@ -120,7 +103,6 @@ export const SCRAMBLE: MinigameDef = {
     const rounds = play.setting("rounds");
     const roundTime = play.setting("roundTime") * 20;
     const ring = play.setting("ring");
-    const perChest = play.setting("perChest");
     const points = new Map(everyone.map((who) => [who.key, 0]));
     const homes = new Map<string, Spot>(everyone.map((who, i) => [who.key, field.spawns[i] ?? field.spawns[0]]));
     const chestsOf = new Map<string, Vector3[]>();
@@ -129,10 +111,10 @@ export const SCRAMBLE: MinigameDef = {
       const base = { x: Math.floor(home.x), y: Math.floor(home.y), z: Math.floor(home.z) };
       chestsOf.set(
         who.key,
-        RING.map(([dx, dz]) => ({ x: base.x + dx * ring, y: base.y, z: base.z + dz * ring })),
+        RING.map(({ dx, dz }) => ({ x: base.x + dx * ring, y: base.y, z: base.z + dz * ring })),
       );
     }
-    for (const chests of chestsOf.values()) for (const at of chests) setBlock(dimension, at, "minecraft:chest");
+    for (const chests of chestsOf.values()) chests.forEach((at, i) => setBlock(dimension, at, "minecraft:chest", { "minecraft:cardinal_direction": RING[i].face }));
     const empty = () => {
       for (const chests of chestsOf.values()) {
         for (const at of chests) {
@@ -146,13 +128,14 @@ export const SCRAMBLE: MinigameDef = {
     };
     for (let round = 1; round <= rounds && !scope.disposed; round++) {
       const call = pick(CALLS, play.random);
-      // Everyone's chests the same items: the call in one chest, the rest random fill, then shuffled.
-      const items = [call, ...Array.from({ length: Math.min(perChest * 8, 200) - 1 }, () => pick(FILL.filter((id) => id !== call), play.random))];
-      const callChest = Math.floor(play.random() * 8);
-      const slots = shuffled(
-        Array.from({ length: 8 * 27 }, (_, i) => i),
+      // Everyone's chests the same: the call plus 26 different fill items, dealt out across the 4 chests
+      // (as evenly as 27 allows), every item one of each.
+      const fillItems = shuffled(
+        [...new Set(FILL)].filter((id) => id !== call),
         play.random,
-      );
+      ).slice(0, TOTAL_ITEMS - 1);
+      const items = shuffled([call, ...fillItems], play.random);
+      const callChest = items.indexOf(call) % RING.length;
       empty();
       // Everyone starts the round alike: on their start spot, empty handed.
       for (const who of play.inPlay()) {
@@ -160,31 +143,24 @@ export const SCRAMBLE: MinigameDef = {
         botHold(play, who, undefined);
         moveTo(who, play.bodyOf(who), homes.get(who.key)!);
       }
-      // The same layout for everyone.
-      const layout: { chest: number; slot: number; id: string }[] = [];
-      let next = 0;
-      items.forEach((id, i) => {
-        if (i === 0) {
-          layout.push({ chest: callChest, slot: Math.floor(play.random() * 27), id });
-          return;
-        }
-        let place = slots[next++];
-        while (Math.floor(place / 27) === callChest && layout.some((one) => one.chest === callChest && one.slot === place % 27)) place = slots[next++];
-        layout.push({ chest: Math.floor(place / 27), slot: place % 27, id });
-      });
+      const layout = items.map((id, i) => ({ chest: i % RING.length, slot: Math.floor(i / RING.length), id }));
       for (const chests of chestsOf.values()) {
         for (const { chest, slot, id } of layout) {
           try {
-            blockAt(dimension, chests[chest])?.getComponent("minecraft:inventory")?.container?.setItem(slot, new ItemStack(id, fullStack(id)));
+            blockAt(dimension, chests[chest])?.getComponent("minecraft:inventory")?.container?.setItem(slot, new ItemStack(id, 1));
           } catch {
             // unloaded, or an item this server doesn't know
           }
         }
       }
       const found: string[] = [];
-      const botOrder = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, shuffled([0, 1, 2, 3, 4, 5, 6, 7], play.random)]));
+      const botOrder = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, shuffled([0, 1, 2, 3], play.random)]));
       const botNext = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, botWait(play, 40 + Math.floor(play.random() * 20))]));
       play.title(titleName(call), "Find it in your chests", CALL_TICKS);
+      // Once the title goes, the item stays top right for anyone who missed it.
+      scope.timeout(() => {
+        for (const who of everyone) play.score(who, `Find: ${titleName(call)}`);
+      }, CALL_TICKS);
       const score = (who: Who) => {
         found.push(who.key);
         points.set(who.key, (points.get(who.key) ?? 0) + (FIND_POINTS[found.length - 1] ?? 0));
@@ -224,6 +200,7 @@ export const SCRAMBLE: MinigameDef = {
         return found.length >= play.inPlay().length;
       });
       play.clock(undefined);
+      for (const who of everyone) play.score(who, undefined);
       await scope.wait(30);
     }
     empty();
