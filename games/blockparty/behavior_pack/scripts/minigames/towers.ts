@@ -1,17 +1,26 @@
 // Towers of Fortune (FFA; docs/plans/block-party-minigames.md): everyone starts on top of a pillar,
-// far apart. Every few seconds everyone gets a random vanilla item (games/blockparty/minigames/
-// towers.json, by weight): blocks, tools, weapons, armor, food, ender pearls, spawn eggs. Build,
+// far apart. Every few seconds everyone gets ONE random item, amount 1, from every item the game
+// knows except towers.json's blacklist (command blocks, barriers and the like). Build,
 // bridge and fight; real damage, and a fall (Kill Y) is out. Last one standing wins; at time the
 // rest place by hearts left. Plays in Survival, so everything places and breaks; what's spawned or
 // dropped in the arena goes with it. The time shows top left; nothing shows who's left (the user,
 // 2026-11-27). Bots bridge toward the nearest player and hit in reach.
-import { EntityComponentTypes, GameMode, ItemStack, type Vector3 } from "@minecraft/server";
+import { EntityComponentTypes, GameMode, ItemStack, ItemTypes, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/towers.json";
-import { BOT_WALK, blockId, botArm, botCrouch, botLook, botStep, botWait, byWeight, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock } from "./common.ts";
+import { BOT_WALK, blockId, botArm, botCrouch, botLook, botStep, botWait, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
-export const TOWER_ITEMS: readonly { id: string; amount?: number; weight?: number }[] = file.items;
+/** Words an item's id must not contain to be given out (towers.json). */
+export const TOWER_BLACKLIST: readonly string[] = file.blacklist;
+/** Every item the game knows that the blacklist allows, found once. */
+let pool: string[] | undefined;
+function itemPool(): string[] {
+  pool ??= ItemTypes.getAll()
+    .map((type) => type.id)
+    .filter((id) => !TOWER_BLACKLIST.some((word) => id.includes(word)));
+  return pool;
+}
 /** Ticks between a bot's bridge blocks (a Medium bot's: botWait). */
 const BOT_BRIDGE = 16;
 
@@ -61,9 +70,10 @@ export const TOWERS: MinigameDef = {
       tick = t;
       if (t % every === 0) {
         for (const who of play.inPlay()) {
-          const pick = byWeight(TOWER_ITEMS, play.random);
+          const choices = itemPool();
           try {
-            who.player?.getComponent(EntityComponentTypes.Inventory)?.container?.addItem(new ItemStack(pick.id, pick.amount ?? 1));
+            // One item at a time, truly random.
+            if (choices.length > 0) who.player?.getComponent(EntityComponentTypes.Inventory)?.container?.addItem(new ItemStack(choices[Math.floor(play.random() * choices.length)], 1));
           } catch {
             // an item this server doesn't know
           }

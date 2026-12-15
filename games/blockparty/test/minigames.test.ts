@@ -11,7 +11,7 @@ import { ORES } from "../behavior_pack/scripts/minigames/mining.ts";
 import { wallSpeed } from "../behavior_pack/scripts/minigames/hole-in-wall.ts";
 import { laneKind } from "../behavior_pack/scripts/minigames/snowball.ts";
 import { QUESTIONS } from "../behavior_pack/scripts/minigames/quiz.ts";
-import { TOWER_ITEMS } from "../behavior_pack/scripts/minigames/towers.ts";
+import { TOWER_BLACKLIST } from "../behavior_pack/scripts/minigames/towers.ts";
 import cook from "../minigames/cook.json";
 import scramble from "../minigames/scramble.json";
 import survival from "../minigames/survival.json";
@@ -92,7 +92,8 @@ describe("the minigames' files", () => {
     expect(scramble.calls.length).toBeGreaterThan(0);
     expect(scramble.fill.length).toBeGreaterThan(0);
     for (const id of [...scramble.calls, ...scramble.fill]) expect(id).toMatch(ID);
-    for (const each of [...TOWER_ITEMS, ...survival.middle, ...survival.outer]) expect(each.id).toMatch(ID);
+    expect(TOWER_BLACKLIST.length).toBeGreaterThan(0);
+    for (const each of [...survival.middle, ...survival.outer]) expect(each.id).toMatch(ID);
     expect(survival.perChest).toBeGreaterThan(0);
   });
 

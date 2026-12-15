@@ -4,7 +4,7 @@
 // concrete none of it, magma burns. Falls hurt for real; a hard landing (3 hearts or more) breaks a
 // leg: Slowness for 3 seconds. No hearts left: back to the top a moment later, healed. At time the
 // rest place by how deep they got. The game lays random layers in the Layers box each time (evenly
-// spaced, patches of the five blocks, holes); a map with Layers off keeps its own. The time left shows
+// spaced, random noise of the five blocks, holes); a map with Layers off keeps its own. The time left shows
 // top left; nobody sees who's deepest. Bots walk to the nearest hole and drop (they take no fall
 // damage).
 import { world, type Vector3 } from "@minecraft/server";
@@ -20,18 +20,9 @@ const BLOCKS = [
   { key: "concrete", id: "minecraft:white_concrete" },
   { key: "magma", id: "minecraft:magma" },
 ] as const;
-/** A patch of one block, blocks across. */
-const PATCH = 1;
 /** A hard landing, in half hearts, and the broken leg's Slowness. */
 const HARD_LANDING = 6;
 const BROKEN_TICKS = 60;
-
-/** A cheap hash to 0..1 of whole numbers (the layers' patches). */
-function hash(a: number, b: number, c: number, seed: number): number {
-  let h = (a * 374761393 + b * 668265263 + c * 2147483647 + seed * 1274126177) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 /** Lays `count` random layers in a box, evenly spaced; returns each layer's height. */
 function layLayers(play: Play, box: WorldBox): number[] {
@@ -39,7 +30,6 @@ function layLayers(play: Play, box: WorldBox): number[] {
   const holes = play.setting("holes") / 100;
   const weights = BLOCKS.map((block) => Math.max(0, play.setting(block.key)));
   const sum = weights.reduce((a, b) => a + b, 0) || 1;
-  const seed = Math.floor(play.random() * 100000);
   const height = box.max.y - box.min.y + 1;
   const ys: number[] = [];
   for (let i = 0; i < count; i++) {
@@ -52,7 +42,8 @@ function layLayers(play: Play, box: WorldBox): number[] {
           setBlock(play.dimension, at, "minecraft:air");
           continue;
         }
-        let roll = hash(Math.floor(x / PATCH), Math.floor(z / PATCH), i, seed) * sum;
+        // Plain noise: every block its own roll, no patches.
+        let roll = play.random() * sum;
         let pick: string = BLOCKS[0].id;
         for (let b = 0; b < BLOCKS.length; b++) {
           roll -= weights[b];

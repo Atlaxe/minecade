@@ -875,17 +875,17 @@ export class MinigameRunner {
   }
 
   /**
-   * While hits push (Play.hits "push"): a player's hit on a bot in the minigame pushes the bot away
+   * While hits push or are real (Play.hits): a player's hit on a bot in the minigame pushes the bot away
    * by script (bots take no hits), and a hit on a player gets a push on top of vanilla's when the
    * minigame pushes harder than vanilla.
    */
   private watchPushes(scope: Scope): void {
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
-      if (this.hitMode !== "push" || isPlayer(hitEntity) || !isPlayer(damagingEntity)) return;
+      if ((this.hitMode !== "push" && this.hitMode !== "real") || isPlayer(hitEntity) || !isPlayer(damagingEntity)) return;
       const attacker = damagingEntity.name.toLowerCase();
       const victim = [...this.whoByKey.values()].find((who) => this.bodyOf(who)?.id === hitEntity.id);
       if (!victim || !this.playing.has(attacker) || this.outs.has(attacker) || this.outs.has(victim.key) || this.sideOf.get(attacker) === this.sideOf.get(victim.key)) return;
-      this.push(victim, damagingEntity.location, this.pushStrength);
+      this.push(victim, damagingEntity.location, this.hitMode === "real" ? 1 : this.pushStrength);
     });
     scope.subscribe(world.afterEvents.entityHurt, ({ hurtEntity, damageSource }) => {
       if (this.hitMode !== "push" || this.pushStrength <= 1 || damageSource.cause !== "entityAttack" || damageSource.damagingProjectile) return;
