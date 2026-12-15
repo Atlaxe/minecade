@@ -937,8 +937,11 @@ export class MinigameRunner {
     try {
       if (isPlayer(body)) body.applyKnockback({ x: away.x * strength, z: away.z * strength }, 0.4);
       else {
+        // Up only from the ground: a hit on a bot already flying keeps its own rise (never above a hop), or hits chain it into the sky.
+        const rise = body.isOnGround ? BOT_PUSH.vertical : Math.min(body.getVelocity().y, 0.1);
+        const force = BOT_PUSH.horizontal * Math.min(strength, 3);
         body.clearVelocity();
-        body.applyImpulse({ x: away.x * BOT_PUSH.horizontal * strength, y: BOT_PUSH.vertical, z: away.z * BOT_PUSH.horizontal * strength });
+        body.applyImpulse({ x: away.x * force, y: rise, z: away.z * force });
         this.pushedUntil.set(who.key, system.currentTick + PUSHED_TICKS);
       }
     } catch {

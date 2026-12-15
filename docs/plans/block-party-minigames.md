@@ -624,12 +624,18 @@ reached it first.
 - **Marks:** 4 spawns at the start; **Finish** (region, 1); **Track lanes** (region, up to 10): each
   a straight box, carts running its long way in either direction (build the rails inside it);
   **Water lanes** (region, up to 8): logs float along its long way on the water's top.
+  **Cart starts** and **Cart ends** (points, up to 10 each) and **Log starts** and **Log ends**
+  (points, up to 8 each): the nth start pairs with the nth end; carts or logs appear at the start,
+  run straight to the end in that direction and disappear there. A map with no start marks falls
+  back to its lane boxes (alternating ways). Standing in the water counts only below its surface for
+  3 ticks in a row (a hop over it never does).
 - **Game settings:** `playTime`, **Time limit**, 60 s (30 to 120); `cartSpeed`, **Cart speed**, 5
   blocks a second (2 to 15), each lane a little faster or slower; `cartGap`, **A cart every**, 30
   tenths of a second (10 to 100); `tntShare`, **TNT carts**, 5% (0 to 30); `tntRadius`, **TNT
   blast**, 3 blocks (1 to 6); `logSpeed`, **Log speed**, 2 blocks a second (1 to 8); `logMin` and
   `logMax`, **Log length**, 2 to 5 blocks (1 to 10); `respawn`, **Back after**, 10 tenths of a
-  second (0 to 40).
+  second (0 to 40); `cartDelay`, **First cart after**, 0 (0 to 100 tenths); `cartStagger`, **Each
+  cart lane later by**, 4 (0 to 50 tenths); `logDelay` and `logStagger`, the same for logs (0 and 10).
 - **Checklist Features:** Track lanes' count, 0 to 10; Water lanes' count, 0 to 8.
 - **Spawns:** carts, the game's own entity on vanilla's minecart, chest, furnace and TNT minecart
   models, moved by script (vanilla's rail physics can't be told where to go or how fast); logs, the
@@ -985,7 +991,9 @@ place by hearts left, then by when they went out.
 - **Plays as 2v2:** teammates can't hurt each other; team colors on the name and the leather armor,
   when the kit has none of its own.
 - **Controls:** attack, "Hit"; move; use, when the kit has a bow or food.
-- **Bots:** walk at the nearest player and hit about twice a second.
+- **Bots:** walk at the nearest player and hit about twice a second, only within 2.2 blocks across
+  and 1.6 up or down with nothing solid between (`inReach`); a bot's hit hurts a player through
+  applyDamage (retried plainly if the entity-attack form isn't taken) and flashes red when hit.
 - **Test arena:** a plain walled platform.
 
 ### King of the Hill
@@ -999,7 +1007,8 @@ Hits knock others off. A fall puts you back at your spawn a moment later. Most p
   of vanilla's (10 to 40); `respawn`, **Back after a fall**, 2 s (0 to 10).
 - **Checklist Features:** Kill Y can be off (a hill with no drop).
 - **Controls:** move; attack, "Knock them off"; jump.
-- **Bots:** climb the hill with a hop, hold the middle and hit anyone in reach.
+- **Bots:** climb the hill with a hop, hold the middle and hit anyone in reach (2.2 blocks, not
+  above or below). A push never lifts a bot already in the air (hits chained it into the sky).
 - **Notes:** each player sees their own "Points N"; whoever stands on the hill sees "Scoring" or
   "Shared: nobody scores".
 - **Test arena:** a plain platform with a middle raised 1 block.
@@ -1209,6 +1218,9 @@ a draw.
   attack, "Fire".
 - **Bots:** the loader (who carries TNT) walks between pile and cannon; the aimer fires with some
   error.
+- **Look:** a cannon of vanilla blocks at each Cannon mark (iron block, dispenser facing the
+  target, a log wheel each side) and three TNT blocks beside each Ammo mark, built only into air so a
+  map's own art stays; art can replace them.
 - **Test arena:** a plain platform, a cannon and a target at each end.
 
 ## 1v3
@@ -1349,6 +1361,9 @@ nothing; the Wither wins when the trio are all out or time runs out.
 - **Bots:** the Wither hovers and fires at the nearest player; the trio shoot from range.
 - **Notes:** the riskiest one: try the Wither form, its hover and the boss bar in a spike first. It
   fits 40 x 60 (the user, 2026-11-26).
+- **Look:** the Wither player is invisible with `blockparty:wither_boss` following (a wither
+  skeleton model at 1.8x, a stand-in for a real Wither model) carrying vanilla's boss bar, its health
+  the Wither's share; without the entity the player stays visible.
 - **Test arena:** a plain walled platform.
 
 ### Bomb Disposal (new design, kept)

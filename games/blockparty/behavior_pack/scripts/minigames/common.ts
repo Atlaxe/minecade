@@ -468,10 +468,25 @@ function clearBetween(play: Play, from: Entity, to: Entity): boolean {
   }
 }
 
+/** A bot's red hurt flash and sound with no hearts lost (its damage sensor lets the side effects through, taking no damage). */
+export function flash(body: Entity | undefined): void {
+  try {
+    body?.applyDamage(1, { cause: EntityDamageCause.override });
+  } catch {
+    // gone
+  }
+}
+
 /** Ticks between a bot's hits. */
 const BOT_HIT_EVERY = 12;
-/** How close a bot gets to hit. */
-const BOT_REACH = 2.4;
+/** How close a bot gets to hit, level, and how far above or below it can reach (a foe in the air or on a ledge is out of reach). */
+const BOT_REACH = 2.2;
+const BOT_REACH_UP = 1.6;
+
+/** Whether a foe is near enough for a bot's hit: within reach across and not far above or below, with nothing solid between. */
+function inReach(play: Play, bot: Entity, foe: { gap: number; body: Entity }): boolean {
+  return foe.gap <= BOT_REACH && Math.abs(foe.body.location.y - bot.location.y) <= BOT_REACH_UP && clearBetween(play, bot, foe.body);
+}
 
 /**
  * A bot fighter's tick: toward the nearest foe still in (or `toward`, a spot it holds, when the foe
@@ -482,12 +497,13 @@ export function botBrawl(play: Play, who: Who, foes: readonly Who[], strength: n
   const body = play.bodyOf(who);
   if (!body || isPlayer(body)) return undefined;
   const foe = nearestOf(play, body.location, foes.filter((one) => one.key !== who.key));
-  if (foe && foe.gap <= BOT_REACH && clearBetween(play, body, foe.body)) {
+  if (foe && inReach(play, body, foe)) {
     botFace(body, foe.body.location);
     botStop(play, who);
     if (system.currentTick - (lastHit.get(who.key) ?? -999) >= botWait(play, BOT_HIT_EVERY)) {
       lastHit.set(who.key, system.currentTick);
       swingArm(body);
+      if (!foe.who.player) flash(foe.body);
       play.push(foe.who, body.location, strength);
       return foe.who;
     }
@@ -824,7 +840,8 @@ export class Hearts {
     if (this.play.isOut(who)) return;
     if (who.player) {
       try {
-        who.player.applyDamage(amount, from ? { cause: EntityDamageCause.entityAttack, damagingEntity: from } : { cause: EntityDamageCause.override });
+        // A bot isn't a vanilla attacker: if the entity-attack hit isn't taken, the same damage goes in plainly.
+        if (!who.player.applyDamage(amount, from ? { cause: EntityDamageCause.entityAttack, damagingEntity: from } : { cause: EntityDamageCause.override }) && from) who.player.applyDamage(amount, { cause: EntityDamageCause.override });
       } catch {
         // gone
       }
@@ -833,6 +850,7 @@ export class Hearts {
     const left = (this.bots.get(who.key) ?? 0) - amount;
     this.bots.set(who.key, left);
     const body = this.play.bodyOf(who);
+    flash(body);
     try {
       if (body) this.play.dimension.spawnParticle("minecraft:critical_hit_emitter", { x: body.location.x, y: body.location.y + 1, z: body.location.z });
     } catch {
@@ -849,7 +867,7 @@ export class Hearts {
     const body = this.play.bodyOf(who);
     if (!body || isPlayer(body)) return false;
     const foe = nearestOf(this.play, body.location, foes.filter((one) => one.key !== who.key));
-    if (!foe || foe.gap > 2.4 || !clearBetween(this.play, body, foe.body)) return false;
+    if (!foe || !inReach(this.play, body, foe)) return false;
     if (system.currentTick - (this.lastHit.get(who.key) ?? -999) < botWait(this.play, every)) return false;
     this.lastHit.set(who.key, system.currentTick);
     botFace(body, foe.body.location);

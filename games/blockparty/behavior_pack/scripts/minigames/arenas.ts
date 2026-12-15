@@ -48,6 +48,11 @@ export const MARKUP = {
   /** Minecart Dodge's lanes. */
   tracks: "tracks",
   waterLanes: "waterLanes",
+  /** Minecart Dodge: where each cart lane's carts appear and where they disappear (the nth start to the nth end, which is its way), and the same for log lanes. */
+  cartStarts: "cartStarts",
+  cartEnds: "cartEnds",
+  logStarts: "logStarts",
+  logEnds: "logEnds",
   /** Rising Lava: the box the liquid fills. */
   rise: "rise",
   /** Leg Breaker: the finish at the bottom, and where the random layers go. */
@@ -305,8 +310,18 @@ export const ARENAS: ArenaConfig[] = [
   entry("minecarts", "Minecart Dodge", {
     spawns: FOUR,
     regions: { [MARKUP.finish]: region("Finish"), [MARKUP.tracks]: region("Track lanes", 6), [MARKUP.waterLanes]: region("Water lanes", 3) },
+    points: {
+      [MARKUP.cartStarts]: post("Cart starts (on the rail; the 1st goes with the 1st Cart end)", 6),
+      [MARKUP.cartEnds]: post("Cart ends (on the rail)", 6),
+      [MARKUP.logStarts]: post("Log starts (in the water's top block)", 3),
+      [MARKUP.logEnds]: post("Log ends (in the water's top block)", 3),
+    },
     settings: {
       playTime: playTime(60, 30, 120),
+      cartDelay: setting("First cart after", 0, 0, 100, TENTHS),
+      cartStagger: setting("Each cart lane later by", 4, 0, 50, TENTHS),
+      logDelay: setting("First log after", 0, 0, 100, TENTHS),
+      logStagger: setting("Each log lane later by", 10, 0, 50, TENTHS),
       cartSpeed: setting("Cart speed", 5, 2, 15, SPEED),
       cartGap: setting("A cart every", 30, 10, 100, TENTHS),
       tntShare: setting("TNT carts", 5, 0, 30, PERCENT),
@@ -316,7 +331,14 @@ export const ARENAS: ArenaConfig[] = [
       logMax: setting("Longest log", 5, 1, 10, BLOCKS),
       respawn: setting("Back after", 10, 0, 40, TENTHS),
     },
-    adjustable: { [`regions.${MARKUP.tracks}`]: { off: true, min: 1, max: 10 }, [`regions.${MARKUP.waterLanes}`]: { off: true, min: 1, max: 8 } },
+    adjustable: {
+      [`regions.${MARKUP.tracks}`]: { off: true, min: 1, max: 10 },
+      [`regions.${MARKUP.waterLanes}`]: { off: true, min: 1, max: 8 },
+      [`points.${MARKUP.cartStarts}`]: { off: true, min: 1, max: 10 },
+      [`points.${MARKUP.cartEnds}`]: { off: true, min: 1, max: 10 },
+      [`points.${MARKUP.logStarts}`]: { off: true, min: 1, max: 8 },
+      [`points.${MARKUP.logEnds}`]: { off: true, min: 1, max: 8 },
+    },
   }),
   entry("risinglava", "Rising Lava", {
     spawns: FOUR,
