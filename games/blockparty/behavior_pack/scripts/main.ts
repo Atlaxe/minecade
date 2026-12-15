@@ -3,31 +3,39 @@ import { log, say } from "@minecade/minigame-core";
 import { runGameServer } from "@minecade/minigame-core/game";
 import config from "../../game.config.ts";
 import { BOARD_CAM_ENUM, BOARD_CAM_WORDS, SPACE_CAM_ENUM, SPACE_CAM_WORDS } from "./camera-tuning.ts";
+import { MINIGAMES } from "./minigames/index.ts";
 import { BlockPartySpike } from "./spike.ts";
 import { TEST_ENUM, TEST_WORDS } from "./tests-menu.ts";
 
 let current: BlockPartySpike | undefined;
+
+const MINIGAME_ENUM = "blockparty:minigameid";
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   // The Tests menu by command (block-party-ui.md: Tests and settings as commands), since the bar's
   // compass is out of sight on the board (the hotbar shows only in minigames). A word after it runs
   // that button straight away (tests-menu.ts: /tests playeranimations opens the Player animations form).
   customCommandRegistry.registerEnum(TEST_ENUM, [...TEST_WORDS]);
+  // /tests playminigame <id> plays that minigame without the form (its first format).
+  customCommandRegistry.registerEnum(MINIGAME_ENUM, MINIGAMES.map((def) => def.id));
   customCommandRegistry.registerCommand(
     {
       name: "blockparty:tests",
       description: "Open Block Party's Tests menu, or one of its tests by name",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,
-      optionalParameters: [{ name: TEST_ENUM, type: CustomCommandParamType.Enum }],
+      optionalParameters: [
+        { name: TEST_ENUM, type: CustomCommandParamType.Enum },
+        { name: MINIGAME_ENUM, type: CustomCommandParamType.Enum },
+      ],
     },
-    (origin, test?: string) => {
+    (origin, test?: string, minigame?: string) => {
       const player = origin.sourceEntity;
       if (player?.typeId !== "minecraft:player") return { status: CustomCommandStatus.Failure, message: "Only a player can open the Tests menu." };
       // A tick later: a command runs where forms can't open.
       system.run(() => {
         if (!player.isValid) return;
-        if (current) current.openTests(player as Player, test);
+        if (current) current.openTests(player as Player, test, minigame);
         else (player as Player).sendMessage("Block Party isn't running yet.");
       });
       return { status: CustomCommandStatus.Success };

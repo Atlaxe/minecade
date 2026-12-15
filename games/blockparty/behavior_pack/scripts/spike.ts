@@ -723,8 +723,8 @@ export class BlockPartySpike extends Minigame<Config> {
   }
 
   /** The Tests menu (/blockparty:tests, main.ts; the compass in the bar too), or the test `word` names straight away (/tests playeranimations). */
-  openTests(player: Player, word?: string): void {
-    void this.menu(player, word);
+  openTests(player: Player, word?: string, minigame?: string): void {
+    void this.menu(player, word, minigame);
   }
 
   /**
@@ -1707,12 +1707,12 @@ export class BlockPartySpike extends Minigame<Config> {
   // ---- The menu ---------------------------------------------------------------------------
 
   /** The Tests menu, or with `word` (tests-menu.ts, /tests <word>) that test straight away. */
-  private async menu(player: Player, word?: string): Promise<void> {
+  private async menu(player: Player, word?: string, minigame?: string): Promise<void> {
     const tests: Record<TestWord, [string, () => void | Promise<void>]> = {
       getstar: ["Get star (on your roll)", () => this.getStar(player)],
       gotospace: ["Go to a space (on your roll)", () => this.goToSpace(player)],
       skiptoround: ["Skip to a round", () => this.skipForm(player)],
-      playminigame: ["Play a minigame now", () => this.minigameForm(player)],
+      playminigame: ["Play a minigame now", () => this.minigameForm(player, minigame)],
       endtie: ["End-of-game tie", () => this.endTieForm(player)],
       piecesettings: ["Piece settings", () => this.settingsForm(player)],
       camerashots: ["Camera shots", () => this.shotsMenu(player)],
@@ -1842,18 +1842,22 @@ export class BlockPartySpike extends Minigame<Config> {
   }
 
   /** Play a minigame now (the user asked): any minigame in any of its formats, next, then the turns go on. */
-  private async minigameForm(player: Player): Promise<void> {
+  private async minigameForm(player: Player, id?: string): Promise<void> {
     if (!this.loop.active) return this.tell(player, "Play a minigame works once the board game is on.");
     const formatName: Record<Format, string> = { ffa: "free for all", battle: "Battle", "2v2": "2 vs 2", "1v3": "1 vs 3", duel: "duel" };
     // The minigame, then its format when it has more than one.
-    const form = new ActionFormData().title("Play a minigame now");
-    for (const def of MINIGAMES) form.button(def.name);
-    const picked = (await showForm(this.scope, player, form))?.selection;
-    if (picked === undefined) return;
-    const def = MINIGAMES[picked];
+    let def = MINIGAMES.find((each) => each.id === id);
+    if (id !== undefined && !def) return this.tell(player, `No minigame called "${id}".`);
+    if (!def) {
+      const form = new ActionFormData().title("Play a minigame now");
+      for (const each of MINIGAMES) form.button(each.name);
+      const picked = (await showForm(this.scope, player, form))?.selection;
+      if (picked === undefined) return;
+      def = MINIGAMES[picked];
+    }
     const formats: Format[] = def.kind === "ffa" ? ["ffa", "battle"] : [def.kind];
     let format = formats[0];
-    if (formats.length > 1) {
+    if (formats.length > 1 && id === undefined) {
       const which = new ActionFormData().title(def.name);
       for (const each of formats) which.button(formatName[each]);
       const chosen = (await showForm(this.scope, player, which))?.selection;
