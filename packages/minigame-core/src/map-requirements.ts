@@ -263,6 +263,7 @@ export function choiceProblems(choices: unknown, map: MapRequirementsConfig | un
   if (typeof choices !== "object" || choices === null || Array.isArray(choices)) return ['"requirements" must map checklist rows to false (off) or a count'];
   const allowed = requirementOptions(map, options);
   return Object.entries(choices).flatMap(([key, value]) => {
+    if (map?.retired?.includes(key)) return [];
     const problem = choiceProblem(allowed.find((option) => option.key === key), key, value, who);
     return problem ? [problem] : [];
   });

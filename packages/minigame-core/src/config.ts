@@ -426,6 +426,11 @@ export interface MapRequirementsConfig {
    */
   adjustable?: Record<string, MapAdjustable>;
   /**
+   * Requirement keys a map may still hold in its "requirements" from when a row could be changed,
+   * which are ignored now (Block Party's Podium camera, once a checkbox on every minigame map).
+   */
+  retired?: string[];
+  /**
    * Spaces on a board (Block Party's boards, minigame-core's board kit): the space types, their
    * shares and blocks, and the placement rules. Both map editors then have the Spaces tool, and the
    * checklist a Spaces row and the board's checks (/boardcheck).

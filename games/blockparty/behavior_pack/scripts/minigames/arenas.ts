@@ -235,7 +235,7 @@ function entry(id: string, name: string, map: MapRequirementsConfig, options: { 
     maxPlayers: 4,
     ...(options.teams ? { teams: TWO_TEAMS } : {}),
     box: { footprint: ARENA_SLOT_FOOTPRINT, height: options.height ?? ARENA_HEIGHT },
-    map: { ...map, spectatorSpawn: true, points: { ...points, ...OWN_PODIUM }, adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE } },
+    map: { ...map, spectatorSpawn: true, points: { ...points, ...OWN_PODIUM }, adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE }, retired: [`points.${MARKUP.podiumCamera}`] },
   };
 }
 

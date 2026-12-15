@@ -3,7 +3,7 @@
 // checklist passes; and on an arena map a minigame reads its markup where the map's Arena box was
 // placed, turned or not.
 import { describe, expect, it } from "vitest";
-import { mapChecklist, placeArena, STRUCTURE_REGION, arenaRequirements, type MapConfig } from "@minecade/minigame-core/config";
+import { choiceProblems, mapChecklist, placeArena, STRUCTURE_REGION, arenaRequirements, type MapConfig } from "@minecade/minigame-core/config";
 import { ARENAS, ARENA_HEIGHT, LEG_BREAKER_HEIGHT, MARKUP, PAINTER_TEAMS, PODIUM_ARENA, PODIUM_PLACES, TILED } from "../behavior_pack/scripts/minigames/arenas.ts";
 import { HOT_FLOOR } from "../behavior_pack/scripts/minigames/hot-floor.ts";
 import { HUNTER } from "../behavior_pack/scripts/minigames/hunter.ts";
@@ -138,6 +138,8 @@ describe("Block Party's arenas", () => {
     const requires = arenaRequirements(ARENAS[0]);
     expect(mapChecklist(plain, { kind: "game", maxPlayers: 4, requires }).ready).toBe(false);
     const cleared = { [`points.${MARKUP.podium}`]: false };
+    // A map saved when the camera was a checkbox still validates.
+    expect(choiceProblems({ ...cleared, [`points.${MARKUP.podiumCamera}`]: false }, requires, { kind: "game", maxPlayers: 4 })).toEqual([]);
     expect(mapChecklist({ ...plain, requirements: cleared }, { kind: "game", maxPlayers: 4, requires }).ready).toBe(true);
   });
 
