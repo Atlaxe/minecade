@@ -534,17 +534,17 @@ export const ARENAS: ArenaConfig[] = [
     settings: { playTime: playTime(60, 30, 120, "Time"), knockback: knockback(15, 5, 40, "Snowball knockback") },
     adjustable: { [`regions.${MARKUP.floor}`]: { min: 1, max: 3 } },
   }),
-  // Tiled: one team's course.
+  // Tiled: one team's course. Players stand only on light blue glass, ice and pale moss; the Finish is the igloo, its floor white wool.
   entry("parkour", "Paired Parkour", {
     spawns: { min: 2, ...inside },
     killY: true,
-    regions: { [MARKUP.checkpoints]: region("Checkpoints", 3), [MARKUP.finish]: region("Finish") },
+    regions: { [MARKUP.checkpoints]: region("Checkpoints", 3), [MARKUP.finish]: region("Finish (the igloo)") },
     settings: { playTime: playTime(90, 30, 180, "Time") },
     adjustable: { [`regions.${MARKUP.checkpoints}`]: { off: true, min: 1, max: 8 } },
   }),
-  // Tiled: one team's maze; the walker's spawn, then the rider's.
+  // One maze for both teams: team 1's walker spawn, then its rider's, then team 2's walker and rider.
   entry("carryrace", "Carry Race", {
-    spawns: { min: 2, ...inside },
+    spawns: FOUR,
     regions: { [MARKUP.finish]: region("Finish") },
     settings: { playTime: playTime(60, 30, 120, "Time") },
   }),
@@ -660,4 +660,4 @@ export const ARENAS: ArenaConfig[] = [
 ];
 
 /** The arenas played as a copy for each player ("player") or each side ("side"), side by side (docs/plans/block-party-minigames.md, piece 9). */
-export const TILED: Readonly<Record<string, "player" | "side">> = { montecarlo: "player", cook: "side", parkour: "side", carryrace: "side" };
+export const TILED: Readonly<Record<string, "player" | "side">> = { montecarlo: "player", cook: "side", parkour: "side" };

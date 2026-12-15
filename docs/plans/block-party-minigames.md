@@ -372,7 +372,7 @@ side, so the size given is a single copy's.
 | Capture the Wool | 20 x 40 | 8 | A base at each end |
 | Spleef Duo | 24 x 24 | 10 | A snow floor raised over a drop |
 | Paired Parkour (tiled) | 20 x 60 a team | 8 | One course; 2 copies make 40 x 60 |
-| Carry Race (tiled) | 20 x 40 a team | 6 | One maze; 2 copies make 40 x 40 |
+| Carry Race | 20 x 40 | 6 | One maze both teams share (not tiled) |
 | Cannon Duel | 30 x 50 | 10 | A team and its cannon at each end |
 | Hunter | 42 x 22 | 6 | A 40 x 20 field |
 | Trap Master | 12 x 60 | 10 | A long gauntlet, the master's booth beside it |
@@ -1154,41 +1154,48 @@ team, or knock them into a hole; a fall is out. The last team with someone stand
 
 ### Paired Parkour (tiled)
 
-Teammates are tied together by a lead and cross a parkour course; when one falls, both go back to
-their last checkpoint. First team with both over the Finish wins; at time, the team further along
-wins, and equal is a draw.
+Teammates are chained by an elastic rope and cross a parkour course. The rope has 5 blocks of slack;
+past that a spring pulls the player ahead back and the one behind forward, harder the further it
+stretches. A player who falls off hangs from the rope while their teammate stands on a block (the pull
+holds them and draws them up). When neither stands on a block for 1.25 s, both go back to their last
+checkpoint. Players may only stand on light blue stained glass, ice (also packed and blue ice) and
+pale moss block (a fixed list in `parkour.ts`, `SAFE`, plus white wool for the igloo floor); standing
+on any other block for half a second is a fall too. Both teammates inside the igloo (the Finish) wins;
+at time, the team further along wins, and equal is a draw.
 
-- **Tiled** (piece 9): the map is one course, copied for each team, so leads never tangle.
-- **Marks** (one course): 2 spawns; **Checkpoints** (region, 3, in order); **Finish** (region);
-  Kill Y.
+- **Tiled** (piece 9): the map is one course, copied for each team, so ropes never tangle.
+- **Marks** (one course): 2 spawns; **Checkpoints** (region, 3, in order); **Finish (the igloo)**
+  (region, its floor white wool); Kill Y.
 - **Game settings:** `playTime`, **Time**, 90 s (30 to 180).
 - **Checklist Features:** Checkpoints' count, 0 to 8.
-- **Needs:** the players pack's leads (piece 18): the lead pulls at 5 blocks and holds about 5.9
-  behind; the game can't make it shorter.
+- **Rope:** drawn in particles (smoke slack, red dust taut); the pull is `applyKnockback` every other
+  tick. No players-pack lead any more.
 - **Controls:** move; jump; sprint.
-- **Bots:** parkour and sprint when their teammate is ahead; without the lead, a bot ahead waits and a
-  player ahead gets a gentle ground-level tug every 4 ticks (the old every-tick push lifted bots into
-  the sky). Own team's checkpoints show top right (piece 21).
-- **Test arena:** a plain tile with a few gaps to jump.
+- **Bots:** parkour and sprint when their teammate is ahead, wait while their teammate hangs or the
+  rope would stretch past the slack, and are drawn up by the rope when they hang. Own team's
+  checkpoints show top right (piece 21).
+- **Test arena:** a tile of light blue glass and ice pads over a void, pale moss checkpoints, an ice
+  igloo with a white wool floor.
 
-### Carry Race (changed: the rider guides; tiled)
+### Carry Race (changed: the rider guides; one shared maze)
 
-One teammate walks a maze carrying the other on their head. The maze walls are too tall for the
-walker to see over, but the rider sees the whole maze: the rider guides the walker over the voice
-call, and has four buttons that call Left, Right, Straight and Back to the walker (the user). First
-team to the Finish wins; at time, the team nearer the Finish wins.
+One teammate walks a maze carrying the other on their head. The walker is blinded (the blindness
+effect) and can't see at all; the rider sees the whole maze and guides the walker over the voice call,
+and has four buttons that call Left, Right, Straight and Back to the walker (the user). Both teams
+race through the one maze. First team to the Finish wins; at time, the team nearer the Finish wins.
 
-- **Tiled** (piece 9): the map is one maze, copied for each team.
-- **Marks** (one maze): 2 spawns (walker, then rider); **Finish** (region). Walls 3 blocks tall, so
-  the rider (eyes about 3.3 blocks up) sees over them and the walker can't.
+- **Not tiled:** one maze for everyone (the user, 2026-12-15: one course, not 2 copies).
+- **Marks:** 4 spawns (team 1's walker, then its rider, then team 2's walker and rider);
+  **Finish** (region). Walls 3 blocks tall.
 - **Game settings:** `playTime`, **Time**, 60 s (30 to 120).
 - **Needs:** the players pack's riding (piece 18): the rider sits 1.67 over the walker's feet and
   they move together.
 - **Gives:** the rider 4 items, Left, Right, Straight and Back: a use shows that word in the walker's
   dialogue box with a sound (piece 19).
 - **Controls:** walker: move, "Walk where your rider says". Rider: use, "Call a way to your walker".
-- **Bots:** a bot walker follows the maze's route (piece 21); a bot rider calls the next turn.
-- **Test arena:** a plain tile with a small maze.
+- **Bots:** a bot walker takes the maze's route but unsure of it: slow, stopping to look about, now
+  and then a few steps the wrong way; a bot rider calls the next turn.
+- **Test arena:** a plain maze, finish in gold.
 
 ### Cannon Duel
 

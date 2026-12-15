@@ -1,53 +1,64 @@
-// Paired Parkour (2v2, tiled; docs/plans/block-party-minigames.md): teammates are tied together by a
-// lead and cross a parkour course, each team on its own copy; when one falls (Kill Y), both go back
-// to their last checkpoint. First team with both over the Finish wins; at time the team further along
-// wins, and equal is a draw. The lead is the players pack's (private_packs/players) between two
-// players; without it, or with a bot, a player further along than 5 blocks is tugged back toward their
-// teammate, and a bot that far ahead waits. The time left shows top left, and each player sees their
-// own team's checkpoints top right. Bots run the course from checkpoint to checkpoint as players do
-// (common.ts, botParkour: jumping its gaps), sprinting to catch up when their teammate is ahead.
-// The tug was a push once (play.push): a bot's push is an impulse up as well as along, and with it
-// every tick a bot rose into the sky (the user, 2026-11-27: bots "not visible").
-import type { Vector3 } from "@minecraft/server";
-import type { Who } from "../bots.ts";
+// Paired Parkour (2v2, tiled; docs/plans/block-party-minigames.md): teammates are chained together by an
+// elastic rope and cross a parkour course, each team on its own copy. The rope has SLACK blocks of
+// give; past that a spring pulls the player ahead back (and the one behind forward), harder the
+// further it stretches. A player who falls off hangs from the rope while their teammate stands on a
+// block (the rope holds and draws them up); when neither stands on a block for a moment, both go back
+// to their last checkpoint. Players may only stand on SAFE blocks (light blue glass, ice, pale moss;
+// white wool in the igloo): standing on any other block for a moment is a fall too. Both teammates
+// inside the Finish (the igloo) wins; at time the team further along wins, and equal is a draw. The
+// rope is drawn in particles. The time left shows top left, and each player sees their own team's
+// checkpoints top right. Bots run the course from checkpoint to checkpoint as players do (common.ts,
+// botParkour: jumping its gaps), sprinting to catch up when their teammate is ahead, waiting while the
+// rope is taut and their teammate hangs, and drawn up by the rope when they hang themselves.
+// The pull is applyKnockback every other tick for a player (a bot's push is an impulse up as well as
+// along, and with it every tick a bot rose into the sky; a bot gets moveBot only for being drawn up).
+import type { Entity, Player, Vector3 } from "@minecraft/server";
+import { moveBot } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, botFlying, botParkour, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, tilesOf } from "./common.ts";
+import { BOT_RUN, BOT_WALK, blockId, botFlying, botParkour, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, standing, tilesOf, walkThrough } from "./common.ts";
 import { middleOf, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 
-/** How far apart the lead lets teammates get. */
-const LEAD = 5;
+/** How far apart (blocks) teammates get before the rope goes taut. */
+const SLACK = 5;
+/** Ticks neither teammate stands on a block before both go back. */
+const HANG_TICKS = 25;
+/** Ticks standing on a block that isn't safe before both go back. */
+const WRONG_TICKS = 10;
+/** How far below its teammate a hanging player can get before the rope is taken to have failed. */
+const ROPE_FAIL = 12;
+/** The blocks a player may stand on (the igloo's floor is white wool). */
+export const SAFE = /^minecraft:(light_blue_stained_glass|ice|packed_ice|blue_ice|pale_moss_block|white_wool)$/;
+const FEET = [[0, 0], [0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]];
 
-/** Ties `who` to `holder` with the players pack's lead, if both are players and it's installed. True when it took. */
-function leash(who: Who, holder: Who): boolean {
-  try {
-    const leashable = who.player?.getComponent("minecraft:leashable");
-    if (!leashable || !holder.player) return false;
-    leashable.leashTo(holder.player);
-    return true;
-  } catch {
-    return false;
+/** The block a body stands on (the first solid one under its feet), or "" when there is none. */
+function groundOf(play: Play, body: { location: Vector3 }): string {
+  const { x, y, z } = body.location;
+  for (const [ox, oz] of FEET) {
+    const id = blockId(play.dimension, { x: x + ox, y: y - 0.5, z: z + oz });
+    if (!walkThrough(id)) return id;
   }
+  return "";
 }
 
-function unleash(who: Who): void {
-  try {
-    const leashable = who.player?.getComponent("minecraft:leashable");
-    if (leashable?.isLeashed) leashable.unleash();
-  } catch {
-    // gone
-  }
+/** A spring's pull from `from` toward `to` for a stretch past the slack: horizontal strength and a lift. */
+function pull(from: Vector3, to: Vector3, stretch: number, hang: boolean) {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const flatGap = Math.hypot(dx, dz) || 1;
+  const strength = Math.min(0.6, stretch * 0.15);
+  return { x: (dx / flatGap) * strength, z: (dz / flatGap) * strength, up: hang ? Math.min(0.6, 0.1 + stretch * 0.12) : 0 };
 }
 
 export const PARKOUR: MinigameDef = {
   id: "parkour",
   name: "Paired Parkour",
   kind: "2v2",
-  rules: "Cross the course tied to your teammate. One falls, both go back. Both over the Finish wins.",
+  rules: "Cross the course chained to your teammate by an elastic rope. Stand only on light blue glass, ice or pale moss. Both in the igloo wins.",
   tutorial: [
     {
-      objective: "You and your teammate are tied together. Cross the parkour course: when one of you falls, both go back to your last checkpoint. Both over the Finish wins.",
+      objective: "You and your teammate are chained by an elastic rope: go too far ahead and it pulls you back, and if you fall you hang from it while your teammate holds on. You can only stand on light blue glass, ice and pale moss. If you both fall, you both go back to your last checkpoint. Both in the igloo wins.",
       controls: [
-        { input: "move", what: "Cross together" },
+        { input: "move", what: "Cross together, not too far apart" },
         { input: "jump", what: "Jump the gaps" },
         { input: "sprint", what: "Run" },
       ],
@@ -69,12 +80,15 @@ export const PARKOUR: MinigameDef = {
     /** Each team's last checkpoint (-1: the start), and who's over the Finish. */
     const reached = sides.map(() => -1);
     const done = sides.map(() => new Set<string>());
-    const tied = sides.map((side) => side.length === 2 && leash(side[1], side[0]));
-    scope.add(() => sides.flat().forEach(unleash));
+    /** Ticks each teammate has stood on a wrong block, and each team has had neither on a block. */
+    const wrong = sides.map(() => [0, 0]);
+    const hung = sides.map(() => 0);
     /** Until when each team is being put back; its bots go a tick after its players (bots.ts: a body teleported in the same tick as a player can drop off that player's screen). */
     const restarting = sides.map(() => 0);
     const restart = (s: number, tick: number) => {
       restarting[s] = tick + 3;
+      wrong[s] = [0, 0];
+      hung[s] = 0;
       const course = courses[s];
       const checkpoint = course.regions(MARKUP.checkpoints)[reached[s]];
       sides[s].forEach((who, i) => {
@@ -93,8 +107,19 @@ export const PARKOUR: MinigameDef = {
         const finish = course.regions(MARKUP.finish)[0];
         const bodies = side.map((who) => play.bodyOf(who));
         if (tick < restarting[s]) return;
-        // One falls: both back.
-        if (bodies.some((body) => body && fellOut(course, body, course.min.y, 3))) {
+        // The rope: who stands on a block, who stands on a wrong one, and who hangs.
+        const grounds = bodies.map((body) => (body && standing(body) ? groundOf(play, body) : undefined));
+        const held = grounds.map((id) => id !== undefined && SAFE.test(id));
+        grounds.forEach((id, i) => {
+          wrong[s][i] = id !== undefined && id !== "" && !SAFE.test(id) ? wrong[s][i] + 1 : 0;
+        });
+        const [a, b] = bodies;
+        const pair = side.length === 2 && a !== undefined && b !== undefined;
+        hung[s] = pair && !held[0] && !held[1] ? hung[s] + 1 : 0;
+        const failed = pair
+          ? hung[s] > HANG_TICKS || wrong[s].some((n) => n > WRONG_TICKS) || Math.abs(a.location.y - b.location.y) > ROPE_FAIL
+          : bodies.some((body) => body && fellOut(course, body, course.min.y, 3));
+        if (failed) {
           restart(s, tick);
           for (const who of side) {
             play.tell(who, "A fall! Back to your checkpoint.", 30);
@@ -102,6 +127,9 @@ export const PARKOUR: MinigameDef = {
           }
           return;
         }
+        // Hanging: off every block, below a teammate who stands on one.
+        const hanging = pair ? [0, 1].map((i) => !held[i] && held[1 - i] && bodies[i]!.location.y < bodies[1 - i]!.location.y - 1) : [false, false];
+        if (pair && tick % 2 === 0) ropeTick(play, a, b, hanging, reachedAhead(course, a.location, b.location) ? 0 : 1);
         side.forEach((who, i) => {
           const body = bodies[i];
           if (!body) return;
@@ -119,7 +147,9 @@ export const PARKOUR: MinigameDef = {
           if (isPlayer(body) || botFlying(play, who)) return;
           // A bot: the next checkpoint, then the Finish; waiting for its teammate past the lead, running to catch them up.
           const mate = bodies[1 - i];
-          if (mate && flat(mate.location, body.location) > LEAD - 1 && reachedAhead(course, body.location, mate.location)) {
+          // Hanging, the rope draws it up; its teammate hanging, it holds still.
+          if (hanging[i]) return;
+          if (hanging[1 - i] || (mate && flat(mate.location, body.location) > SLACK - 1 && reachedAhead(course, body.location, mate.location))) {
             botStop(play, who);
             return;
           }
@@ -127,20 +157,6 @@ export const PARKOUR: MinigameDef = {
           const next = checkpoints[reached[s] + 1] ?? finish;
           if (next) botParkour(play, who, middleOf(next), behind ? BOT_RUN : BOT_WALK, 0.4);
         });
-        // No lead: a player too far ahead is tugged back toward their teammate, along the ground (a bot that far ahead waits, above).
-        if (!tied[s] && tick % 4 === 0 && bodies.length === 2 && bodies[0] && bodies[1] && flat(bodies[0].location, bodies[1].location) > LEAD) {
-          const ahead = reachedAhead(course, bodies[0].location, bodies[1].location) ? 0 : 1;
-          const player = side[ahead].player;
-          const from = bodies[ahead]!.location;
-          const to = bodies[1 - ahead]!.location;
-          const gap = flat(from, to);
-          const pull = Math.min(1, (gap - LEAD) * 0.5) / gap;
-          try {
-            if (player?.isOnGround) player.applyKnockback({ x: (to.x - from.x) * pull, z: (to.z - from.z) * pull }, 0);
-          } catch {
-            // gone
-          }
-        }
         if (shown[s] !== reached[s] && checkpoints.length > 0) {
           shown[s] = reached[s];
           for (const who of side) play.score(who, `Checkpoints ${reached[s] + 1} of ${checkpoints.length}`);
@@ -168,4 +184,37 @@ function reachedAhead(course: Field, at: Vector3, mate: Vector3): boolean {
   if (!finish) return false;
   const goal = middleOf(finish);
   return flat(at, goal) < flat(mate, goal);
+}
+
+/** The rope for one tick: drawn in particles, and pulling when stretched past SLACK (a hanging player up, else the leader back and the other forward). */
+function ropeTick(play: Play, a: Entity, b: Entity, hanging: boolean[], lead: number): void {
+  const bodies = [a, b];
+  const dx = b.location.x - a.location.x;
+  const dy = b.location.y - a.location.y;
+  const dz = b.location.z - a.location.z;
+  const dist = Math.hypot(dx, dy, dz);
+  const stretch = dist - SLACK;
+  const points = Math.max(2, Math.min(12, Math.ceil(dist / 0.7)));
+  try {
+    for (let n = 0; n <= points; n++) {
+      const t = n / points;
+      play.dimension.spawnParticle(stretch > 0 ? "minecraft:redstone_wire_dust_particle" : "minecraft:basic_smoke_particle", { x: a.location.x + dx * t, y: a.location.y + 1 + dy * t, z: a.location.z + dz * t });
+    }
+  } catch {
+    // unloaded
+  }
+  if (stretch <= 0) return;
+  // Who is pulled toward whom, and how hard: a hanger is held up by the rope; otherwise the leader fully, the trailer a little.
+  const pulls = hanging[0] || hanging[1] ? [[hanging[0] ? 0 : 1, 1, true]] : [[lead, 1, false], [1 - lead, 0.4, false]];
+  for (const [i, scale, hang] of pulls as [number, number, boolean][]) {
+    const from = bodies[i].location;
+    const to = bodies[1 - i].location;
+    const force = pull(from, to, stretch * scale, hang);
+    try {
+      if (isPlayer(bodies[i])) (bodies[i] as Player).applyKnockback({ x: force.x, z: force.z }, force.up);
+      else if (hang) moveBot(bodies[i], force.x * 0.5, 0.3, force.z * 0.5);
+    } catch {
+      // gone
+    }
+  }
 }

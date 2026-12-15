@@ -44,6 +44,8 @@ export interface TestArena {
 const STONE = "minecraft:smooth_stone";
 const GLASS = "minecraft:glass";
 const GOLD = "minecraft:gold_block";
+const ICE = "minecraft:ice";
+const LIGHT_BLUE_GLASS = "minecraft:light_blue_stained_glass";
 const WATER = "minecraft:water";
 const FENCE = "minecraft:oak_fence";
 const AIR = "minecraft:air";
@@ -526,23 +528,26 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     regions: { [MARKUP.floor]: [[[0, 4, 0], [23, 4, 23]]] },
     killY: 0,
   },
-  // One team's course: pads over the void, every third a checkpoint.
+  // One team's course: pads over the void (light blue glass and ice; the only blocks to stand on), pale moss checkpoints, an igloo with a white wool floor at the end.
   parkour: {
     size: [20, 8, 60],
     fills: [
-      fill([7, 1, 0], [12, 1, 5]),
-      ...[8, 12, 16, 26, 30, 40, 44, 54].map((z) => fill([8, 1, z], [11, 1, z + 1])),
-      ...[20, 34, 48].map((z) => fill([8, 1, z], [11, 1, z + 3], GOLD)),
-      fill([8, 1, 57], [11, 1, 59], GOLD),
+      fill([7, 1, 0], [12, 1, 5], ICE),
+      ...[8, 12, 16, 26, 30, 40, 44, 54].map((z, n) => fill([8, 1, z], [11, 1, z + 1], n % 2 === 0 ? LIGHT_BLUE_GLASS : ICE)),
+      ...[20, 34, 48].map((z) => fill([8, 1, z], [11, 1, z + 3], "minecraft:pale_moss_block")),
+      fill([8, 1, 56], [11, 1, 59], "minecraft:white_wool"),
+      ...walls(8, 56, 11, 59, 2, 3, ICE),
+      fill([8, 4, 56], [11, 4, 59], ICE),
+      fill([9, 2, 56], [10, 3, 56], AIR),
     ],
     spawns: [
       [9, 2, 2, S],
       [10, 2, 2, S],
     ],
-    regions: { [MARKUP.checkpoints]: [20, 34, 48].map((z): Cells => [[8, 1, z], [11, 1, z + 3]]), [MARKUP.finish]: [[[8, 1, 57], [11, 1, 59]]] },
+    regions: { [MARKUP.checkpoints]: [20, 34, 48].map((z): Cells => [[8, 1, z], [11, 1, z + 3]]), [MARKUP.finish]: [[[8, 1, 56], [11, 3, 59]]] },
     killY: -2,
   },
-  // One team's maze, its walls too tall for the walker to see over.
+  // One maze both teams race through (the walkers blind), its walls too tall to see over.
   carryrace: {
     size: [20, 6, 40],
     fills: [
@@ -556,8 +561,10 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
       fill([1, 0, 36], [18, 0, 39], GOLD),
     ],
     spawns: [
-      [9, 1, 2, S],
-      [10, 1, 2, S],
+      [5, 1, 2, S],
+      [6, 1, 2, S],
+      [13, 1, 2, S],
+      [14, 1, 2, S],
     ],
     regions: { [MARKUP.finish]: [[[1, 0, 36], [18, 0, 39]]] },
   },
