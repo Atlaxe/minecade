@@ -268,16 +268,18 @@ export function wholeFloor(field: Field): WorldBox {
 
 /**
  * A bot's step this tick toward `target` at `speed` (a Medium bot's: botPace), unless a push is
- * carrying it (Play.pushed). True once it's there.
+ * carrying it (Play.pushed), as a player gets there: up steps, round walls and over gaps (botChase).
+ * True once it's there.
  */
 export function botStep(play: Play, who: Who, target: Vector3, speed = BOT_WALK, near = 0.3): boolean {
+  return botChase(play, who, target, speed, near);
+}
+
+/** A bot's step straight at `target`, whatever's in the way (in the air, or wading): botChase's when it has nothing better. */
+function walkStraight(play: Play, who: Who, target: Vector3, speed: number, near: number): boolean {
   const body = play.bodyOf(who);
   if (!body || isPlayer(body) || play.pushed(who)) return false;
-  const pace = botPace(play, speed);
-  const there = stepToward(body, target, pace, near);
-  // Sprinting a long way, it jumps now and then, as players do.
-  if (!there && pace >= SPRINT_JUMP_PACE && flat(body.location, target) > SPRINT_JUMP_FROM && play.random() < SPRINT_JUMP_ODDS && grounded(body)) hop(body);
-  return there;
+  return stepToward(body, target, botPace(play, speed), near);
 }
 
 /** A bot sprint jumps at this pace or faster (blocks a tick: about a sprint's), on a run longer than SPRINT_JUMP_FROM blocks, at these odds a tick. */
@@ -556,9 +558,9 @@ export function botBrawl(play: Play, who: Who, foes: readonly Who[], strength: n
     return undefined;
   }
   const target = toward && (!foe || foe.gap > 6) ? toward : foe?.body.location;
-  // Chasing from a few blocks off, a bot sprints; at a ladder (speed 0) it stays put.
+  // Chasing from a few blocks off, a bot sprints.
   const run = speed === BOT_WALK && foe && foe.gap > 3 ? BOT_RUN : speed;
-  if (target) (speed === 0 ? botStep : botChase)(play, who, target, run, 0.6);
+  if (target) botChase(play, who, target, run, 0.6);
   return undefined;
 }
 
@@ -953,7 +955,7 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
   let route = routes.get(body.id);
   // A route that's gone stale (it missed a jump, got stuck, was pushed) is dropped.
   if (route && (tick - route.stamp > STOP_TICKS || (standing(body) && Math.abs(route.stops[0].y - at.y) > 1.5))) route = undefined;
-  if (!standing(body)) return botStep(play, who, route?.stops[0] ?? target, speed, near);
+  if (!standing(body)) return walkStraight(play, who, route?.stops[0] ?? target, speed, near);
   const pace = botPace(play, speed);
   if (!route?.stops.length) {
     routes.delete(body.id);
@@ -963,8 +965,12 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
     const ahead = groundLevel(play.dimension, at.x + ux * (pace + 0.1), at.z + uz * (pace + 0.1), at.y);
     if (typeof front === "number" && (front === 1 || typeof ahead === "number")) {
       stepBot(body, ux * Math.min(pace, gap), uz * Math.min(pace, gap), front === 1 ? 1 : 0);
+      // Sprinting a long way, it jumps now and then, as players do.
+      if (pace >= SPRINT_JUMP_PACE && gap > SPRINT_JUMP_FROM && play.random() < SPRINT_JUMP_ODDS) hop(body);
       return false;
     }
+    // Water or lava ahead or about it: it wades on, as before routes (a route never goes through liquid).
+    if (front === undefined && (LIQUID.test(blockId(play.dimension, { x: at.x + ux * 0.55, y: at.y + 0.5, z: at.z + uz * 0.55 })) || LIQUID.test(blockId(play.dimension, { x: at.x, y: at.y + 0.5, z: at.z })))) return walkStraight(play, who, target, speed, near);
     if (tick - (lastSearch.get(body.id) ?? -999) >= ROUTE_EVERY) {
       lastSearch.set(body.id, tick);
       const stops = planRoute(play.dimension, at, target, learnLeaps(play));
