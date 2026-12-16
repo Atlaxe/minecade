@@ -10,7 +10,7 @@
 // models): the servers play on Peaceful, where vanilla fire mobs are gone as they spawn, and these
 // never move, attack, burn or take a hit by themselves (the script slides them). Snowballs do nothing
 // to players. Bots throw where a target will be every second or so, hitting about half the time.
-import { EntityComponentTypes, ItemStack, world, type Entity, type Vector3 } from "@minecraft/server";
+import { EntityComponentTypes, ItemStack, MolangVariableMap, world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP, SNOWBALL_LANES } from "./arenas.ts";
 import { botAim, botWait, everyTick, flat, onPlan, placesBy, removeEntity, spawnIn, throwFrom, yawToward } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
@@ -160,7 +160,10 @@ export const SNOWBALL: MinigameDef = {
       // Gone in a puff, back on its lane in a moment.
       const at = target.entity.location;
       try {
-        dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + target.kind.height / 2, z: at.z });
+        // The vanilla puff reads the size of the mob it came from; a script spawn has to give it.
+        const size = new MolangVariableMap();
+        size.setVector3("variable.aabb", { x: 0.3, y: target.kind.height / 2, z: 0.3 });
+        dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + target.kind.height / 2, z: at.z }, size);
         dimension.playSound(sfx("random.orb"), at);
         dimension.playSound(sfx("random.fizz"), at, { volume: 0.6 });
       } catch {

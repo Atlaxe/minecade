@@ -4,10 +4,12 @@
     "description": {
       "identifier": "blockparty:boss_tnt",
       "materials": {
-        "default": "entity_alphatest"
+        "default": "entity_alphatest",
+        "enchanted": "entity_alphatest_glint"
       },
       "textures": {
-        "default": "textures/entity/skeleton/wither_skeleton"
+        "default": "textures/entity/skeleton/wither_skeleton",
+        "enchanted": "textures/misc/enchanted_item_glint"
       },
       "geometry": {
         "default": "geometry.skeleton.v1.8"

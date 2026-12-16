@@ -15,7 +15,7 @@
 // as they spawn), harmless, gone once they've struck; the blast and the shot are the script's. Each
 // player sees which hallway they're in top right, the time left top left. Bots walk up to a door they
 // haven't tried in this hallway and open it.
-import { BlockPermutation, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
+import { BlockPermutation, MolangVariableMap, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockAt, botArm, botFace, botStep, everyTick, inside, moveTo, onPlan, placesBy, removeEntity, shuffled, spawnIn, tilesOf, yawToward } from "./common.ts";
 import { fill, middleOf, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
@@ -228,7 +228,10 @@ export const MONTECARLO: MinigameDef = {
             dimension.playSound(sfx("random.explode"), at);
           } else {
             dimension.playSound(sfx("random.bow"), at);
-            dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + 1, z: at.z });
+            // The vanilla puff reads the size of the mob it came from; a script spawn has to give it.
+            const size = new MolangVariableMap();
+            size.setVector3("variable.aabb", { x: 0.3, y: 0.5, z: 0.3 });
+            dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + 1, z: at.z }, size);
           }
         } catch {
           // unloaded
