@@ -10,7 +10,7 @@
 // and botArm (a chest opened, a button pressed, a block placed or broken), botCrouch, botLook,
 // botHold and botShoot (a bow drawn, then let go) show the rest.
 import { BlockPermutation, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, setGroundTest, setPose, stepBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
+import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, hitSound, setGroundTest, setPose, stepBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
 import { dyedLeather, dyeName, type LeatherPiece } from "@minecade/minigame-core/config";
 import { TEST_ARENAS, layTestArena, testArenaCopies, testArenaField } from "./test-arenas.ts";
@@ -198,7 +198,12 @@ export function botShoot(play: Play, who: Who, at: () => Vector3 | undefined, op
     setPose(body, "stand");
     holdItem(body, before);
   }, draw);
-  play.scope.add(() => drawing.delete(who.key));
+  // The minigame ending mid-draw still lowers the bow: a bow stance kept raises its arms (and whatever it holds next) to its face.
+  play.scope.add(() => {
+    if (!drawing.delete(who.key) || !body.isValid) return;
+    setPose(body, "stand");
+    holdItem(body, before);
+  });
   return true;
 }
 
@@ -529,6 +534,7 @@ export function botBrawl(play: Play, who: Who, foes: readonly Who[], strength: n
       swingArm(body);
       if (!foe.who.player) flash(foe.body);
       play.push(foe.who, body.location, strength);
+      hitSound(foe.body);
       return foe.who;
     }
     return undefined;
@@ -1097,6 +1103,8 @@ export class Hearts {
     botFace(body, foe.body.location);
     swingArm(body);
     this.hurt(foe.who, amount, body, "entityAttack", down);
+    // A player hit makes vanilla's sounds; a bot needs them played.
+    if (!foe.who.player) hitSound(foe.body);
     this.play.push(foe.who, body.location, 0.6);
     return true;
   }

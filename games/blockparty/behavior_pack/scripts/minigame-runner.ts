@@ -42,7 +42,7 @@
 import { EasingType, EntityComponentTypes, EquipmentSlot, GameMode, InputPermissionCategory, StructureRotation, StructureSaveMode, system, world, type Dimension, type Entity, type ItemStack, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, log, placeArena, turnedSize, turnsToFit, type ArenaMap, type Hit, type MapConfig, type QuarterTurns, type Scope } from "@minecade/minigame-core";
 import { mapSettingValue } from "@minecade/minigame-core/config";
-import { holdItem, isPlayer, thinkTicks, type Who } from "./bots.ts";
+import { hitSound, holdItem, isPlayer, thinkTicks, type Who } from "./bots.ts";
 import { botsIdle } from "./bot-life.ts";
 import type { BotSkill } from "./bot-skill.ts";
 import { line } from "./lines.ts";
@@ -1012,6 +1012,7 @@ export class MinigameRunner {
       const attacker = damagingEntity.name.toLowerCase();
       const victim = [...this.whoByKey.values()].find((who) => this.bodyOf(who)?.id === hitEntity.id);
       if (!victim || !this.playing.has(attacker) || this.outs.has(attacker) || this.outs.has(victim.key) || this.sideOf.get(attacker) === this.sideOf.get(victim.key)) return;
+      hitSound(hitEntity);
       this.push(victim, damagingEntity.location, this.hitMode === "real" ? 1 : this.pushStrength);
     });
     scope.subscribe(world.afterEvents.entityHurt, ({ hurtEntity, damageSource }) => {

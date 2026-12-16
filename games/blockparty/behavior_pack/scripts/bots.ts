@@ -181,6 +181,16 @@ export function swingArm(body: Entity): void {
   }
 }
 
+/** The sounds of a landed hit, as a player hit by a player makes them, at whoever was hit (a bot takes no vanilla hits, so it makes none of its own). */
+export function hitSound(hit: Entity): void {
+  try {
+    hit.dimension.playSound("game.player.attack.strong", hit.location);
+    hit.dimension.playSound("game.player.hurt", hit.location);
+  } catch {
+    // gone
+  }
+}
+
 /** A bot's stance now. */
 export function poseOf(body: Entity): BotPose {
   try {
