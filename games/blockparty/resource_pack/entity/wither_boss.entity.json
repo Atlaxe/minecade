@@ -4,20 +4,17 @@
     "description": {
       "identifier": "blockparty:wither_boss",
       "materials": {
-        "default": "skeleton"
+        "default": "wither_boss"
       },
       "textures": {
-        "default": "textures/entity/skeleton/wither_skeleton"
+        "default": "textures/entity/wither_boss/wither"
       },
       "geometry": {
-        "default": "geometry.skeleton.v1.8"
+        "default": "geometry.witherBoss"
       },
       "render_controllers": [
-        "controller.render.skeleton"
-      ],
-      "scripts": {
-        "scale": "1.8"
-      }
+        "controller.render.default"
+      ]
     }
   }
 }

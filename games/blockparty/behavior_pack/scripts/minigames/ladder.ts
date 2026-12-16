@@ -1,7 +1,7 @@
 // Climb the Ladder (FFA; docs/plans/block-party-minigames.md): a tall wall of ladders. Everyone
 // climbs; hit the others to knock them off (a push out from the wall). A fall lands you at the bottom
-// to climb again (no fall damage). First to the Top wins; at time the rest place by how high they
-// got. The time left shows top left; nobody sees who's highest. Bots climb the column in front of
+// to climb again (no fall damage). It ends when everyone is on the Top or at time; everyone places by
+// how high they are then, highest first (the user, 2026-12-16). The time left shows top left; nobody sees who's highest. Bots climb the column in front of
 // their spawn (moved up by script while they're in a ladder) and hit anyone in reach.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
@@ -85,7 +85,12 @@ export const LADDER: MinigameDef = {
       if (tick % 5 === 0) play.clock(total - tick);
       return finished.length >= play.inPlay().length;
     });
-    const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));
-    return { places: [...finished.map((key) => [key]), ...placesBy(rest, (key) => Math.floor(best.get(key) ?? 0))] };
+    // Everyone by how high they are at the end (the user), highest first; someone who left by their last height.
+    const heightOf = (key: string) => {
+      const who = everyone.find((one) => one.key === key);
+      const body = who && play.bodyOf(who);
+      return Math.round(((body ? body.location.y - bottom : undefined) ?? best.get(key) ?? 0) * 10);
+    };
+    return { places: placesBy(everyone.map((who) => who.key), heightOf) };
   },
 };

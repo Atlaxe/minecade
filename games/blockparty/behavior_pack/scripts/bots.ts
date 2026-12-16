@@ -124,6 +124,8 @@ export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
       y = hopUp(climb);
       jumped.set(body.id, system.currentTick);
     } else if (y > 0 && sinceJump(body) > RISE_TICKS && !flyers.has(body.id)) y = 0;
+    // Nothing under it: it falls, even when the engine still reads it on the ground (the block under it was broken).
+    if (y <= 0.01 && y > -BOT_GRAVITY && sinceJump(body) > RISE_TICKS && !flyers.has(body.id) && !onGround(body)) y = -BOT_GRAVITY;
     body.clearVelocity();
     body.applyImpulse({ x, y, z });
     if (Math.hypot(x, z) > 0.01) turnToward(body, (Math.atan2(-x, z) * 180) / Math.PI);

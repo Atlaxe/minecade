@@ -229,6 +229,25 @@ export interface MinigameDef {
    * minigame reads where they look (the Enderman's stare) or moves their heads itself (Simon Says).
    */
   botsIdle?: boolean;
+  /**
+   * Its own camera for the rules and the countdown, in place of the map's Start view: a minigame
+   * watched through one camera the whole game (Count the Mobs' pen, Tug of War's rope) starts on it.
+   */
+  startView?(field: Field): Required<Spot> | undefined;
+}
+
+/** A camera at `from` looking at `to`: its yaw and pitch (down is positive). */
+export function viewToward(from: Vector3, to: Vector3): Required<Spot> {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const yaw = (Math.atan2(-dx, dz) * 180) / Math.PI;
+  const pitch = (-Math.atan2(to.y - from.y, Math.hypot(dx, dz)) * 180) / Math.PI;
+  return { x: from.x, y: from.y, z: from.z, yaw, pitch };
+}
+
+/** A camera marker's spot as a view: its own facing when it has one, else looking at `fallback`. */
+export function markerView(spot: Spot, fallback: Vector3): Required<Spot> {
+  return spot.yaw !== undefined ? { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, pitch: spot.pitch ?? 0 } : viewToward(spot, fallback);
 }
 
 /** Hands out spawns in order, each side its own players' worth (FFA and duels: one each). */

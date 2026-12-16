@@ -390,6 +390,9 @@ export class MinigameRunner {
       await this.host.behindStars(async () => {
         await loading;
         field = ready ?? (await this.layDown(def, laid, !loaded));
+        // A minigame watched through its own camera starts on it (MinigameDef.startView).
+        const view = def.startView?.(field);
+        if (view) field = { ...field, camera: view };
         watchSpot = watchSpotOf(field);
         const { min, size } = field;
         const middle = middleOf(field);
@@ -510,6 +513,10 @@ export class MinigameRunner {
         };
         // Bots standing still look round and bob now and then, as players do, unless the minigame reads where they look.
         if (def.botsIdle !== false) botsIdle(scope, everyone, (who) => this.bodyOf(who), this.host.random);
+        // Players who are out stay over the arena: a spectator flying past its box is put back at its edge.
+        scope.interval(() => {
+          for (const who of everyone) if (who.player && this.outs.has(who.key)) keepInside(who.player, field);
+        }, 5);
         try {
           // /minigame win ends it early: its scope goes below, which stops its waits for good.
           outcome = await Promise.race([def.play(play), new Promise<Outcome>((resolve) => (current.force = resolve))]);
@@ -538,6 +545,8 @@ export class MinigameRunner {
       for (const who of everyone) if (who.player) setMoving(who.player, false);
       this.host.status(undefined);
       playCue(eventCue("minigame.over"));
+      // Everyone sees how it ended for a moment before the fade (the user: 2 seconds).
+      await this.host.scope.wait(OVER_HOLD);
       // A fade to black, and everyone who played onto the podium, best first, the camera still on it as
       // the black lifts; then the results there: the coins come and the moods played now are held.
       await this.toPodium(def, field, sides, outcome, onlookers, shared, sharedLoading);
@@ -999,6 +1008,8 @@ export class MinigameRunner {
     try {
       if (isPlayer(body)) {
         body.setGameMode(GameMode.Spectator);
+        // Out of sight of those still playing (a spectator already has no collision).
+        body.addEffect("invisibility", 20 * 60 * 30, { showParticles: false });
         body.teleport(spot, watchSpot.yaw !== undefined ? { rotation: { x: watchSpot.pitch ?? 0, y: watchSpot.yaw } } : undefined);
       } else {
         body.triggerEvent("blockparty:float");
@@ -1068,6 +1079,22 @@ export class MinigameRunner {
     } catch {
       return undefined;
     }
+  }
+}
+
+/** Ticks between a minigame's end and the fade to its podium. */
+const OVER_HOLD = 40;
+
+/** Puts a player back inside the arena's box (its edge, a little in) when they've flown out of it. */
+function keepInside(player: Player, field: Field): void {
+  try {
+    const { x, y, z } = player.location;
+    const clamp = (value: number, lo: number, size: number) => Math.min(lo + size - 0.5, Math.max(lo + 0.5, value));
+    // Up to the default watch spot over the box (watchSpotOf), not just its top.
+    const to = { x: clamp(x, field.min.x, field.size[0]), y: clamp(y, field.min.y, field.size[1] + WATCH_HEIGHT + 1), z: clamp(z, field.min.z, field.size[2]) };
+    if (to.x !== x || to.y !== y || to.z !== z) player.teleport(to);
+  } catch {
+    // gone
   }
 }
 

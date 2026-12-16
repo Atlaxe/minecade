@@ -10,7 +10,7 @@
 // +z, 180 -z, -90 +x, 90 -x; then pitch); a region is a box of whole blocks, both corners in.
 import { BlockPermutation, BlockVolume, type Dimension, type Vector3 } from "@minecraft/server";
 import { STRUCTURE_REGION, type Box, type MapConfig, type MapPosition } from "@minecade/minigame-core/config";
-import { MARKUP, TILED } from "./arenas.ts";
+import { MARKUP, QUIZ_PADS, TILED } from "./arenas.ts";
 import { fill as fillBox, testField, type Field, type Spot, type Vec3, type WorldBox } from "./kit.ts";
 
 /** A block, from the arena's lowest corner. */
@@ -45,7 +45,6 @@ const STONE = "minecraft:smooth_stone";
 const GLASS = "minecraft:glass";
 const GOLD = "minecraft:gold_block";
 const ICE = "minecraft:ice";
-const LIGHT_BLUE_GLASS = "minecraft:light_blue_stained_glass";
 const WATER = "minecraft:water";
 const FENCE = "minecraft:oak_fence";
 const AIR = "minecraft:air";
@@ -420,7 +419,8 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
       fill([22, 0, 14], [27, 0, 21], "minecraft:lime_concrete"),
     ],
     spawns: row(4, [8, 1, 4, S], 4, 0),
-    regions: { [MARKUP.answers]: [1, 8, 15, 22].map((x): Cells => [[x, 0, 14], [x + 5, 0, 21]]) },
+    // Each pad its color's typed box (answers.red and so on), red, blue, yellow, green.
+    regions: Object.fromEntries(QUIZ_PADS.map((pad, i): [string, Cells[]] => [`${MARKUP.answers}.${pad.id}`, [[[1 + i * 7, 0, 14], [6 + i * 7, 0, 21]]]])),
   },
   countmobs: {
     size: [30, 12, 30],
@@ -576,12 +576,12 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     regions: { [MARKUP.floor]: [[[0, 4, 0], [23, 4, 23]]] },
     killY: 0,
   },
-  // One team's course: pads over the void (light blue glass and ice; the only blocks to stand on), pale moss checkpoints, an igloo with a white wool floor at the end.
+  // One team's course: pads over the void (ice and blue ice; the only blocks to stand on), pale moss rests, an igloo with a white wool floor at the end.
   parkour: {
     size: [20, 8, 60],
     fills: [
       fill([7, 1, 0], [12, 1, 5], ICE),
-      ...[8, 12, 16, 26, 30, 40, 44, 54].map((z, n) => fill([8, 1, z], [11, 1, z + 1], n % 2 === 0 ? LIGHT_BLUE_GLASS : ICE)),
+      ...[8, 12, 16, 26, 30, 40, 44, 54].map((z, n) => fill([8, 1, z], [11, 1, z + 1], n % 2 === 0 ? "minecraft:blue_ice" : ICE)),
       ...[20, 34, 48].map((z) => fill([8, 1, z], [11, 1, z + 3], "minecraft:pale_moss_block")),
       fill([8, 1, 56], [11, 1, 59], "minecraft:white_wool"),
       ...walls(8, 56, 11, 59, 2, 3, ICE),
@@ -592,7 +592,7 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
       [9, 2, 2, S],
       [10, 2, 2, S],
     ],
-    regions: { [MARKUP.checkpoints]: [20, 34, 48].map((z): Cells => [[8, 1, z], [11, 1, z + 3]]), [MARKUP.finish]: [[[8, 1, 56], [11, 3, 59]]] },
+    regions: { [MARKUP.finish]: [[[8, 1, 56], [11, 3, 59]]] },
     killY: -2,
   },
   // One maze both teams race through (the walkers blind), its walls too tall to see over.

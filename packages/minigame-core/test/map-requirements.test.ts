@@ -80,6 +80,15 @@ describe("mapRequirements", () => {
     expect(mapRequirements(map, { kind: "game", maxPlayers: 2, choices: { "points.chris": false } }).some((row) => row.field === "points")).toBe(false);
   });
 
+  it("makes a row for each of a region's types, keeping its size rules", () => {
+    const map = { regions: { answers: { label: "Pad", inside: "structure", types: [{ id: "red", name: "Red" }, { id: "blue", name: "Blue", count: 0 }] } } };
+    const rows = mapRequirements(map, { kind: "game", maxPlayers: 2 }).filter((row) => row.field === "regions");
+    expect(rows).toEqual([
+      { key: "regions.answers.red", label: "Pad (Red)", field: "regions", name: "answers.red", type: "red", typeName: "Red", min: 1, inside: "structure" },
+      { key: "regions.answers.blue", label: "Pad (Blue)", field: "regions", name: "answers.blue", type: "blue", typeName: "Blue", min: 0, inside: "structure" },
+    ]);
+  });
+
   it("treats per-team entries as one when the game has no teams", () => {
     expect(mapRequirements({ points: { flag: { perTeam: true } } }, { kind: "game", maxPlayers: 2 })[2]).toEqual({ key: "points.flag", label: "flag", field: "points", name: "flag", min: 1 });
   });

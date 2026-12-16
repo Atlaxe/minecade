@@ -10,6 +10,17 @@
 // markup names below) and by the test arenas (test-arenas.ts).
 import { ARENA_SLOT_FOOTPRINT, STRUCTURE_REGION, type ArenaConfig, type MapEntryRequirement, type MapRequirementsConfig, type MapSettingConfig } from "@minecade/minigame-core/config";
 
+/** Snowball Sniper's lane types (regions targets.<type>): which mobs slide across each. */
+export const SNOWBALL_LANES = { bigCube: "bigcube", blaze: "blaze", smallCube: "smallcube", any: "any" } as const;
+
+/** Quiz Floor's pads, in answer order: each its type (regions answers.<id>), its name, and how a question shows it. */
+export const QUIZ_PADS = [
+  { id: "red", name: "Red X", text: "§cRed X" },
+  { id: "blue", name: "Blue +", text: "§9Blue +" },
+  { id: "yellow", name: "Yellow circle", text: "§eYellow ●" },
+  { id: "green", name: "Green square", text: "§aGreen ■" },
+] as const;
+
 /** The markup the minigames read, by name. */
 export const MARKUP = {
   /** Hot Floor: where its tiles go (the box's lowest layer). Co-op Painters, Slither: the floor that gets painted. Anvil Rain, TNT Run, Spleef Duo: the floor. */
@@ -295,12 +306,11 @@ export const ARENAS: ArenaConfig[] = [
       playTime: playTime(60, 20, 120),
     },
   }),
+  // The TNT floors are found by block (every TNT block in the arena), never marked (the user, 2026-12-16).
   entry("tntrun", "TNT Run", {
     spawns: FOUR,
     killY: true,
-    regions: { [MARKUP.floor]: region("Floor (the TNT layers)") },
     settings: { delay: setting("Vanishes after", 4, 1, 20, TENTHS), playTime: playTime(90, 30, 180) },
-    adjustable: { [`regions.${MARKUP.floor}`]: { min: 1, max: 6 } },
   }),
   entry("eggdrop", "Egg Drop", {
     spawns: FOUR,
@@ -432,11 +442,22 @@ export const ARENAS: ArenaConfig[] = [
       ring: setting("Chests this far out", 1, 1, 4, BLOCKS),
     },
   }),
+  // Each lane's type says which mobs slide across it (the user, 2026-12-16); untyped lanes (older maps) go big near, small far.
   entry("snowball", "Snowball Sniper", {
     spawns: FOUR,
-    regions: { [MARKUP.targets]: region("Target lanes", 4) },
+    regions: {
+      [MARKUP.targets]: {
+        label: "Target lanes",
+        ...inside,
+        types: [
+          { id: SNOWBALL_LANES.bigCube, name: "Big magma cubes", count: 0 },
+          { id: SNOWBALL_LANES.blaze, name: "Blazes", count: 0 },
+          { id: SNOWBALL_LANES.smallCube, name: "Small magma cubes", count: 0 },
+          { id: SNOWBALL_LANES.any, name: "Any mob", count: 0 },
+        ],
+      },
+    },
     settings: { playTime: playTime(40, 20, 90, "Time"), targetSpeed: setting("Target speed", 4, 1, 15, SPEED) },
-    adjustable: { [`regions.${MARKUP.targets}`]: { min: 2, max: 8 } },
   }),
   entry("chickens", "Chicken Chase", {
     spawns: FOUR,
@@ -495,13 +516,15 @@ export const ARENAS: ArenaConfig[] = [
   }),
 
   // ---- Brains ------------------------------------------------------------------------------
+  // Each pad's color is its type (the user, 2026-12-16), so the game's colors match the map's.
   entry("quiz", "Quiz Floor", {
     spawns: FOUR,
-    regions: { [MARKUP.answers]: region("Answer pads", 4) },
+    regions: { [MARKUP.answers]: { label: "Answer pad", ...inside, types: QUIZ_PADS.map(({ id, name }) => ({ id, name })) } },
     settings: { answerTime: setting("First answer time", 8, 4, 30, SECONDS), questions: setting("Questions", 5, 3, 5) },
   }),
+  // Everyone watches through the Pen camera (its facing taken from the marker) the whole game: no spawns.
   entry("countmobs", "Count the Mobs", {
-    spawns: FOUR,
+    spawns: false,
     points: { [MARKUP.penCamera]: post("Pen camera"), [MARKUP.gates]: post("Gates", 2) },
     regions: { [MARKUP.pen]: region("Pen") },
     settings: {
@@ -578,28 +601,27 @@ export const ARENAS: ArenaConfig[] = [
       teamSpawns: { perTeam: 2 },
       points: { [MARKUP.wool]: { label: "Wool", perTeam: true } },
       regions: { [MARKUP.base]: { label: "Base", perTeam: true, ...inside } },
+      // Back after a tag in 3, 5, then 7 seconds (the user, 2026-12-16): no setting.
       settings: {
         playTime: playTime(60, 30, 120, "Time"),
         captures: setting("Captures to win", 1, 1, 3),
-        respawn: setting("Back after a tag", 2, 0, 10, SECONDS),
       },
     },
     { teams: true },
   ),
+  // The snow floors are found by block (every snow block in the arena), never marked.
   entry("spleef", "Spleef Duo", {
     spawns: FOUR,
     killY: true,
-    regions: { [MARKUP.floor]: region("Floor") },
     settings: { playTime: playTime(60, 30, 120, "Time"), knockback: knockback(15, 5, 40, "Snowball knockback") },
-    adjustable: { [`regions.${MARKUP.floor}`]: { min: 1, max: 3 } },
   }),
-  // Tiled: one team's course. Players stand only on light blue glass, ice and pale moss; the Finish is the igloo, its floor white wool.
+  // Tiled: one team's course. Players may land only on the course's blocks (ice, blue ice, ladders,
+  // slime, pale moss, white wool); landing on anything else is a fall back to the start. No checkpoints.
   entry("parkour", "Paired Parkour", {
     spawns: { min: 2, ...inside },
     killY: true,
-    regions: { [MARKUP.checkpoints]: region("Checkpoints", 3), [MARKUP.finish]: region("Finish (the igloo)") },
+    regions: { [MARKUP.finish]: region("Finish (the igloo)") },
     settings: { playTime: playTime(90, 30, 180, "Time") },
-    adjustable: { [`regions.${MARKUP.checkpoints}`]: { off: true, min: 1, max: 8 } },
   }),
   // One maze for both teams: team 1's walker spawn, then its rider's, then team 2's walker and rider.
   entry("carryrace", "Carry Race", {
@@ -615,9 +637,9 @@ export const ARENAS: ArenaConfig[] = [
       teamSpawns: { perTeam: 2 },
       points: { [MARKUP.cannon]: { label: "Cannon", perTeam: true }, [MARKUP.ammo]: { label: "Ammo", perTeam: true } },
       regions: { [MARKUP.target]: { label: "Target", perTeam: true, ...inside } },
+      // A team wins when the other's two have fallen in the water (the user, 2026-12-16): no hits to win.
       settings: {
         playTime: playTime(60, 30, 120, "Time"),
-        hitsToWin: setting("Hits to win", 3, 1, 10),
         reload: setting("Reload", 2, 0, 10, SECONDS),
       },
     },

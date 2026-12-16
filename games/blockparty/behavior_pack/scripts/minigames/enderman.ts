@@ -13,7 +13,7 @@
 // which lagged the game badly (the user, 2026-11-27). A few a second at most.
 import { MolangVariableMap } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { botFace, botSlip, everyTick, isPlayer, lookAngle, onPlan, placesByOut, spawnIn } from "./common.ts";
+import { botFace, botLook, botSlip, everyTick, isPlayer, lookAngle, onPlan, placesByOut, spawnIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -26,6 +26,9 @@ const RESTLESS_FIRST = 8;
 const RESTLESS_LAST = 2;
 /** How far out its particles start before they're drawn in. */
 const DRAW_FROM = 1.6;
+/** Ticks between a staring bot's small head moves, and the odds a tick it gives in once most have looked away (past half the shortest snap). */
+const BOT_FIDGET = 12;
+const BOT_FOLLOW = 0.04;
 
 export const ENDERMAN: MinigameDef = {
   id: "enderman",
@@ -86,7 +89,7 @@ export const ENDERMAN: MinigameDef = {
       const botAway = new Map(left.filter((who) => !who.player).map((who) => [who.key, play.random() < botSlip(play, BOT_LATE) ? snap + 5 : Math.floor(play.random() * snap * 0.95)]));
       for (const who of left) {
         const body = play.bodyOf(who);
-        if (body && !isPlayer(body)) botFace(body, head);
+        if (body && !isPlayer(body)) botLook(play, who, head);
       }
       play.notice(`Round ${round}: stare at it...`, 40);
       await scope.wait(30);
@@ -103,10 +106,12 @@ export const ENDERMAN: MinigameDef = {
           const body = play.bodyOf(who);
           if (!body) continue;
           if (!isPlayer(body)) {
-            if (tick >= (botAway.get(who.key) ?? snap)) {
+            // Like a player: its eyes wander a little on the Enderman, and it gets nervous once most of the others have looked away.
+            const nervous = tick > snapMin / 2 && away.length * 2 >= play.inPlay().length && play.random() < BOT_FOLLOW;
+            if (tick >= (botAway.get(who.key) ?? snap) || nervous) {
               botFace(body, { x: body.location.x * 2 - head.x, y: body.location.y, z: body.location.z * 2 - head.z });
               lookAway(who);
-            }
+            } else if (tick % BOT_FIDGET === 0) botLook(play, who, { x: head.x + (play.random() - 0.5) * 0.8, y: head.y + (play.random() - 0.5) * 0.6, z: head.z + (play.random() - 0.5) * 0.8 });
             continue;
           }
           if (!looking(who)) lookAway(who);

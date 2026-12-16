@@ -5,7 +5,8 @@
 // hiders win if any is still hidden at time, or when the guesses run out. Until the players pack can
 // swap a player's model (piece 22), a hider is invisible inside an animal of their kind that follows
 // them. The time left shows top left (the time to blend in, then the time to find them), and the
-// farmer sees their guesses left top right.
+// farmer sees their guesses left top right. The farmer is blind till the barn opens, and the herd
+// shies away from the disguised players, so they stand out a little.
 // Bots: hiders wander and stop like the animals. A bot farmer holds a hoe and hunts as a player would:
 // out of the barn and through the herd by the walkable way (common.ts, walkPath), up to an animal
 // (now and then, a hider's disguise: a hunch), a look over it, then a swing at it or on to another;
@@ -29,6 +30,9 @@ const ANIMALS = [
 const BOT_FINDS = 0.4;
 const BOT_LOOK = 30;
 const BOT_SURE = 0.75;
+/** Animals within this many blocks of a disguised player are nudged away from them, this hard, every half second. */
+const SHY_RANGE = 3;
+const SHY_PUSH = 0.25;
 /** What a bot farmer holds (a player farmer keeps their hand: a hoe would hit the animals harder). */
 const HOE = "minecraft:wooden_hoe";
 
@@ -143,11 +147,39 @@ export const BARNYARD: MinigameDef = {
         if (plan.still) botStop(play, who);
         else if (botStep(play, who, plan.to, BOT_WALK * 0.4, 0.4)) plan.still = true;
       }
-      // Animals out of the herd go back in.
-      if (tick % 20 === 0) for (const animal of animals) if (animal.isValid && !inside(herd, animal.location, 1)) animal.teleport(spotIn(herd, play.random, 1));
+      // Animals out of the herd step back in at its nearest edge (a random spot in it was a teleport across the map).
+      if (tick % 20 === 0) {
+        for (const animal of animals) {
+          if (!animal.isValid || inside(herd, animal.location, 1)) continue;
+          const { x, y, z } = animal.location;
+          const clamp = (value: number, lo: number, hi: number) => Math.min(hi + 0.5, Math.max(lo + 0.5, value));
+          animal.teleport({ x: clamp(x, herd.min.x, herd.max.x), y, z: clamp(z, herd.min.z, herd.max.z) });
+        }
+      }
+      // The herd shies away from a disguised player close by (the user: it helps the farmer).
+      if (tick % 10 === 0) {
+        const hidden = hiders.flatMap((who) => (found.has(who.key) ? [] : [play.bodyOf(who)?.location].filter((at): at is Vector3 => at !== undefined)));
+        for (const animal of animals) {
+          if (!animal.isValid) continue;
+          for (const at of hidden) {
+            const gap = flat(at, animal.location);
+            if (gap >= SHY_RANGE || gap < 0.01) continue;
+            try {
+              animal.applyImpulse({ x: ((animal.location.x - at.x) / gap) * SHY_PUSH, y: 0, z: ((animal.location.z - at.z) / gap) * SHY_PUSH });
+            } catch {
+              // gone
+            }
+          }
+        }
+      }
     };
-    // 1. Blend in: the farmer held in the barn.
+    // 1. Blend in: the farmer held in the barn, blind till it opens.
     play.freeze(farmer, hideTime);
+    try {
+      farmer.player?.addEffect("blindness", hideTime + 20, { showParticles: false });
+    } catch {
+      // gone
+    }
     play.notice(`${farmer.name} is the farmer. The rest: blend in with the herd!`, 60);
     await everyTick(play, hideTime, (tick) => {
       follow(tick);
@@ -164,6 +196,11 @@ export const BARNYARD: MinigameDef = {
       }
     }
     open = true;
+    try {
+      farmer.player?.removeEffect("blindness");
+    } catch {
+      // gone
+    }
     play.dimension.playSound(sfx("random.door_open"), { x: barn?.x ?? herd.min.x, y: barn?.y ?? herd.min.y, z: barn?.z ?? herd.min.z }, { volume: 1.2 });
     play.notice(`Find them! ${guesses} guesses.`, 40);
     play.score(farmer, `Guesses ${guesses}`);

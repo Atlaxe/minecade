@@ -7,7 +7,7 @@
 // nothing shows who's left (the user, 2026-11-27: nobody sees who's winning).
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/kitbrawl.json";
-import { botAim, botDrawing, botShoot, botStep, botWait, byWeight, everyTick, fellOut, floorOf, Hearts, item, nearestOf, onPlan, placesByOut, sideMap, wear, type Armor } from "./common.ts";
+import { botAim, botDrawing, botHold, botShoot, botStep, botWait, byWeight, everyTick, fellOut, floorOf, Hearts, item, nearestOf, onPlan, placesByOut, sideMap, wear, type Armor } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -27,9 +27,14 @@ const BOT_BOW_EVERY = 40;
 const BOW_FROM = 5;
 const BOW_TO = 18;
 
-/** A bot's hit with a kit's first item, in half hearts. */
+/** The kit's hand weapon: its first sword, axe, trident or mace, else its first item. */
+function weaponOf(kit: Kit): string | undefined {
+  return (kit.items.find((each) => /_sword$|_axe$|trident|mace/.test(each.id)) ?? kit.items[0])?.id;
+}
+
+/** A bot's hit with the kit's weapon, in half hearts. */
 function botDamage(kit: Kit): number {
-  const id = kit.items[0]?.id ?? "";
+  const id = weaponOf(kit) ?? "";
   if (id.includes("diamond")) return 7;
   if (id.includes("iron")) return 6;
   if (id.includes("stone")) return 5;
@@ -77,6 +82,8 @@ export const KIT_BRAWL: MinigameDef = {
     for (const who of everyone) {
       kit.items.forEach((each, slot) => play.give(who, item(each.id, { amount: each.amount, free: true }), slot));
       if (kit.armor) wear(who, kit.armor);
+      // A bot fights with the kit's weapon in hand, whatever its first item is.
+      if (!who.player) botHold(play, who, weaponOf(kit));
     }
     play.notice(`Kit: ${kit.name}`);
     for (const who of everyone) who.player?.playSound(sfx("note.pling"), { volume: 0.7, pitch: 1.2 });
@@ -96,7 +103,19 @@ export const KIT_BRAWL: MinigameDef = {
           continue;
         }
         if (who.player || botDrawing(who)) continue;
-        if (!hearts.botSwing(who, foesOf(who), botDamage(kit), (one) => out(one, "is out"))) {
+        const swungAt = nearestOf(play, body.location, foesOf(who), who);
+        if (hearts.botSwing(who, foesOf(who), botDamage(kit), (one) => out(one, "is out"))) {
+          // A bot's landed hit on a player sounds and sparks as a player's does (a bot hit gets them from Hearts).
+          if (swungAt?.who.player) {
+            const at = swungAt.body.location;
+            try {
+              play.dimension.playSound(sfx("game.player.attack.strong"), at);
+              play.dimension.spawnParticle("minecraft:critical_hit_emitter", { x: at.x, y: at.y + 1, z: at.z });
+            } catch {
+              // unloaded
+            }
+          }
+        } else {
           const foe = nearestOf(play, body.location, foesOf(who), who);
           if (!foe) continue;
           const left = arrows.get(who.key) ?? 0;

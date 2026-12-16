@@ -3,19 +3,37 @@
 // points and how often it turns up). Most points wins. A pickaxe that breaks only stone and the ores
 // (an Adventure player breaks only what it allows), with Haste to dig fast; nothing drops. Each player
 // sees their own points top right, the time left top left. With one Mines box everyone digs the
-// same cube. Bots tunnel toward the nearest ore of their mine, a block every so often.
+// same cube. The mines are plain stone from the moment the arena is laid, behind the loading screen
+// (the user, 2026-12-16: never the map's own blocks while the rules show); the ores go in at Go. Bots
+// tunnel toward the nearest ore of their mine, a block every so often.
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/mining.json";
 import { MARKUP } from "./arenas.ts";
 import { blockId, blocksOf, botArm, botFace, botLook, botStep, botWait, byWeight, everyTick, flat, item, onPlan, placesBy, setBlock } from "./common.ts";
-import { inOrder, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { fill, inOrder, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 export const ORES: readonly { id: string; points: number; weight: number }[] = file.ores;
 const STONE = "minecraft:stone";
 /** Ticks between a bot's blocks (a Medium bot's: botWait). */
 const BOT_DIG = 14;
+/** Fields whose mines are stone already (laid in spawns(), before the rules and countdown). */
+const stoned = new WeakSet<object>();
+
+/** Every mine of a field, plain stone (once a field). */
+function layStone(field: { regions(name: string): WorldBox[] }): void {
+  if (stoned.has(field)) return;
+  stoned.add(field);
+  const dimension = world.getDimension("overworld");
+  for (const mine of field.regions(MARKUP.mines)) {
+    try {
+      fill(dimension, mine.min, mine.max, STONE);
+    } catch {
+      // unloaded
+    }
+  }
+}
 
 export const MINING: MinigameDef = {
   id: "mining",
@@ -36,11 +54,15 @@ export const MINING: MinigameDef = {
     return field.regions(MARKUP.mines)[0] ? undefined : "its arena map has no Mines";
   },
   spawns(field, sides) {
+    // The runner asks for spawns right after laying the arena (minigame-runner.ts), the earliest a
+    // minigame hears of its field: the mines go stone here, before anyone sees them.
+    layStone(field);
     return inOrder(field.spawns, sides);
   },
   async play(play: Play): Promise<Outcome> {
     const { field, scope, dimension } = play;
     const everyone = play.sides.flat();
+    layStone(field);
     const mines = field.regions(MARKUP.mines);
     const mineOf = new Map<string, WorldBox>(everyone.map((who, i) => [who.key, mines[i] ?? mines[0]]));
     const total = play.setting("playTime") * 20;
@@ -51,9 +73,9 @@ export const MINING: MinigameDef = {
     // A punched or touched redstone ore lights up and becomes another block: it is the same ore (it could not be mined before).
     const lit = pointsOf.get("minecraft:redstone_ore");
     if (lit !== undefined) pointsOf.set("minecraft:lit_redstone_ore", lit);
-    // Fill every mine: stone, ores through it.
+    // The ores go in now (the mines are stone already).
     for (const mine of new Set(mineOf.values())) {
-      for (const at of blocksOf(mine)) setBlock(dimension, at, play.random() < share ? byWeight(ORES, play.random).id : STONE);
+      for (const at of blocksOf(mine)) if (play.random() < share) setBlock(dimension, at, byWeight(ORES, play.random).id);
     }
     const canBreak = [STONE, ...pointsOf.keys()];
     for (const who of everyone) {

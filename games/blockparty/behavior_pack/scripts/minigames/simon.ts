@@ -16,7 +16,7 @@
 // bot; the lobby's level moves both).
 import { ButtonState, InputButton, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
-import { blockId, botArm, botCrouch, botJump, botOdds, botSlip, botWait, everyTick, isPlayer, onPlan, pick, placesByOut } from "./common.ts";
+import { blockId, botArm, botCrouch, botJump, botLook, botOdds, botSlip, botWait, everyTick, isPlayer, onPlan, pick, placesByOut } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -56,6 +56,8 @@ const SPIN_TIME = 50;
 const BETWEEN = 20;
 /** How far a swing reaches a color. */
 const REACH = 6;
+/** The share of commands that call a color to hit. */
+const HIT_SHARE = 0.34;
 /** How often a bot does what Simon says, and does a command he didn't say (a Medium bot's: botOdds, botSlip). */
 const BOT_RIGHT = 0.85;
 const BOT_FOOLED = 0.15;
@@ -197,8 +199,9 @@ export const SIMON: MinigameDef = {
     let previous: Action | undefined;
     for (let n = 0; n < commands && !scope.disposed; n++) {
       if (everyone.length > 1 ? play.inPlay().length <= 1 : play.inPlay().length === 0) break;
-      const action = pick(
-        ACTIONS.filter((one) => one !== previous),
+      // A color to hit about a third of the time (the user saw none called), the other actions never twice running.
+      const action: Action = play.random() < HIT_SHARE ? "hit" : pick(
+        ACTIONS.filter((one) => one !== previous && one !== "hit"),
         play.random,
       );
       previous = action;
@@ -281,6 +284,23 @@ function watch(player: Player, record: Done, tick: number, simon: boolean): void
   }
 }
 
+/** The middle of the nearest block of a color (off or lit) within REACH of `from`, or undefined. */
+function nearestColor(play: Play, from: Vector3, color: number): Vector3 | undefined {
+  const ids = new Set<string>([COLORS[color].off, COLORS[color].on]);
+  let best: { at: Vector3; gap: number } | undefined;
+  for (let dx = -REACH; dx <= REACH; dx++) {
+    for (let dy = -2; dy <= 3; dy++) {
+      for (let dz = -REACH; dz <= REACH; dz++) {
+        const at = { x: Math.floor(from.x) + dx, y: Math.floor(from.y) + dy, z: Math.floor(from.z) + dz };
+        if (!ids.has(blockId(play.dimension, at))) continue;
+        const gap = Math.hypot(dx, dy, dz);
+        if (!best || gap < best.gap) best = { at: { x: at.x + 0.5, y: at.y + 0.5, z: at.z + 0.5 }, gap };
+      }
+    }
+  }
+  return best?.at;
+}
+
 /** Ticks a bot holds a crouch or a look up or down for, and spins over. */
 const ACT_HOLD = 14;
 const SPIN_TICKS = 10;
@@ -307,6 +327,9 @@ function botAct(play: Play, who: Who, body: Entity, record: Done, command: Comma
       const color = command.simon && play.random() > botOdds(play, 0.95) ? (command.color + 1) % COLORS.length : command.color;
       record.hit ??= color;
       record.hits.add(color);
+      // It looks at the nearest block of that color on its station first, as a player aims a hit.
+      const block = nearestColor(play, body.location, color);
+      if (block) botLook(play, who, block);
       botArm(play, who);
       return;
     }

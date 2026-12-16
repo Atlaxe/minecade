@@ -11,7 +11,7 @@ import { ButtonState, InputButton, world, type Vector3 } from "@minecraft/server
 import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { botJump, botOdds, botWait, everyTick, now, onPlan, sideMap, spawnIn } from "./common.ts";
-import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { markerView, type Field, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
 
 /** How much of the gap to its target the flag closes each tick (it slides). */
@@ -19,6 +19,17 @@ const SLIDE = 0.25;
 /** The gap between teammates on the rope, and from the flag to the first of each team. */
 const SPACING = 1.6;
 const FIRST = 3;
+
+/** The tug camera as a view: its marker's own facing (else looking at the rope's middle), or one from the side of the rope. */
+function tugView(field: Field): Required<Spot> | undefined {
+  const rope = field.regions(MARKUP.rope)[0];
+  if (!rope) return undefined;
+  const middle = { x: (rope.min.x + rope.max.x + 1) / 2, y: rope.min.y, z: (rope.min.z + rope.max.z + 1) / 2 };
+  const camera = field.points(MARKUP.tugCamera)[0];
+  if (camera) return markerView(camera, middle);
+  const alongX = rope.max.x - rope.min.x >= rope.max.z - rope.min.z;
+  return alongX ? { x: middle.x, y: middle.y + 6, z: middle.z - 14, yaw: 0, pitch: 15 } : { x: middle.x - 14, y: middle.y + 6, z: middle.z, yaw: -90, pitch: 15 };
+}
 
 export const TUG_OF_WAR: MinigameDef = {
   id: "tugofwar",
@@ -35,6 +46,8 @@ export const TUG_OF_WAR: MinigameDef = {
   problem(field) {
     return field.regions(MARKUP.rope)[0] ? undefined : "its arena map has no Rope";
   },
+  // The rules and countdown are watched through the tug camera too, as Count the Mobs does.
+  startView: tugView,
   spawns(field, sides) {
     return sides.map((count, side) => field.teamSpawns(PAINTER_TEAMS[side]?.id ?? "").slice(0, count));
   },
@@ -60,12 +73,12 @@ export const TUG_OF_WAR: MinigameDef = {
     const lastTug = new Map<string, number>();
     const marker = spawnIn(play, "blockparty:coin", pointAt(0), undefined, "");
     // Everyone on the rope, held there; the camera from the side.
-    const camera = field.points(MARKUP.tugCamera)[0];
-    const view = camera ?? (alongX ? { x: middle.x, y: middle.y + 6, z: middle.z - 14, yaw: 0, pitch: 15 } : { x: middle.x - 14, y: middle.y + 6, z: middle.z, yaw: -90, pitch: 15 });
+    const view = tugView(field);
     for (const who of sides.flat()) {
       play.freeze(who, total + 200);
       try {
-        setFree(who.player, { location: view, rotation: { x: view.pitch ?? 15, y: view.yaw ?? 0 } });
+        // The marker's own facing (the user: it didn't face the way the marker looks), else at the rope.
+        if (view) setFree(who.player, { location: { x: view.x, y: view.y, z: view.z }, rotation: { x: view.pitch, y: view.yaw } });
       } catch {
         // gone
       }

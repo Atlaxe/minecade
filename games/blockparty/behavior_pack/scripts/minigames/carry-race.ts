@@ -16,6 +16,8 @@ import { middleOf, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 const CALLS = ["Left", "Right", "Straight", "Back"] as const;
+/** Each call's item, in CALLS' order: vanilla items whose use reaches the script (the call is the item's name). */
+const CALL_ITEMS = ["minecraft:clock", "minecraft:lodestone_compass", "minecraft:compass", "minecraft:recovery_compass"] as const;
 /** How high over the walker's feet the rider is kept. */
 const RIDE = 1.67;
 /** Ticks between a bot rider's calls (a Medium bot's: botWait). */
@@ -103,7 +105,7 @@ export const CARRY_RACE: MinigameDef = {
       }),
     );
     const doubts = new Map<string, Doubt>();
-    for (const rider of riders) if (rider) CALLS.forEach((call, slot) => play.give(rider, item("minecraft:carrot_on_a_stick", { name: call }), slot));
+    for (const rider of riders) if (rider) CALLS.forEach((call, slot) => play.give(rider, item(CALL_ITEMS[slot], { name: call }), slot));
     const call = (s: number, word: string) => {
       const walker = walkers[s];
       play.tell(walker, `${word}!`, 30);

@@ -2,9 +2,9 @@
 // Walk into the other team's wool to take it and bring it to your own base. Everyone has a stone
 // sword and their team's leather armor, and the teams fight for real all game long, so defenders can
 // be taken down too (the user, 2026-11-27). Someone who goes down drops any wool they carry (it goes
-// back to its base) and is back at their own base a moment later (Back after going down), whole,
-// held there meanwhile and not to be hit. First to the captures wins; at time, more captures wins,
-// else a draw. The time shows top left; with more than one capture to win, each player sees their own
+// back to its base) and waits at their own spawn, held there, blinded and not to be hit: 3 seconds
+// the first time, 5 the second, 7 every time after (the user, 2026-12-16). Only a capture ends it,
+// never a team all down: first to the captures wins; at time, more captures wins, else a draw. The time shows top left; with more than one capture to win, each player sees their own
 // team's captures top right, never the other's. The carrier has the wool in their hotbar (a bot holds
 // it) and a trail over their head shows who has it. Bots hit with the sword's damage at a player's
 // pace, never at once: on each team the first bot raids (goes for the wool, fights back when hit,
@@ -42,6 +42,8 @@ const GRUDGE_RANGE = 7;
 const CHASE = 10;
 /** Ticks between the carrier's trail puffs. */
 const TRAIL = 4;
+/** Seconds a player waits to come back after each time down: the first, the second, then every time after. */
+const BACK_AFTER = [3, 5, 7];
 
 export const WOOL_GAME: MinigameDef = {
   id: "wool",
@@ -80,7 +82,8 @@ export const WOOL_GAME: MinigameDef = {
     const sideOf = sideMap(sides);
     const total = play.setting("playTime") * 20;
     const needed = play.setting("captures");
-    const respawn = Math.max(1, play.setting("respawn") * 20);
+    /** How many times each player has gone down, by key. */
+    const downs = new Map<string, number>();
     const floorY = floorOf(spawns[0], field);
     const captures = [0, 0];
     /** Who carries each team's wool (by the wool's team), if anyone. */
@@ -129,13 +132,27 @@ export const WOOL_GAME: MinigameDef = {
       resting.add(who.key);
       grudges.delete(who.key);
       patrols.delete(who.key);
-      play.tell(who, "Down! Back at your base in a moment.", respawn + 10);
+      const times = downs.get(who.key) ?? 0;
+      downs.set(who.key, times + 1);
+      const seconds = BACK_AFTER[Math.min(times, BACK_AFTER.length - 1)];
+      const respawn = seconds * 20;
+      play.tell(who, `Down! Back in ${seconds} s.`, respawn + 10);
       moveTo(who, play.bodyOf(who), startOf(who));
       play.freeze(who, respawn);
+      try {
+        who.player?.addEffect("blindness", respawn + 10, { showParticles: false });
+      } catch {
+        // gone
+      }
       hearts.heal(who);
       scope.timeout(() => {
         resting.delete(who.key);
         hearts.heal(who);
+        try {
+          who.player?.removeEffect("blindness");
+        } catch {
+          // gone
+        }
       }, respawn);
     };
     const hearts = new Hearts(play, down);

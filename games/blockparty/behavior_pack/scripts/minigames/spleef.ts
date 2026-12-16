@@ -10,7 +10,7 @@
 import { EntityComponentTypes, ItemStack, world } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, blocksOf, botAim, botArm, botFace, botLook, botStep, botWait, everyTick, fellOut, floorOf, isPlayer, item, nearestOf, onPlan, placesByOut, setBlock, sideMap, throwFrom } from "./common.ts";
+import { BOT_WALK, blockId, blocksOf, botAim, botArm, botFace, botLook, botStep, botWait, everyTick, fellOut, findBlocks, floorOf, isPlayer, item, nearestOf, onPlan, placesByOut, setBlock, sideMap, throwFrom } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -37,22 +37,20 @@ export const SPLEEF: MinigameDef = {
     },
   ],
   ...onPlan("spleef"),
-  problem(field) {
-    return field.regions(MARKUP.floor)[0] ? undefined : "its arena map has no Floor box";
-  },
   spawns(field, sides) {
     return inOrder(field.spawns, sides);
   },
   async play(play: Play): Promise<Outcome> {
     const { field, scope, dimension, sides } = play;
-    const floors = field.regions(MARKUP.floor);
+    // The map's snow, found by block (no marked floor: the user, 2026-12-16); a test arena's Floor boxes are laid with it.
+    const found = findBlocks(play, [SNOW]);
+    const snow = found.length > 0 ? found : field.regions(MARKUP.floor).flatMap((box) => blocksOf({ min: box.min, max: { ...box.max, y: box.min.y } }));
     const everyone = sides.flat();
     const sideOf = sideMap(sides);
     const total = play.setting("playTime") * 20;
     const strength = play.setting("knockback") / 10;
-    const floorY = Math.min(...floors.map((box) => box.min.y), floorOf(field.spawns, field));
-    const snow = floors.flatMap((box) => blocksOf({ min: box.min, max: { ...box.max, y: box.min.y } }));
-    for (const at of snow) setBlock(dimension, at, SNOW);
+    const floorY = Math.min(...snow.map((at) => at.y), floorOf(field.spawns, field));
+    if (found.length === 0) for (const at of snow) setBlock(dimension, at, SNOW);
     for (const who of everyone) play.give(who, item("minecraft:diamond_shovel", { canDestroy: [SNOW] }), 0);
     play.hits("push", 1);
     // Teams: who's with whom.

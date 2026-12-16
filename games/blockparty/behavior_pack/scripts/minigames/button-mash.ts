@@ -23,6 +23,8 @@ const CLICKS = new Set<string>([EntitySwingSource.Attack, EntitySwingSource.Mine
 /** The launch camera: how far out in front of the player, how often it moves on, and its ease each move. */
 const CAMERA_AWAY = 6;
 const CAMERA_EVERY = 2;
+/** Ticks between time's up and the first launch. */
+const PAUSE = 40;
 
 export const BUTTON_MASH: MinigameDef = {
   id: "buttonmash",
@@ -93,6 +95,8 @@ export const BUTTON_MASH: MinigameDef = {
     });
     mashing = false;
     play.clock(undefined);
+    // A couple of seconds after time's up before the launches (the user).
+    await scope.wait(PAUSE);
     dimension.playSound(sfx("random.explode"), { x: field.min.x + field.size[0] / 2, y: field.min.y + 2, z: field.min.z + field.size[2] / 2 }, { volume: 3 });
     const places = placesBy(everyone.map((who) => who.key), (key) => hits.get(key) ?? 0);
     // The launches, last place first: each blasts up, higher for more hits, the camera rising with them.
@@ -152,8 +156,14 @@ export const BUTTON_MASH: MinigameDef = {
           // gone
         }
       });
-      // Put back before they land.
-      moveTo(who, body, { ...back, yaw: undefined });
+      // Out of sight, then onto the podium spot for their place (else back where they stood) before they land, so the next launch doesn't show them moving.
+      try {
+        body.addEffect("invisibility", 20 * 60, { showParticles: false });
+      } catch {
+        // gone
+      }
+      const podium = field.points(MARKUP.podium)[places.findIndex((group) => group.includes(key))];
+      moveTo(who, body, podium ?? { ...back, yaw: undefined });
     }
     return { places };
   },

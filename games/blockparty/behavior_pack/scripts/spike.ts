@@ -725,8 +725,8 @@ export class BlockPartySpike extends Minigame<Config> {
   }
 
   /** The Tests menu (/blockparty:tests, main.ts; the compass in the bar too), or the test `word` names straight away (/tests playeranimations). */
-  openTests(player: Player, word?: string, minigame?: string): void {
-    void this.menu(player, word, minigame);
+  openTests(player: Player, word?: string, minigame?: string, side?: string): void {
+    void this.menu(player, word, minigame, side);
   }
 
   /**
@@ -1405,8 +1405,8 @@ export class BlockPartySpike extends Minigame<Config> {
       // The board's held item leaves the hotbar while vanilla's shows (keepStandingsItems puts it back after).
       if (hotbar) takeStandingsItems(player);
     }
-    // Vanilla's hearts and armor too, while a minigame with real damage plays.
-    const hearts = hotbar && this.runner.realDamage;
+    // Vanilla's hearts and armor too, in every minigame (the user), and never on the board.
+    const hearts = hotbar;
     if (tests.hearts !== hearts) {
       tests.hearts = hearts;
       try {
@@ -1709,12 +1709,12 @@ export class BlockPartySpike extends Minigame<Config> {
   // ---- The menu ---------------------------------------------------------------------------
 
   /** The Tests menu, or with `word` (tests-menu.ts, /tests <word>) that test straight away. */
-  private async menu(player: Player, word?: string, minigame?: string): Promise<void> {
+  private async menu(player: Player, word?: string, minigame?: string, side?: string): Promise<void> {
     const tests: Record<TestWord, [string, () => void | Promise<void>]> = {
       getstar: ["Get star (on your roll)", () => this.getStar(player)],
       gotospace: ["Go to a space (on your roll)", () => this.goToSpace(player)],
       skiptoround: ["Skip to a round", () => this.skipForm(player)],
-      playminigame: ["Play a minigame now", () => this.minigameForm(player, minigame)],
+      playminigame: ["Play a minigame now", () => this.minigameForm(player, minigame, side)],
       endtie: ["End-of-game tie", () => this.endTieForm(player)],
       piecesettings: ["Piece settings", () => this.settingsForm(player)],
       camerashots: ["Camera shots", () => this.shotsMenu(player)],
@@ -1844,7 +1844,7 @@ export class BlockPartySpike extends Minigame<Config> {
   }
 
   /** Play a minigame now (the user asked): any minigame in any of its formats, next, then the turns go on. */
-  private async minigameForm(player: Player, id?: string): Promise<void> {
+  private async minigameForm(player: Player, id?: string, side?: string): Promise<void> {
     if (!this.loop.active) return this.tell(player, "Play a minigame works once the board game is on.");
     const formatName: Record<Format, string> = { ffa: "free for all", battle: "Battle", "2v2": "2 vs 2", "1v3": "1 vs 3", duel: "duel" };
     // The minigame, then its format when it has more than one.
@@ -1868,7 +1868,9 @@ export class BlockPartySpike extends Minigame<Config> {
     }
     const entry = { def, format, label: `${def.name}: ${formatName[format]}` };
     if (!fits(entry.format, this.loop.seated)) return this.tell(player, `${entry.label} doesn't fit ${this.loop.seated} players.`);
-    this.loop.testJump({ kind: "minigame", format: entry.format, def: entry.def });
+    // /tests playminigame <id> 1 or 3: in a 1v3, the asker plays the solo (1) or one of the trio (3).
+    const solo = entry.format === "1v3" && (side === "1" || side === "3") ? { key: player.name.toLowerCase(), alone: side === "1" } : undefined;
+    this.loop.testJump({ kind: "minigame", format: entry.format, def: entry.def, ...(solo ? { solo } : {}) });
     this.callOffRoll(player);
     this.tell(player, `${entry.label} comes once the turn going on ends (a roll you were waiting on is played again after).`);
   }

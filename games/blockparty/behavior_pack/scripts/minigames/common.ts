@@ -9,7 +9,7 @@
 // throwFrom swings the bot's arm, a bot holds what a minigame gives it and wears what wear() puts on,
 // and botArm (a chest opened, a button pressed, a block placed or broken), botCrouch, botLook,
 // botHold and botShoot (a bow drawn, then let go) show the rest.
-import { BlockPermutation, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, canJump, hitSound, setGroundTest, setPose, stepBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
 import { WRONG } from "../feelings.ts";
@@ -570,26 +570,8 @@ export function botBrawl(play: Play, who: Who, foes: readonly Who[], strength: n
  * True once it's there.
  */
 export function botRun(play: Play, who: Who, target: Vector3, speed = BOT_WALK, near = 0.5): boolean {
-  const body = play.bodyOf(who);
-  if (!body || isPlayer(body) || play.pushed(who)) return false;
-  const at = body.location;
-  const dx = target.x - at.x;
-  const dz = target.z - at.z;
-  const gap = Math.hypot(dx, dz);
-  if (gap <= near) {
-    stepBot(body, 0, 0);
-    return true;
-  }
-  let hopping = false;
-  if (grounded(body)) {
-    const ahead = { x: at.x + (dx / gap) * 0.9, y: at.y, z: at.z + (dz / gap) * 0.9 };
-    const below = blockId(play.dimension, { x: ahead.x, y: at.y - 0.5, z: ahead.z });
-    const front = blockId(play.dimension, { x: ahead.x, y: at.y + 0.5, z: ahead.z });
-    hopping = below === "minecraft:air" || (front !== "minecraft:air" && front !== "" && !front.includes("ladder"));
-  }
-  const step = Math.min(botPace(play, speed), gap);
-  stepBot(body, (dx / gap) * step, (dz / gap) * step, hopping ? 1 : 0);
-  return false;
+  // The old straight run hopped at anything ahead (bots stuck on hills, floating over them); routes go round and up.
+  return botChase(play, who, target, speed, near);
 }
 
 /** Blocks with no ground to stand on and nothing to bump into: liquids, plants, rails, torches, signs, ladders. */
@@ -618,8 +600,9 @@ export function standing(body: Entity): boolean {
   try {
     if (isPlayer(body)) return body.isOnGround;
     if (body.getVelocity().y > 0.01) return false;
-    if (body.isOnGround) return true;
     const { x, y, z } = body.location;
+    // isOnGround can stay set after the block under a bot is gone (it walked on air): it counts only with a block close under a foot.
+    if (body.isOnGround) return FEET.some(([ox, oz]) => [0.2, 0.6].some((down) => !["", "minecraft:air"].includes(blockId(body.dimension, { x: x + ox, y: y - down, z: z + oz }))));
     if (y - Math.floor(y) > 0.06) return false;
     return FEET.some(([ox, oz]) => !walkThrough(blockId(body.dimension, { x: x + ox, y: y - 0.06, z: z + oz })));
   } catch {
@@ -997,6 +980,56 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
   if (!route.stops.length) routes.delete(body.id);
   else if (stop !== route.stops[0]) route.stamp = tick;
   return false;
+}
+
+/** Every block of these types in a box (the whole arena by default), found at once: the map's own blocks, not a marked region. */
+export function findBlocks(play: Play, typeIds: readonly string[], box?: WorldBox): Vector3[] {
+  const within = box ?? { min: play.field.min, max: { x: play.field.min.x + play.field.size[0] - 1, y: play.field.min.y + play.field.size[1] - 1, z: play.field.min.z + play.field.size[2] - 1 } };
+  try {
+    return [...play.dimension.getBlocks(new BlockVolume(within.min, within.max), { includeTypes: [...typeIds] }, false).getBlockLocationIterator()];
+  } catch {
+    return [];
+  }
+}
+
+/** Whether a block (by id) is ground a bot may stand on: solid, and not a barrier, fence or wall (the edges nobody climbs). */
+function standable(id: string): boolean {
+  return !walkThrough(id) && !/fence|_wall$|border_block|barrier/.test(id);
+}
+
+/**
+ * Where feet stand on a column (x, z), from `top` down to `bottom`: on the highest standable block
+ * with two free blocks over it (no liquid). Undefined when there's none.
+ */
+export function groundAt(dimension: Dimension, x: number, z: number, bottom: number, top: number): number | undefined {
+  for (let y = Math.floor(top); y >= Math.floor(bottom); y--) {
+    if (!standable(blockId(dimension, { x, y, z }))) continue;
+    const over = blockId(dimension, { x, y: y + 1, z });
+    if (walkThrough(over) && !LIQUID.test(over) && walkThrough(blockId(dimension, { x, y: y + 2, z }))) return y + 1;
+  }
+  return undefined;
+}
+
+/**
+ * The highest ground within `radius` blocks of `from` (columns, from `up` blocks over its feet to
+ * `down` under them), the nearest of equals: a hill's top, the next ledge up. A spot standing on it.
+ */
+export function highestGround(dimension: Dimension, from: Vector3, radius: number, up = 6, down = 2, within?: WorldBox): Vector3 | undefined {
+  const feet = Math.floor(from.y);
+  let best: { at: Vector3; y: number; gap: number } | undefined;
+  for (let dx = -radius; dx <= radius; dx++) {
+    for (let dz = -radius; dz <= radius; dz++) {
+      const gap = Math.hypot(dx, dz);
+      if (gap > radius) continue;
+      const x = Math.floor(from.x) + dx;
+      const z = Math.floor(from.z) + dz;
+      if (within && (x < within.min.x || x > within.max.x || z < within.min.z || z > within.max.z)) continue;
+      const y = groundAt(dimension, x, z, feet - down - 1, feet + up - 1);
+      if (y === undefined) continue;
+      if (!best || y > best.y || (y === best.y && gap < best.gap)) best = { at: { x: x + 0.5, y, z: z + 0.5 }, y, gap };
+    }
+  }
+  return best?.at;
 }
 
 /** A hand item's hit on a bot, in half hearts (a bot's hearts are the script's: bots take no vanilla hits). */

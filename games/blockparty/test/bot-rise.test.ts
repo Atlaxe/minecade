@@ -43,6 +43,14 @@ describe("a bot's rise", () => {
     bot.applyImpulse({ y: 0.4 });
     for (let tick = 0; tick < 20; tick++) (system as unknown as { currentTick: number }).currentTick++;
     stepBot(bot as never, 0, 0);
-    expect(bot.getVelocity().y).toBe(0);
+    expect(bot.getVelocity().y).toBeLessThanOrEqual(0);
+  });
+
+  it("falls with nothing under it, even with no fall speed read back (the block under it was broken)", () => {
+    setGroundTest(() => false);
+    const bot = body("walker");
+    for (let tick = 0; tick < 20; tick++) (system as unknown as { currentTick: number }).currentTick++;
+    stepBot(bot as never, 0.1, 0);
+    expect(bot.getVelocity().y).toBeLessThan(0);
   });
 });

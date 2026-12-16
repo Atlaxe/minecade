@@ -1,7 +1,7 @@
 // Hook the Mob (FFA, and 2v2 by its teams; docs/plans/block-party-minigames.md): mobs wander the pool
 // in the middle; each player stands at the edge of their own pit. Cast your fishing rod, hook a mob,
-// and reel it in: it flies up in an arc toward you, over your head and down behind you (the user,
-// 2026-11-27: a reel pulls the mob your way), so stand with your pit at your back. Land it in your pit
+// and reel it in: it flies up in an arc into your own pit (the user, 2026-12-16: toward your pit, not
+// you); a creeper flies into the pit nearest you, so reel one in beside someone else's. Land it in a pit
 // to score (chickens 1, pigs 2, sheep 2, cows 3). A mob in a pit stays there and keeps scoring for
 // that pit, until anyone hooks it out of it and reels it into their own (players stand on platforms, and
 // reach other pits' mobs from them). The pool is refilled as mobs leave it. A creeper in a pit blows, and
@@ -32,6 +32,8 @@ const FLIGHT = 24;
 const ARC = 5;
 /** How far past the reeler a mob comes down (blocks): into a pit a stride deep behind them. */
 const PAST = 3;
+/** A mob in a pit is held still (no wandering out): slowness this strong. */
+const HELD = 255;
 /** Ticks between a bot's throws (a Medium bot's: botWait). */
 const BOT_EVERY = 70;
 /** Longest a bot spends on its way to another pit with a creeper before it gives up. */
@@ -55,6 +57,12 @@ function pastYou(you: Vector3, mob: Vector3, past = PAST): Vector3 {
   return { x: you.x + (dx / length) * past, y: you.y, z: you.z + (dz / length) * past };
 }
 
+/** The spot inside a box nearest `at` (a little in from its sides). */
+function clampInto(box: WorldBox, at: Vector3): Vector3 {
+  const clamp = (value: number, lo: number, hi: number) => Math.min(hi + 0.7, Math.max(lo + 0.3, value));
+  return { x: clamp(at.x, box.min.x, box.max.x), y: Math.max(at.y, box.min.y + 1), z: clamp(at.z, box.min.z, box.max.z) };
+}
+
 /** Where to stand to reel a mob from the pool into a pit: PAST blocks from the pit's middle toward the pool's. */
 function reelSpot(pit: WorldBox, pool: WorldBox): Vector3 {
   const middle = middleOf(pit);
@@ -69,13 +77,13 @@ export const HOOK_MOB: MinigameDef = {
   id: "hookmob",
   name: "Hook the Mob",
   kind: "ffa",
-  rules: "Hook a mob with your rod and reel it in over your head into your pit. Creepers cost the pit they land in.",
+  rules: "Hook a mob with your rod and reel it into your pit. Creepers cost the pit they land in.",
   tutorial: [
     {
-      objective: "Cast your rod at a mob, then reel it in: it flies over your head and lands behind you. Stand with your pit at your back to score; reel a creeper in at someone else's pit to cost them.",
+      objective: "Cast your rod at a mob, then reel it in: it flies into your pit to score. A creeper flies into the pit nearest you, so reel one in beside someone else's pit to cost them.",
       controls: [
         { input: "use", what: "Cast, then reel in" },
-        { input: "move", what: "Stand with a pit behind you" },
+        { input: "move", what: "Get a mob in reach" },
       ],
     },
   ],
@@ -133,6 +141,22 @@ export const HOOK_MOB: MinigameDef = {
     };
     for (let i = 0; i < most; i++) spawnMob();
     for (const who of everyone) play.give(who, item("minecraft:fishing_rod"), 0);
+    /** Holds a pit's mob still, or lets it move again. */
+    const setHeld = (mob: Mob, held: boolean) => {
+      try {
+        if (held) mob.entity.addEffect("slowness", total + 200, { amplifier: HELD, showParticles: false });
+        else mob.entity.removeEffect("slowness");
+      } catch {
+        // gone
+      }
+    };
+    /** Where a reeled mob comes down: in the reeler's own pit; a creeper in the pit nearest the reeler (raid someone else's). */
+    const pitLanding = (mob: Mob, by: Who, from: Vector3): Vector3 => {
+      const own = pits[pitOf.get(by.key) ?? -1];
+      const nearest = [...pits].sort((a, b) => flat(middleOf(a), from) - flat(middleOf(b), from))[0];
+      const pit = mob.type === CREEPER ? nearest : (own ?? nearest);
+      return pit ? spotIn(pit, play.random, 1) : pastYou(from, mob.entity.location);
+    };
     const throwMob = (mob: Mob, by: Who, to: Vector3) => {
       if (mob.flying || !mob.entity.isValid) return;
       mob.flying = { from: { ...mob.entity.location }, to, t: 0, by };
@@ -142,6 +166,7 @@ export const HOOK_MOB: MinigameDef = {
         recount();
       }
       for (const [key, one] of hooked) if (one === mob) hooked.delete(key);
+      setHeld(mob, false);
       // A creeper lights up and swells as it flies.
       if (mob.type === CREEPER) {
         try {
@@ -163,7 +188,7 @@ export const HOOK_MOB: MinigameDef = {
         play.tell(who, "Hooked! Use again to reel it in.", 40);
       }
     });
-    // Reeled in: toward the reeler, over their head and down PAST blocks behind them.
+    // Reeled in: into the reeler's pit (pitLanding).
     scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
       if (itemStack.typeId !== "minecraft:fishing_rod") return;
       const who = everyone.find((one) => one.player?.id === source.id);
@@ -174,7 +199,7 @@ export const HOOK_MOB: MinigameDef = {
         play.tell(who, "Too far away: it got loose.", 40);
         return;
       }
-      throwMob(mob, who, pastYou(source.location, mob.entity.location));
+      throwMob(mob, who, pitLanding(mob, who, source.location));
     });
     const land = (mob: Mob) => {
       const at = mob.entity.location;
@@ -213,6 +238,7 @@ export const HOOK_MOB: MinigameDef = {
         } catch {
           // gone
         }
+        setHeld(mob, true);
       }
       recount();
       refill();
@@ -250,11 +276,12 @@ export const HOOK_MOB: MinigameDef = {
             mob.flying = undefined;
             land(mob);
           }
-        } else if (tick % 10 === 0) {
-          // Mobs stay where they are: in the pool, or in their pit.
-          const home = mob.pit === undefined ? pool : pits[mob.pit];
-          if (!inside(home, mob.entity.location, 1)) mob.entity.teleport(spotIn(home, play.random, 1));
-        }
+        } else if (mob.pit !== undefined) {
+          // A mob in a pit never gets out of it, not even a step: put back at the pit's nearest inside spot.
+          const at = mob.entity.location;
+          const box = pits[mob.pit];
+          if (at.x < box.min.x || at.x > box.max.x + 1 || at.z < box.min.z || at.z > box.max.z + 1) mob.entity.teleport(clampInto(box, at));
+        } else if (tick % 10 === 0 && !inside(pool, mob.entity.location, 1)) mob.entity.teleport(spotIn(pool, play.random, 1));
       }
       // Bots: the nearest good mob into their own pit, reeled the way a player does it; now and then a
       // walk to the leading pit (another side's) to reel a creeper in there, and a walk back.
@@ -266,7 +293,7 @@ export const HOOK_MOB: MinigameDef = {
         const reel = (mob: Mob) => {
           botLook(play, who, mob.entity.location);
           botArm(play, who);
-          throwMob(mob, who, pastYou(body.location, mob.entity.location));
+          throwMob(mob, who, pitLanding(mob, who, body.location));
         };
         const raid = raids.get(who.key);
         if (raid) {
@@ -307,7 +334,7 @@ export const HOOK_MOB: MinigameDef = {
           // A miss: reeled a little to the side, so it comes down beside the pit.
           botLook(play, who, good.entity.location);
           botArm(play, who);
-          const landing = pastYou(body.location, good.entity.location);
+          const landing = pitLanding(good, who, body.location);
           const side = play.random() < 0.5 ? 1 : -1;
           const dx = landing.x - body.location.x;
           const dz = landing.z - body.location.z;

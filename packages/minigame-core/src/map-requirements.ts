@@ -14,7 +14,7 @@ export interface MapRequirement {
   /** The point or region key (with ".<team>" for one team's), or the team id for team spawns. */
   name?: string;
   team?: string;
-  /** Points only: the type's id and name, for a point with types ("chris.pregame", "Chris (Pre-game)"). */
+  /** Points and regions: the type's id and name, for an entry with types ("chris.pregame", "Chris (Pre-game)"; "answers.red"). */
   type?: string;
   typeName?: string;
   /** Entries needed; for the spectator and queue spawns, bounds, killY and a build limit side, 1 means "set". */
@@ -159,10 +159,10 @@ export function mapRequirements(map: MapRequirementsConfig | undefined, options:
               ...(entry.maxHeight !== undefined ? { maxHeight: entry.maxHeight } : {}),
             }
           : {};
-      if (field === "points" && entry.types && entry.types.length > 0) {
+      if (entry.types && entry.types.length > 0) {
         for (const type of entry.types) {
           const key = teamKey(name, type.id);
-          list.push({ key: `${field}.${key}`, label: `${label} (${type.name})`, field, name: key, type: type.id, typeName: type.name, min: type.count ?? 1, ...marker });
+          list.push({ key: `${field}.${key}`, label: `${label} (${type.name})`, field, name: key, type: type.id, typeName: type.name, min: type.count ?? 1, ...marker, ...size });
         }
       } else if (entry.perTeam && teams.length > 0) {
         for (const team of teams) {

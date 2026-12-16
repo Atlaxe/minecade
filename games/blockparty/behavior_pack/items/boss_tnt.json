@@ -1,0 +1,28 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:item": {
+    "description": {
+      "identifier": "blockparty:boss_tnt",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:block_placer": {
+        "block": "minecraft:tnt",
+        "use_on": [
+          "minecraft:tnt"
+        ]
+      },
+      "minecraft:display_name": {
+        "value": "TNT"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:use_modifiers": {
+        "use_duration": 3600,
+        "movement_modifier": 1
+      },
+      "minecraft:can_destroy_in_creative": false
+    }
+  }
+}

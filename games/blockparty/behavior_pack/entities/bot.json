@@ -43,7 +43,12 @@
     "component_groups": {
       "blockparty:floating": {
         "minecraft:physics": {
-          "has_gravity": false
+          "has_gravity": false,
+          "has_collision": false
+        },
+        "minecraft:collision_box": {
+          "width": 0.01,
+          "height": 0.01
         }
       },
       "blockparty:scale_50": {

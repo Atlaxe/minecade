@@ -4,11 +4,13 @@
 // bridge and fight; real damage, and a fall (Kill Y) is out. Last one standing wins; at time the
 // rest place by hearts left. Plays in Survival, so everything places and breaks; what's spawned or
 // dropped in the arena goes with it. The time shows top left; nothing shows who's left (the user,
-// 2026-11-27). Bots bridge toward the nearest player and hit in reach.
-import { EntityComponentTypes, GameMode, ItemStack, ItemTypes, type Vector3 } from "@minecraft/server";
+// 2026-11-27). Only vanilla items (minecraft: ids), never Minecade's own blocks (the user, 2026-12-16).
+// Bots get the same random items: they bridge toward the nearest player with the blocks they got,
+// throw what throws, fight with a weapon they got, and hit in reach.
+import { BlockTypes, EntityComponentTypes, GameMode, ItemStack, ItemTypes, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/towers.json";
-import { BOT_WALK, blockId, botArm, botCrouch, botLook, botStep, botWait, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock } from "./common.ts";
+import { BOT_WALK, blockId, botArm, botCrouch, botHold, botLook, botStep, botWait, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock, throwFrom, walkThrough } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -19,11 +21,21 @@ let pool: string[] | undefined;
 function itemPool(): string[] {
   pool ??= ItemTypes.getAll()
     .map((type) => type.id)
-    .filter((id) => !TOWER_BLACKLIST.some((word) => id.includes(word)));
+    .filter((id) => id.startsWith("minecraft:") && !id.includes(".") && !TOWER_BLACKLIST.some((word) => id.includes(word)));
   return pool;
 }
-/** Ticks between a bot's bridge blocks (a Medium bot's: botWait). */
+/** Ticks between a bot's bridge blocks, and its throws (each a Medium bot's: botWait). */
 const BOT_BRIDGE = 16;
+const BOT_THROW = 30;
+/** Items a bot throws at a foe, as the projectile each makes. */
+const THROWN: Readonly<Record<string, string>> = { "minecraft:snowball": "minecraft:snowball", "minecraft:egg": "minecraft:egg", "minecraft:splash_potion": "minecraft:splash_potion", "minecraft:wind_charge": "minecraft:wind_charge_projectile" };
+/** Blocks a bot won't bridge with: they fall, are thin, or open something. */
+const NOT_BRIDGE = /sand|gravel|powder|anvil|slab|door|bed$|sign|carpet|plate|button|banner|head|skull|pot$|candle|torch|rail|chest|stairs|fence|wall|pane|bars|leaves|scaffolding|ladder|shulker|lantern|chain|cake|egg|tnt|ice$/;
+
+/** Whether a bot can bridge with an item: a full block that stays where it's put. */
+function bridgeBlock(id: string): boolean {
+  return BlockTypes.get(id) !== undefined && !walkThrough(id) && !NOT_BRIDGE.test(id);
+}
 
 export const TOWERS: MinigameDef = {
   id: "towers",
@@ -67,14 +79,30 @@ export const TOWERS: MinigameDef = {
       }
     }
     const lastBridge = new Map<string, number>();
+    const lastThrow = new Map<string, number>();
+    /** Each bot's items, as a player's inventory: what it got and hasn't used up. */
+    const botItems = new Map<string, string[]>(everyone.filter((who) => !who.player).map((who) => [who.key, []]));
+    /** A bot's hit, in half hearts: by the best weapon it got. */
+    const botHit = (items: readonly string[]): number => {
+      const tier = (id: string) => ["wooden", "golden", "stone", "iron", "diamond", "netherite"].findIndex((name) => id.includes(name));
+      const weapons = items.filter((id) => /_sword$|_axe$|trident|mace/.test(id));
+      return weapons.length === 0 ? 2 : 4 + Math.max(0, ...weapons.map(tier));
+    };
     await everyTick(play, total, (t) => {
       tick = t;
       if (t % every === 0) {
         for (const who of play.inPlay()) {
           const choices = itemPool();
+          if (choices.length === 0) continue;
+          // One item at a time, truly random: a bot's the same as a player's.
+          const got = choices[Math.floor(play.random() * choices.length)];
+          if (!who.player) {
+            botItems.get(who.key)?.push(got);
+            botHold(play, who, got);
+            continue;
+          }
           try {
-            // One item at a time, truly random.
-            if (choices.length > 0) who.player?.getComponent(EntityComponentTypes.Inventory)?.container?.addItem(new ItemStack(choices[Math.floor(play.random() * choices.length)], 1));
+            who.player.getComponent(EntityComponentTypes.Inventory)?.container?.addItem(new ItemStack(got, 1));
           } catch {
             // an item this server doesn't know
           }
@@ -89,9 +117,19 @@ export const TOWERS: MinigameDef = {
         }
         if (isPlayer(body)) continue;
         const foes = play.inPlay().filter((one) => one.key !== who.key);
-        if (hearts.botSwing(who, foes, 4, (one) => out(one, "is out"))) continue;
+        const items = botItems.get(who.key) ?? [];
+        if (hearts.botSwing(who, foes, botHit(items), (one) => out(one, "is out"))) continue;
         const foe = nearestOf(play, body.location, foes, who);
         if (!foe) continue;
+        // Something to throw, and a foe in range: thrown at them (used up).
+        const thrown = items.findIndex((id) => THROWN[id]);
+        if (thrown >= 0 && foe.gap > 3 && foe.gap < 16 && t - (lastThrow.get(who.key) ?? -99) >= botWait(play, BOT_THROW)) {
+          lastThrow.set(who.key, t);
+          botHold(play, who, items[thrown]);
+          throwFrom(play, body, { x: foe.body.location.x, y: foe.body.location.y + 1, z: foe.body.location.z }, { type: THROWN[items[thrown]], error: 1 });
+          items.splice(thrown, 1);
+          continue;
+        }
         // A bridge: a block ahead under its feet toward the nearest player, then a step onto it.
         const dx = foe.body.location.x - body.location.x;
         const dz = foe.body.location.z - body.location.z;
@@ -100,16 +138,20 @@ export const TOWERS: MinigameDef = {
         // Crouched at the edge while it bridges, as players do so they don't fall off.
         botCrouch(play, who, t - (lastBridge.get(who.key) ?? -99) < 30);
         if (blockId(dimension, ahead) === "minecraft:air") {
-          if (t - (lastBridge.get(who.key) ?? -99) >= botWait(play, BOT_BRIDGE)) {
+          // Only with a block it got (used up); without one it waits at the edge, as a player must.
+          const block = items.findIndex(bridgeBlock);
+          if (block >= 0 && t - (lastBridge.get(who.key) ?? -99) >= botWait(play, BOT_BRIDGE)) {
+            const placed = items.splice(block, 1)[0];
+            botHold(play, who, placed);
             lastBridge.set(who.key, t);
             // Placed looking down at the gap, with a swing and the block's sound.
-            const block = { x: ahead.x + 0.5, y: ahead.y + 0.5, z: ahead.z + 0.5 };
+            const spot = { x: ahead.x + 0.5, y: ahead.y + 0.5, z: ahead.z + 0.5 };
             botCrouch(play, who, true);
-            botLook(play, who, block);
+            botLook(play, who, spot);
             botArm(play, who);
-            setBlock(dimension, ahead, "minecraft:oak_planks");
+            setBlock(dimension, ahead, placed);
             try {
-              dimension.playSound(sfx("use.wood"), block, { volume: 0.7 });
+              dimension.playSound(sfx("use.stone"), spot, { volume: 0.7 });
             } catch {
               // unloaded
             }

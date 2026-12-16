@@ -9,11 +9,12 @@
 // The sheep are a fixed flock (no new ones as it plays): a sheep that leaves waits outside its gate
 // until it comes in again. Vanilla sheep, slowed to a stop so they never wander on their own. No new
 // comings or goings start in the last seconds, so every sheep is in or out when it ends.
-// The players' bodies wait at their spawns, held.
+// No spawns (the user, 2026-12-16): the players' bodies wait, held, at the spectator spawn (the Pen
+// camera without one), and the camera takes the Pen camera marker's own facing.
 import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { botAim, botCrouch, botJump, botLook, botWait, everyTick, onPlan, pick, placesBy, spawnIn, spotIn, yawToward } from "./common.ts";
-import { inOrder, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { markerView, over, type Field, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
 
 /** Vanilla's sheep colors by its color index: white 0, light gray 8, gray 7, black 15. */
@@ -56,6 +57,14 @@ interface Sheep {
   penned: boolean;
 }
 
+/** The Pen camera as a view: its marker's own facing, else looking at the pen's middle. */
+function penView(field: Field): Required<Spot> | undefined {
+  const camera = field.points(MARKUP.penCamera)[0];
+  const pen = field.regions(MARKUP.pen)[0];
+  if (!camera || !pen) return undefined;
+  return markerView(camera, { x: (pen.min.x + pen.max.x + 1) / 2, y: pen.min.y + 1, z: (pen.min.z + pen.max.z + 1) / 2 });
+}
+
 export const COUNT_MOBS: MinigameDef = {
   id: "countmobs",
   name: "Count the Mobs",
@@ -76,22 +85,26 @@ export const COUNT_MOBS: MinigameDef = {
     if (field.points(MARKUP.gates).length < 1) return "its arena map has no Gates";
     return field.points(MARKUP.penCamera)[0] ? undefined : "its arena map has no Pen camera";
   },
+  // The rules and countdown are watched through the pen camera too: one view from start to end.
+  startView: penView,
   spawns(field, sides) {
-    return inOrder(field.spawns, sides);
+    const at = field.watch ?? field.points(MARKUP.penCamera)[0] ?? field.spawns[0];
+    return sides.map((count) => (at ? Array.from({ length: count }, () => ({ ...at })) : []));
   },
   async play(play: Play): Promise<Outcome> {
     const { field, scope } = play;
     const pen = field.regions(MARKUP.pen)[0];
     const gates = field.points(MARKUP.gates);
-    const camera = field.points(MARKUP.penCamera)[0];
+    const view = penView(field);
     const everyone = play.sides.flat();
     const time = play.setting("roundTime") * 20;
     const most = Math.max(1, play.setting("mostSheep"));
-    // Everyone held, looking through the pen camera.
+    const penMiddle = { x: (pen.min.x + pen.max.x + 1) / 2, y: pen.min.y + 1, z: (pen.min.z + pen.max.z + 1) / 2 };
+    // Everyone held, looking through the pen camera the way its marker faces (at the pen when it has no facing).
     for (const who of everyone) {
       play.freeze(who, time + SHOW + 100);
       try {
-        setFree(who.player, { location: camera, rotation: { x: camera.pitch ?? 30, y: camera.yaw ?? 0 } });
+        if (view) setFree(who.player, { location: { x: view.x, y: view.y, z: view.z }, rotation: { x: view.pitch, y: view.yaw } });
       } catch {
         // gone
       }
@@ -111,7 +124,6 @@ export const COUNT_MOBS: MinigameDef = {
       play.score(who, `Count ${counts.get(who.key)}`);
       player.playSound(sfx("random.click"), { volume: 0.5, pitch: add > 0 ? 1.4 : 0.8 });
     });
-    const penMiddle = { x: (pen.min.x + pen.max.x + 1) / 2, y: pen.min.y + 1, z: (pen.min.z + pen.max.z + 1) / 2 };
     // Each gate's way into the pen: the pen's edge nearest it.
     const clamp = (value: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, value));
     const doorways = gates.map((gate) => ({ x: clamp(gate.x, pen.min.x + 0.5, pen.max.x + 0.5), y: gate.y, z: clamp(gate.z, pen.min.z + 0.5, pen.max.z + 0.5) }));

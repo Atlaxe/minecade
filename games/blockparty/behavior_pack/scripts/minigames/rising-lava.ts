@@ -2,16 +2,18 @@
 // Rise box from its bottom, a layer at a time, faster as it goes. Players climb the map's platforms;
 // whoever it reaches (its top passes their feet) is out. Last one in wins; everyone still in when it
 // reaches the top ties first. Hits do no damage, so lava only looks the part. The time until it
-// reaches the top shows top left (nobody sees how many are left). Bots climb: the nearest step up
-// within a few blocks, hopping onto it.
+// reaches the top shows top left (nobody sees how many are left). Bots climb: the highest ground
+// within 10 blocks, looked for again every few seconds, walked to along a route up the slope.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botRun, everyTick, onPlan, placesByOut, setBlock } from "./common.ts";
+import { BOT_WALK, blockId, botStep, everyTick, highestGround, onPlan, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
-/** How far round a bot looks for its next step up. */
-const LOOK = 3;
+/** How far round a bot looks for higher ground (blocks), how far over its feet, and ticks before it looks again. */
+const LOOK = 10;
+const LOOK_UP = 8;
+const LOOK_AGAIN = 60;
 
 export const RISING_LAVA: MinigameDef = {
   id: "risinglava",
@@ -56,24 +58,9 @@ export const RISING_LAVA: MinigameDef = {
     const fillLayer = (y: number) => {
       for (let x = rise.min.x; x <= rise.max.x; x++) for (let z = rise.min.z; z <= rise.max.z; z++) if (blockId(dimension, { x, y, z }) === "minecraft:air") setBlock(dimension, { x, y, z }, liquid);
     };
-    const stepUp = (from: Vector3): Vector3 | undefined => {
-      const feet = Math.floor(from.y);
-      let best: { at: Vector3; gap: number } | undefined;
-      for (let dx = -LOOK; dx <= LOOK; dx++) {
-        for (let dz = -LOOK; dz <= LOOK; dz++) {
-          const x = Math.floor(from.x) + dx;
-          const z = Math.floor(from.z) + dz;
-          // A block whose top is a step above the feet, with room to stand.
-          const solid = blockId(dimension, { x, y: feet, z });
-          if (solid === "minecraft:air" || solid.includes("lava") || solid.includes("water") || solid === "") continue;
-          if (blockId(dimension, { x, y: feet + 1, z }) !== "minecraft:air" || blockId(dimension, { x, y: feet + 2, z }) !== "minecraft:air") continue;
-          const gap = Math.hypot(dx, dz);
-          if (!best || gap < best.gap) best = { at: { x: x + 0.5, y: feet + 1, z: z + 0.5 }, gap };
-        }
-      }
-      return best?.at;
-    };
-    const targets = new Map<string, Vector3>();
+    /** A bot's goal: the highest ground near it (a hill's top, the next ledge up), reached along a route up the slope. */
+    const higher = (from: Vector3): Vector3 | undefined => highestGround(dimension, from, LOOK, LOOK_UP, 1);
+    const targets = new Map<string, { at: Vector3; until: number }>();
     play.notice(`The ${liquid.includes("water") ? "water" : "lava"} is coming! Climb!`);
     await everyTick(play, total, (tick) => {
       if (tick >= nextAt && level < rise.max.y) {
@@ -94,11 +81,14 @@ export const RISING_LAVA: MinigameDef = {
         }
         if (who.player) continue;
         const target = targets.get(who.key);
-        if (!target || Math.floor(target.y) <= Math.floor(body.location.y) - 0.5 || botRun(play, who, target, BOT_WALK, 0.3)) {
-          const next = stepUp(body.location);
-          if (next) targets.set(who.key, next);
+        // Looked for again now and then (higher ground comes in reach as it climbs), and when the liquid reaches its goal.
+        if (!target || tick >= target.until || target.at.y < level + 1.5) {
+          const next = higher(body.location);
+          if (next) targets.set(who.key, { at: next, until: tick + LOOK_AGAIN });
           else targets.delete(who.key);
         }
+        const goal = targets.get(who.key);
+        if (goal) botStep(play, who, goal.at, BOT_WALK, 0.4);
       }
       if (tick % 5 === 0) play.clock(topAt - tick);
       if (level >= rise.max.y) return true;

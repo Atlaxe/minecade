@@ -76,7 +76,8 @@ export const HOLE_IN_WALL: MinigameDef = {
     const pMax = acrossX ? platform.max.z : platform.max.x;
     const dir = from <= (pMin + pMax) / 2 ? 1 : -1;
     const to = dir > 0 ? pMax + 1 : pMin - 1;
-    const floor = platform.max.y + 1;
+    // Where feet stand: the spawns' level (a Platform box drawn taller or lower than the floor put the holes' check off by a block).
+    const floor = field.spawns[0] ? Math.floor(field.spawns[0].y + 0.01) : platform.max.y + 1;
     const top = Math.max(start.max.y, floor + 2);
     const floorY = platform.min.y;
     const outAt = new Map<string, number>();
@@ -148,7 +149,8 @@ export const HOLE_IN_WALL: MinigameDef = {
           if (!body || Math.floor(along(body.location)) !== at) continue;
           const a = Math.floor(across(body.location));
           const feet = body.location.y;
-          const inHole = holes.some((hole) => hole.across === a && feet >= floor + hole.raised - 0.1 && feet <= floor + hole.raised + 0.6);
+          // Anywhere in the hole's two blocks counts, mid jump too.
+          const inHole = holes.some((hole) => hole.across === a && feet >= floor + hole.raised - 0.5 && feet <= floor + hole.raised + 1);
           if (inHole) continue;
           const behind = acrossX ? { x: body.location.x, y: body.location.y, z: at - dir * 2 } : { x: at - dir * 2, y: body.location.y, z: body.location.z };
           play.push(who, behind, 3.5);

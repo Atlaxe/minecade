@@ -1,7 +1,8 @@
 // Mini Survival Games (FFA, and 2v2 by its teams; docs/plans/block-party-minigames.md): everyone
 // starts on a pedestal around a stash of chests in the middle, more chests around the arena. On Go,
 // grab gear and fight; real damage, after a few moments when nobody can hurt anyone. Later the border
-// closes in toward the middle, and outside it costs a heart a second. Last one standing wins; at time
+// closes in toward the middle (a square, shown as walls of particles round everyone near it, the user
+// 2026-12-16), and outside it costs a heart a second. Last one standing wins; at time
 // the rest place by hearts left. The game scans the arena for every container already in the map (chest,
 // trapped chest, copper chests, barrel, shulker boxes) and fills it from
 // games/blockparty/minigames/survival.json (the ones near the middle get the better loot). Bots go to the
@@ -20,8 +21,14 @@ type Loot = { id: string; amount?: number; weight?: number };
 const MIDDLE: readonly Loot[] = file.middle;
 const OUTER: readonly Loot[] = file.outer;
 /** Ticks between the border's particles, and between its hurts. */
-const BORDER_SHOW = 10;
+const BORDER_SHOW = 5;
 const BORDER_HURT = 20;
+/** The border's walls: drawn this far along each side from each player, from this far under their feet to over their head, a particle each this many blocks. */
+const WALL_REACH = 12;
+const WALL_BELOW = 1;
+const WALL_ABOVE = 4;
+const WALL_STEP = 1;
+const WALL_PARTICLE = "minecraft:basic_flame_particle";
 /** Every vanilla container a map builder places: chests, copper chests (any wear, waxed), barrels, shulker boxes. Not ender chests (shared). */
 const CONTAINER = /^minecraft:(?:chest|trapped_chest|barrel|(?:waxed_)?(?:(?:exposed|weathered|oxidized)_)?copper_chest|(?:\w+_)?shulker_box)$/;
 
@@ -130,20 +137,11 @@ export const SURVIVAL: MinigameDef = {
       }
       // The border: from the arena's edge to its end size, over the time after it starts closing.
       const radius = t < borderStart ? startRadius : startRadius - ((startRadius - borderEnd) * Math.min(1, (t - borderStart) / Math.max(1, total - borderStart)));
-      if (t >= borderStart && t % BORDER_SHOW === 0) {
-        for (let i = 0; i < 48; i++) {
-          const angle = (i / 48) * Math.PI * 2;
-          try {
-            dimension.spawnParticle("minecraft:redstone_wire_dust_particle", { x: middle.x + Math.cos(angle) * radius, y: middle.y + 1.5, z: middle.z + Math.sin(angle) * radius });
-          } catch {
-            // unloaded
-          }
-        }
-      }
+      if (t >= borderStart && t % BORDER_SHOW === 0) showBorder(play, middle, radius);
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         if (!body) continue;
-        if (t >= borderStart && t % BORDER_HURT === 0 && flat(body.location, middle) > radius) {
+        if (t >= borderStart && t % BORDER_HURT === 0 && square(body.location, middle) > radius) {
           hearts.hurt(who, 2, undefined, "border", (one) => out(one, "was caught by the border"));
           play.tell(who, "Outside the border! Get back in.", BORDER_HURT + 5);
         }
@@ -160,7 +158,7 @@ export const SURVIVAL: MinigameDef = {
           continue;
         }
         const foe = nearestOf(play, body.location, foesOf(who), who);
-        const target: Vector3 = flat(body.location, middle) > radius - 1 ? middle : (foe?.body.location ?? middle);
+        const target: Vector3 = square(body.location, middle) > radius - 1 ? middle : (foe?.body.location ?? middle);
         botStep(play, who, target, 0.22, 1.8);
       }
       if (t % 5 === 0) play.clock(t < grace ? grace - t : total - t);
@@ -179,6 +177,45 @@ export const SURVIVAL: MinigameDef = {
     return { winner: left[0] === left[1] ? undefined : left[0] > left[1] ? 0 : 1 };
   },
 };
+
+/** How far out a spot is on the square border: the farther of its x and z from the middle. */
+function square(at: Vector3, middle: Vector3): number {
+  return Math.max(Math.abs(at.x - middle.x), Math.abs(at.z - middle.z));
+}
+
+/**
+ * The border as walls: each of its 4 sides a sheet of particles, drawn where someone still in is near
+ * it (WALL_REACH along it, from under their feet to over their head), so it reads as a wall closing in.
+ */
+function showBorder(play: Play, middle: Vector3, radius: number): void {
+  const sides = [
+    { x: middle.x - radius, alongX: false },
+    { x: middle.x + radius, alongX: false },
+    { z: middle.z - radius, alongX: true },
+    { z: middle.z + radius, alongX: true },
+  ];
+  for (const who of play.inPlay()) {
+    const at = play.bodyOf(who)?.location;
+    if (!at) continue;
+    for (const side of sides) {
+      const fixed = side.alongX ? side.z! : side.x!;
+      // Too far from this side to see it: nothing drawn for them.
+      if (Math.abs((side.alongX ? at.z : at.x) - fixed) > WALL_REACH) continue;
+      const center = side.alongX ? at.x : at.z;
+      const lo = Math.max(center - WALL_REACH, (side.alongX ? middle.x : middle.z) - radius);
+      const hi = Math.min(center + WALL_REACH, (side.alongX ? middle.x : middle.z) + radius);
+      for (let along = lo; along <= hi; along += WALL_STEP) {
+        for (let y = at.y - WALL_BELOW; y <= at.y + WALL_ABOVE; y += WALL_STEP) {
+          try {
+            play.dimension.spawnParticle(WALL_PARTICLE, side.alongX ? { x: along, y, z: fixed } : { x: fixed, y, z: along });
+          } catch {
+            // unloaded
+          }
+        }
+      }
+    }
+  }
+}
 
 function nearestChest(chests: { at: Spot; opened: boolean; loot: string[] }[], from: Vector3) {
   let best: { at: Spot; opened: boolean; loot: string[] } | undefined;

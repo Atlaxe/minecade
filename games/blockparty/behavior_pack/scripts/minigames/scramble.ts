@@ -3,18 +3,20 @@
 // having it in your inventory is a find. Finds score by order, 3 for the first, then 2 and 1. A new
 // item each round, the chests refilled. Most points after the rounds wins.
 // Every player's chests hold the same items, shuffled; the called item is in exactly one of them.
-// Every item is a full stack, as many as it stacks to (the user, 2026-11-27: "every item should be
-// full"). The items are games/blockparty/minigames/scramble.json's. Players are kept inside their
-// own ring.
+// Every chest is full, all 27 slots (the user, 2026-12-16), each a different vanilla item, and every
+// item a full stack, as many as it stacks to (the user, 2026-11-27: "every item should be full"). The
+// items are games/blockparty/minigames/scramble.json's first, then any other vanilla item (not
+// Towers of Fortune's blacklist). Players are kept inside their own ring.
 // Each round starts the same for everyone (the user): back on their start spot, their inventory
 // empty, and the item to find shown as a title, its name over "Find it in your chests" (no dialogue
 // box, no line above the hotbar). The time left shows top left; a find shows to its player alone.
 // Bots open a chest every 2 to 3 seconds, finding the item when they open its chest: each one looked
 // at, opened with a swing of the arm and the chest's sound, the item held up once it's found.
-import { EntityComponentTypes, ItemStack, type Vector3 } from "@minecraft/server";
+import { EntityComponentTypes, ItemStack, ItemTypes, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/scramble.json";
 import { blockAt, botArm, botHold, botLook, botStep, botWait, everyTick, flat, moveTo, onPlan, pick, placesBy, setBlock, shuffled } from "./common.ts";
+import { TOWER_BLACKLIST } from "./towers.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -31,8 +33,24 @@ const RING = [
   { dx: -1, dz: 0, face: "east" },
   { dx: 0, dz: -1, face: "south" },
 ] as const;
-/** Items across a player's chests, all different (the called one included). */
-const TOTAL_ITEMS = 27;
+/** Slots in a chest, and items across a player's chests: every slot full, all different (the called one included). */
+const CHEST_SLOTS = 27;
+const TOTAL_ITEMS = CHEST_SLOTS * RING.length;
+/** Every other vanilla item, to fill up after scramble.json's fill list, found once. */
+let extras: string[] | undefined;
+function vanillaItems(): string[] {
+  extras ??= ItemTypes.getAll()
+    .map((type) => type.id)
+    .filter((id) => id.startsWith("minecraft:") && !id.includes(".") && !TOWER_BLACKLIST.some((word) => id.includes(word)) && !CALLS.includes(id));
+  return extras;
+}
+
+/** An item as a full stack. */
+function fullStack(id: string): ItemStack {
+  const stack = new ItemStack(id, 1);
+  stack.amount = stack.maxAmount;
+  return stack;
+}
 
 function itemName(id: string): string {
   return id.replace("minecraft:", "").replace(/_/g, " ");
@@ -129,12 +147,11 @@ export const SCRAMBLE: MinigameDef = {
     };
     for (let round = 1; round <= rounds && !scope.disposed; round++) {
       const call = pick(CALLS, play.random);
-      // Everyone's chests the same: the call plus 26 different fill items, dealt out across the 4 chests
-      // (as evenly as 27 allows), every item one of each.
-      const fillItems = shuffled(
-        [...new Set(FILL)].filter((id) => id !== call),
-        play.random,
-      ).slice(0, TOTAL_ITEMS - 1);
+      // Everyone's chests the same: the call plus 107 different items, dealt out across the 4 chests so
+      // every slot is full: scramble.json's fill first, then other vanilla items.
+      const listed = shuffled([...new Set(FILL)].filter((id) => id !== call), play.random);
+      const more = shuffled(vanillaItems().filter((id) => id !== call && !listed.includes(id)), play.random);
+      const fillItems = [...listed, ...more].slice(0, TOTAL_ITEMS - 1);
       const items = shuffled([call, ...fillItems], play.random);
       const callChest = items.indexOf(call) % RING.length;
       empty();
@@ -148,7 +165,7 @@ export const SCRAMBLE: MinigameDef = {
       for (const chests of chestsOf.values()) {
         for (const { chest, slot, id } of layout) {
           try {
-            blockAt(dimension, chests[chest])?.getComponent("minecraft:inventory")?.container?.setItem(slot, new ItemStack(id, 1));
+            blockAt(dimension, chests[chest])?.getComponent("minecraft:inventory")?.container?.setItem(slot, fullStack(id));
           } catch {
             // unloaded, or an item this server doesn't know
           }

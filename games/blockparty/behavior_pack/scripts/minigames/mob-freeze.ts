@@ -145,6 +145,18 @@ export const MOB_FREEZE: MinigameDef = {
         if (!seen) continue;
         late.delete(who.key);
         caught.add(who.key);
+        // Its sonic boom: a line of booms from the Warden's chest to theirs.
+        const from = { x: spot.x, y: spot.y + 1.8, z: spot.z };
+        const to = { x: body.location.x, y: body.location.y + 1, z: body.location.z };
+        const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)));
+        for (let i = 0; i <= steps; i++) {
+          try {
+            dimension.spawnParticle("minecraft:sonic_explosion", { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps, z: from.z + ((to.z - from.z) * i) / steps });
+          } catch {
+            // unloaded
+          }
+        }
+        sound("mob.warden.sonic_boom");
         const start = starts.get(who.key);
         if (start) moveTo(who, body, start);
         play.tell(who, "It saw you move! Back to the start.");

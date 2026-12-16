@@ -335,10 +335,10 @@ export interface MapEntryRequirement {
   /** One per team ("<name>.<team>" keys), for every team the game can have. */
   perTeam?: boolean;
   /**
-   * Points only: what each entry is for, picked from a Type list on its marker's screen (Block
-   * Party's Chris, whose type says when he stands there: "Pre-game" at the podium). Kept as
-   * "<name>.<type>" keys like a team's ("chris.pregame"), each type a checklist row of its own.
-   * Not with perTeam.
+   * What each entry is for: a point's picked from a Type list on its marker's screen (Block Party's
+   * Chris, whose type says when he stands there: "Pre-game" at the podium); a region's each its own
+   * row in the Regions tool (Quiz Floor's Red pad). Kept as "<name>.<type>" keys like a team's
+   * ("chris.pregame", "answers.red"), each type a checklist row of its own. Not with perTeam.
    */
   types?: MarkerType[];
   /** Points only: how the map editor draws them. Default "post". */

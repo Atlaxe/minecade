@@ -2,12 +2,13 @@
 // it alone scores a point; a shared second scores nobody. Hits knock others off (Knockback). A fall
 // (Kill Y) puts you back at your spawn a moment later. Most points at time wins. The time shows top
 // left and each player's own points top right, nobody else's (the user, 2026-11-27: nobody sees
-// who's winning). Bots climb onto the hill (a hop up its edge, as a player jumps) and, once on it,
-// hit anyone on or at the hill in reach, holding its middle when nobody is there.
+// who's winning). Bots climb onto the hill along routes (up its steps, round what's in the way) to
+// its real top, the highest ground in the Hill box (not the box's top, which may be drawn high), and
+// once on it hit anyone on or at the hill in reach, holding the top when nobody is there.
 import type { Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, botBrawl, botRun, everyTick, fellOut, floorOf, moveTo, nearestOf, onPlan, placesBy } from "./common.ts";
+import { BOT_RUN, botBrawl, botRun, everyTick, fellOut, floorOf, groundAt, moveTo, nearestOf, onPlan, placesBy } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -15,6 +16,21 @@ import { sfx } from "../sounds.ts";
 const EDGE = 1.5;
 /** How close a foe is for a bot off the hill to stop and fight rather than climb. */
 const BOT_REACH = 2.2;
+
+/** Where a bot stands on top of the hill: the highest ground in its box (the nearest its middle of equals), else the box's middle. */
+function hillTop(play: Play, hill: WorldBox): Vector3 {
+  const middle = middleOf(hill);
+  let best: { at: Vector3; gap: number } | undefined;
+  for (let x = hill.min.x; x <= hill.max.x; x++) {
+    for (let z = hill.min.z; z <= hill.max.z; z++) {
+      const y = groundAt(play.dimension, x, z, hill.min.y - 1, hill.max.y);
+      if (y === undefined) continue;
+      const gap = Math.hypot(x + 0.5 - middle.x, z + 0.5 - middle.z);
+      if (!best || y > best.at.y || (y === best.at.y && gap < best.gap)) best = { at: { x: x + 0.5, y, z: z + 0.5 }, gap };
+    }
+  }
+  return best?.at ?? middle;
+}
 
 /** Whether a spot is on the hill or right at its foot (EDGE blocks round it). */
 function atHill(hill: WorldBox, at: Vector3): boolean {
@@ -46,7 +62,7 @@ export const HILL: MinigameDef = {
   async play(play: Play): Promise<Outcome> {
     const { field, scope } = play;
     const hill = field.regions(MARKUP.hill)[0];
-    const top = middleOf(hill);
+    const top = hillTop(play, hill);
     const everyone = play.sides.flat();
     const starts = new Map(everyone.map((who, i) => [who.key, field.spawns[i] ?? field.spawns[0]]));
     const strength = play.setting("knockback") / 10;

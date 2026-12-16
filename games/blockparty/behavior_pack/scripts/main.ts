@@ -11,6 +11,8 @@ import { TEST_ENUM, TEST_WORDS } from "./tests-menu.ts";
 let current: BlockPartySpike | undefined;
 
 const MINIGAME_ENUM = "blockparty:minigameid";
+/** /tests playminigame <id> 1 or 3: in a 1v3, play the solo (1) or one of the trio (3). */
+const SIDE_ENUM = "blockparty:minigameside";
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   // The Tests menu by command (block-party-ui.md: Tests and settings as commands), since the bar's
@@ -19,6 +21,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   customCommandRegistry.registerEnum(TEST_ENUM, [...TEST_WORDS]);
   // /tests playminigame <id> plays that minigame without the form (its first format).
   customCommandRegistry.registerEnum(MINIGAME_ENUM, MINIGAMES.map((def) => def.id));
+  customCommandRegistry.registerEnum(SIDE_ENUM, ["1", "3"]);
   customCommandRegistry.registerCommand(
     {
       name: "blockparty:tests",
@@ -28,15 +31,16 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
       optionalParameters: [
         { name: TEST_ENUM, type: CustomCommandParamType.Enum },
         { name: MINIGAME_ENUM, type: CustomCommandParamType.Enum },
+        { name: SIDE_ENUM, type: CustomCommandParamType.Enum },
       ],
     },
-    (origin, test?: string, minigame?: string) => {
+    (origin, test?: string, minigame?: string, side?: string) => {
       const player = origin.sourceEntity;
       if (player?.typeId !== "minecraft:player") return { status: CustomCommandStatus.Failure, message: "Only a player can open the Tests menu." };
       // A tick later: a command runs where forms can't open.
       system.run(() => {
         if (!player.isValid) return;
-        if (current) current.openTests(player as Player, test, minigame);
+        if (current) current.openTests(player as Player, test, minigame, side);
         else (player as Player).sendMessage("Block Party isn't running yet.");
       });
       return { status: CustomCommandStatus.Success };

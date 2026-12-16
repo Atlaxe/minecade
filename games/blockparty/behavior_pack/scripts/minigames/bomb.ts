@@ -15,7 +15,8 @@
 // Bomber back at theirs, each held there and whole a moment later (Back after going down). 3. The
 // trio win by defusing them all before the fuse runs out; otherwise the Bomber wins. The bombs are
 // TNT blocks for now. The time shows top left; the Bomber sees their own bombs planted, the squad
-// how many they've defused, top right. Bots: the Bomber plants at random sites, then goes after the
+// how many they've defused, top right. Bots: the Bomber plants at random sites (by the walkable way,
+// leaving a site it can't get to for another a while), then goes after the
 // defusers at the bombs first (or whoever hit it); the squad heads for the nearest bomb, hits the
 // Bomber when it's in reach, and goes after it a moment when it was hit by it.
 import { ButtonState, InputButton, world, type Vector3 } from "@minecraft/server";
@@ -42,6 +43,10 @@ const BOT_CLOSE = 1.6;
 /** How long a squad bot remembers the Bomber's hit to go after it (ticks), and how far. */
 const GRUDGE = 40;
 const GRUDGE_RANGE = 5;
+/** A bot Bomber sets a bomb down this close to its site (a player's AT_SITE, less a little); one that gets no nearer a site in BOT_STUCK ticks leaves it be for SKIP_SITE ticks. */
+const PLANT_NEAR = 1.3;
+const BOT_STUCK = 60;
+const SKIP_SITE = 200;
 
 interface Bomb {
   at: Spot;
@@ -184,7 +189,30 @@ export const BOMB_DISPOSAL: MinigameDef = {
       // gone
     }
     for (const who of squad) play.tell(who, "The Bomber is planting. Wait in your room.", 80);
-    const botSites = shuffled(sites, play.random).slice(0, count);
+    const botSites = shuffled(sites, play.random);
+    /** Sites a bot Bomber couldn't get to, till when it leaves them be; and how it's getting on toward the one it's after. */
+    const skipUntil = new Map<Spot, number>();
+    let toward: { site: Spot; best: number; since: number } | undefined;
+    const canTry = (site: Spot) => now() >= (skipUntil.get(site) ?? 0);
+    /**
+     * A bot Bomber's step toward a site by the walkable way (routes round walls), set down with a swing
+     * once it's close and level with it, as a player places it. A site it gets no nearer is left a while.
+     */
+    const plantStep = (body: { location: Vector3 }, site: Spot) => {
+      const gap = flat(body.location, site);
+      if (toward?.site !== site) toward = { site, best: gap, since: now() };
+      else if (gap < toward.best - 0.5) Object.assign(toward, { best: gap, since: now() });
+      else if (now() - toward.since > BOT_STUCK) {
+        skipUntil.set(site, now() + SKIP_SITE);
+        toward = undefined;
+        return;
+      }
+      if (!botStep(play, bomber, site, BOT_WALK * BOMBER_PACE, PLANT_NEAR) || Math.abs(body.location.y - site.y) >= 2) return;
+      toward = undefined;
+      botLook(play, bomber, site);
+      botArm(play, bomber);
+      plantAt(site);
+    };
     await everyTick(play, plantTime, (tick) => {
       if (room) {
         for (const who of squad) {
@@ -195,13 +223,9 @@ export const BOMB_DISPOSAL: MinigameDef = {
       }
       const body = play.bodyOf(bomber);
       if (body && !isPlayer(body)) {
-        const next = botSites.find((site) => !bombs.some((bomb) => bomb.at === site));
-        if (next && botStep(play, bomber, next, BOT_WALK * BOMBER_PACE, 0.8)) {
-          // Set down with a swing, as a player places it.
-          botLook(play, bomber, next);
-          botArm(play, bomber);
-          plantAt(next);
-        }
+        const free = botSites.filter((site) => !bombs.some((bomb) => bomb.at === site));
+        const next = free.find(canTry) ?? free[0];
+        if (next) plantStep(body, next);
       }
       if (tick % 5 === 0) play.clock(plantTime - tick);
       return bombs.length >= count;
@@ -288,16 +312,12 @@ export const BOMB_DISPOSAL: MinigameDef = {
         const close = nearestOf(play, bomberBody.location, up);
         if (close && close.gap <= BOT_REACH && hearts.botSwing(bomber, up, BOMBER_HIT, down, BOT_HIT_EVERY) && !close.who.player) hitBy.set(close.who.key, now());
         // A new bomb ready: to the nearest free site and set it down, else after the prey.
-        const free = ready() ? sites.filter((site) => !live.some((bomb) => bomb.at === site)) : [];
+        const open = ready() ? sites.filter((site) => !live.some((bomb) => bomb.at === site)) : [];
+        const free = open.some(canTry) ? open.filter(canTry) : open;
         let site: Spot | undefined;
         for (const one of free) if (!site || flat(bomberBody.location, one) < flat(bomberBody.location, site)) site = one;
-        if (site) {
-          if (botStep(play, bomber, site, BOT_WALK * BOMBER_PACE, 0.8)) {
-            botLook(play, bomber, site);
-            botArm(play, bomber);
-            plantAt(site);
-          }
-        } else if (prey) botStep(play, bomber, prey.body.location, BOT_WALK * BOMBER_PACE, BOT_CLOSE);
+        if (site) plantStep(bomberBody, site);
+        else if (prey) botStep(play, bomber, prey.body.location, BOT_WALK * BOMBER_PACE, BOT_CLOSE);
       }
       if (tick % 5 === 0) play.clock(fuse - tick);
       return defusedTotal >= goal;

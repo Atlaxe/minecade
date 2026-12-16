@@ -1,20 +1,30 @@
-// Quiz Floor (FFA; docs/plans/block-party-minigames.md): a question shows in the dialogue box with 4
-// answers, each over one of 4 colored pads (red X, blue +, yellow circle, green square: the icons are
-// for players who can't tell the colors apart). At most 5 questions. There is no lock in: when the
+// Quiz Floor (FFA; docs/plans/block-party-minigames.md): a question shows in the chat (the user,
+// 2026-12-16: not the dialogue box) with 4 answers, each on one of 4 colored pads (red X, blue +,
+// yellow circle, green square: the icons are for players who can't tell the colors apart). Each pad's
+// color is its type in the editor (regions answers.red and so on), so the game's colors are the map's;
+// an older map's four untyped pads go in that order. At most 5 questions. There is no lock in: when the
 // time (8 seconds, a second shorter every question) is up, the pad under a player is their answer.
 // A wrong answer, or no pad, is out and answers no more. The right pad lights up. Last ones in win; if
 // everyone left would be wrong, nobody goes out that round. The questions are the user's,
 // games/blockparty/minigames/quiz.json. Bots are right about 60% of the time and walk to a pad.
 // The answer time shows top left.
 import file from "../../../minigames/quiz.json";
-import { MARKUP } from "./arenas.ts";
+import { MARKUP, QUIZ_PADS } from "./arenas.ts";
 import { BOT_WALK, blockId, blocksOf, botOdds, botStep, botWait, everyTick, onPlan, placesByOut, setBlock, shuffled, spotIn } from "./common.ts";
-import { inOrder, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { inOrder, over, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 export const QUESTIONS: readonly { question: string; answers: string[]; right: number }[] = file.questions;
 /** Each pad's color and its icon (red X, blue plus, yellow circle, green square). */
-const PADS = ["§cRed X", "§9Blue +", "§eYellow ●", "§aGreen ■"] as const;
+const PADS = QUIZ_PADS.map((pad) => pad.text);
+
+/** The 4 pads in answer order: each color's own typed box, else an older map's untyped pads in order. */
+function padsOf(field: Field): WorldBox[] | undefined {
+  const typed = QUIZ_PADS.map((pad) => field.regions(`${MARKUP.answers}.${pad.id}`)[0]);
+  if (typed.every((box) => box !== undefined)) return typed as WorldBox[];
+  const plain = field.regions(MARKUP.answers);
+  return plain.length >= 4 ? plain.slice(0, 4) : undefined;
+}
 /** Ticks the right pad stays lit. */
 const REVEAL = 50;
 /** Most questions, and the shortest answer time, in seconds. */
@@ -34,14 +44,14 @@ export const QUIZ: MinigameDef = {
   ],
   ...onPlan("quiz"),
   problem(field) {
-    return field.regions(MARKUP.answers).length >= 4 ? undefined : "its arena map needs 4 Answer pads";
+    return padsOf(field) ? undefined : "its arena map needs an Answer pad of each color";
   },
   spawns(field, sides) {
     return inOrder(field.spawns, sides);
   },
   async play(play: Play): Promise<Outcome> {
     const { field, scope, dimension } = play;
-    const pads = field.regions(MARKUP.answers).slice(0, 4);
+    const pads = padsOf(field) ?? [];
     const everyone = play.sides.flat();
     const firstTime = play.setting("answerTime");
     const count = Math.min(play.setting("questions"), MOST_QUESTIONS, QUESTIONS.length);
@@ -56,8 +66,7 @@ export const QUIZ: MinigameDef = {
       round++;
       const answerTime = Math.max(SHORTEST, firstTime - (round - 1)) * 20;
       for (const who of play.inPlay()) who.player?.playSound(sfx("note.pling"), { volume: 0.7 });
-      play.notice(`${q.question}
-${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("   ")}`, answerTime + 10);
+      play.say(`${q.question}\n${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("\n")}`);
       const botPlan = new Map(play.inPlay().filter((who) => !who.player).map((who) => [who.key, play.random() < botOdds(play, 0.6) ? q.right : Math.floor(play.random() * 4)]));
       const botSpot = new Map([...botPlan].map(([key, pad]) => [key, spotIn(pads[pad], play.random, 1)]));
       const start = botWait(play, 40 + Math.floor(play.random() * 40));
@@ -88,7 +97,7 @@ ${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("   ")}`, answerT
       const floor = blocksOf({ min: lit.min, max: { ...lit.max, y: lit.min.y } });
       const before = floor.map((at) => blockId(dimension, at));
       for (const at of floor) setBlock(dimension, at, "minecraft:sea_lantern");
-      play.notice(`${PADS[q.right]}§r: ${q.answers[q.right]}`, REVEAL);
+      play.say(`Answer: ${PADS[q.right]}§r ${q.answers[q.right]}`);
       await scope.wait(REVEAL);
       floor.forEach((at, i) => setBlock(dimension, at, before[i] || "minecraft:white_concrete"));
     }

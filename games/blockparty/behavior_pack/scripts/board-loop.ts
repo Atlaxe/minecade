@@ -171,7 +171,13 @@ export interface CardInfo {
 }
 
 /** A test's jump (the Tests menu): to a round, straight to its minigame or not, a minigame played next, or the end of the game. */
-export type TestJump = { kind: "round"; round: number; minigameOnly: boolean } | { kind: "minigame"; format: Format; def: MinigameDef } | { kind: "end" };
+/** A test minigame's 1v3 side for one player (/tests playminigame <id> 1 or 3): the solo (`alone`) or one of the trio. */
+export interface TestSolo {
+  key: string;
+  alone: boolean;
+}
+
+export type TestJump = { kind: "round"; round: number; minigameOnly: boolean } | { kind: "minigame"; format: Format; def: MinigameDef; solo?: TestSolo } | { kind: "end" };
 
 /** Tests: the end's tie (to try the tiebreaker): after the bonus Stars the top `tie` seats are level; `stillTied`: its minigame decides nothing, so the Allay picks. */
 export interface EndTest {
@@ -1597,7 +1603,7 @@ export class BoardLoop {
   }
 
   /** The round's minigame: its format and sides, the pick, and the coins it pays. */
-  private async minigameRound(test?: { format: Format; def: MinigameDef }): Promise<void> {
+  private async minigameRound(test?: { format: Format; def: MinigameDef; solo?: TestSolo }): Promise<void> {
     const here = this.host.present().filter((who) => this.seats.has(who.key));
     if (here.length === 0) return;
     let format = test?.format ?? formatFor(this.round, here.length, this.host.random);
@@ -1616,7 +1622,7 @@ export class BoardLoop {
     const def = test?.def ?? pickMinigame(pool, this.played, this.host.random);
     if (!def) return;
     this.played.set(def.id, (this.played.get(def.id) ?? 0) + 1);
-    const sides = this.sidesFor(format, here);
+    const sides = this.sidesFor(format, here, test?.solo);
     const doubled = isDoubled(this.round, this.host.turns);
     // A die's face asked for this one to pay double (on top of the last rounds' doubling).
     const bonus = this.doubleNext;
@@ -1667,7 +1673,7 @@ export class BoardLoop {
   }
 
   /** The sides a format plays in: each alone, the 2v2 pairs, or the 1v3 solo and the rest, rotating so everyone gets a share. */
-  private sidesFor(format: Format, here: readonly Who[]): Who[][] {
+  private sidesFor(format: Format, here: readonly Who[], test?: TestSolo): Who[][] {
     const keys = here.map((who) => who.key);
     const byKey = new Map(here.map((who) => [who.key, who]));
     if (format === "2v2" && here.length === 4) {
@@ -1676,7 +1682,9 @@ export class BoardLoop {
       return pairs.map((pair) => pair.map((key) => byKey.get(key)!));
     }
     if (format === "1v3") {
-      const solo = pickSolo(keys, this.solos, this.host.random);
+      // A test can name the solo, or someone who mustn't be it.
+      const wanted = test && keys.includes(test.key) ? (test.alone ? [test.key] : keys.filter((key) => key !== test.key)) : keys;
+      const solo = pickSolo(wanted, this.solos, this.host.random);
       this.solos.set(solo, (this.solos.get(solo) ?? 0) + 1);
       return [[byKey.get(solo)!], here.filter((who) => who.key !== solo)];
     }
