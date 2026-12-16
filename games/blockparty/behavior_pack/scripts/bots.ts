@@ -78,6 +78,33 @@ export function hopUp(climb: number): number {
   return Math.min(0.42, Math.sqrt(2 * BOT_GRAVITY * (climb + 0.15)));
 }
 
+/**
+ * A bot moves as a player can (the user, 2026-12-16: bots levitated up barrier walls): it goes up
+ * only on a jump it took from the ground, at most one every HOP_EVERY ticks, and only for the
+ * RISE_TICKS a jump rises; any other rise its step finds is dropped. Bodies in `flyers` (the Boss
+ * Fight's Wither) are let be.
+ */
+// A jump is in the air 12 ticks: a bot that jumped again sooner (its ground test fooled by a wall) would climb a little each time.
+const HOP_EVERY = 13;
+const RISE_TICKS = 8;
+const jumped = new Map<string, number>();
+const flyers = new Set<string>();
+
+/** Lets a bot rise by its minigame's own pushes (a flying boss): its steps keep whatever it's rising at. */
+export function letFly(body: Entity): void {
+  flyers.add(body.id);
+}
+
+/** Whether a bot may jump again now (its last jump was long enough ago). */
+export function canJump(body: Entity): boolean {
+  return sinceJump(body) >= HOP_EVERY;
+}
+
+/** Ticks since a bot last jumped. */
+function sinceJump(body: Entity): number {
+  return system.currentTick - (jumped.get(body.id) ?? -999);
+}
+
 /** How a bot is told to be on the ground (common.ts sets it to standing(); isOnGround alone misreads a bot). */
 let onGround = (body: Entity): boolean => body.isOnGround;
 export function setGroundTest(test: (body: Entity) => boolean): void {
@@ -92,8 +119,13 @@ export function setGroundTest(test: (body: Entity) => boolean): void {
 export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
   try {
     const fall = body.getVelocity().y;
+    let y = fall;
+    if (climb > 0 && fall <= 0.01 && sinceJump(body) >= HOP_EVERY && onGround(body)) {
+      y = hopUp(climb);
+      jumped.set(body.id, system.currentTick);
+    } else if (y > 0 && sinceJump(body) > RISE_TICKS && !flyers.has(body.id)) y = 0;
     body.clearVelocity();
-    body.applyImpulse({ x, y: climb > 0 && fall <= 0.01 && onGround(body) ? hopUp(climb) : fall, z });
+    body.applyImpulse({ x, y, z });
     if (Math.hypot(x, z) > 0.01) turnToward(body, (Math.atan2(-x, z) * 180) / Math.PI);
   } catch {
     // gone
@@ -298,6 +330,8 @@ export function stepToward(body: Entity, target: Vector3, speed: number, near = 
 
 /** A bot's hop (a jump, as a player's): it rolls the die by it. */
 export function hop(body: Entity): void {
+  if (sinceJump(body) < HOP_EVERY) return;
+  jumped.set(body.id, system.currentTick);
   try {
     body.applyImpulse({ x: 0, y: 0.42, z: 0 });
   } catch {

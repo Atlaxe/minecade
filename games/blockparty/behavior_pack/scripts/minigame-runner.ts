@@ -42,6 +42,7 @@
 import { EasingType, EntityComponentTypes, EquipmentSlot, GameMode, InputPermissionCategory, StructureRotation, StructureSaveMode, system, world, type Dimension, type Entity, type ItemStack, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, log, placeArena, turnedSize, turnsToFit, type ArenaMap, type Hit, type MapConfig, type QuarterTurns, type Scope } from "@minecade/minigame-core";
 import { mapSettingValue } from "@minecade/minigame-core/config";
+import { FADED_PROPERTY } from "./fade.ts";
 import { hitSound, holdItem, isPlayer, thinkTicks, type Who } from "./bots.ts";
 import { WRONG } from "./feelings.ts";
 import { botsIdle } from "./bot-life.ts";
@@ -1001,6 +1002,9 @@ export class MinigameRunner {
         body.teleport(spot, watchSpot.yaw !== undefined ? { rotation: { x: watchSpot.pitch ?? 0, y: watchSpot.yaw } } : undefined);
       } else {
         body.triggerEvent("blockparty:float");
+        // Out of sight, as a spectator player is: faded out (bot.json's render controller) and no shadow.
+        body.setProperty(FADED_PROPERTY, true);
+        body.addEffect("invisibility", 20 * 60 * 30, { showParticles: false });
         body.teleport({ x: spot.x + ((apart % 3) - 1) * 1.2, y: spot.y, z: spot.z + Math.floor(apart / 3) * 1.2 });
         body.clearVelocity();
       }

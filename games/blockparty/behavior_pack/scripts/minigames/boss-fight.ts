@@ -17,7 +17,7 @@
 // trio shoot from range and close in to hit.
 import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, type Vector3 } from "@minecraft/server";
 import { log } from "@minecade/minigame-core";
-import type { Who } from "../bots.ts";
+import { letFly, type Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { botAim, botArm, botDrawing, botLook, botShoot, botStep, botWait, everyTick, fellOut, flat, floorOf, grounded, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, removeEntity, spawnIn, throwFrom, wear } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
@@ -339,6 +339,7 @@ export const BOSS_FIGHT: MinigameDef = {
       if (bossBody && !isPlayer(bossBody) && !bossDown) {
         const prey = nearestOf(play, bossBody.location, trio.filter((who) => !resting.has(who.key)), boss);
         // Hover a few blocks up while it can fly, toward the nearest player.
+        letFly(bossBody);
         try {
           if (flying() && bossBody.location.y < floorY + 1 + HOVER) bossBody.applyImpulse({ x: 0, y: 0.12, z: 0 });
         } catch {

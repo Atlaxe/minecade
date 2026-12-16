@@ -45,3 +45,11 @@ describe("planRoute", () => {
     expect(stops.some((s) => s.copy)).toBe(true);
   });
 });
+
+describe("planRoute and barriers", () => {
+  it("never climbs a barrier step", () => {
+    const dim = { getBlock: (at: { x: number; y: number; z: number }) => ({ typeId: Math.floor(at.y) === 0 ? "minecraft:stone" : Math.floor(at.x) === 10 && Math.floor(at.y) === 1 ? "minecraft:barrier" : "minecraft:air" }) } as never;
+    const stops = planRoute(dim, { x: 2.5, y: 1, z: 15.5 }, { x: 10.5, y: 2, z: 15.5 });
+    expect(stops.every((stop) => stop.y < 2)).toBe(true);
+  });
+});

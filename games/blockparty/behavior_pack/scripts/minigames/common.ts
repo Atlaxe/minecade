@@ -10,7 +10,7 @@
 // and botArm (a chest opened, a button pressed, a block placed or broken), botCrouch, botLook,
 // botHold and botShoot (a bow drawn, then let go) show the rest.
 import { BlockPermutation, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, hitSound, setGroundTest, setPose, stepBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
+import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, canJump, hitSound, setGroundTest, setPose, stepBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
 import { WRONG } from "../feelings.ts";
 import { dyedLeather, dyeName, type LeatherPiece } from "@minecade/minigame-core/config";
@@ -700,7 +700,7 @@ export function botFlying(play: Play, who: Who): boolean {
  */
 export function botLeap(play: Play, who: Who, to: Vector3, maxSpeed = BOT_RUN): boolean {
   const body = play.bodyOf(who);
-  if (!body || isPlayer(body) || play.pushed(who) || !standing(body)) return false;
+  if (!body || isPlayer(body) || play.pushed(who) || !standing(body) || !canJump(body)) return false;
   const at = body.location;
   const ticks = jumpTicks(to.y - at.y);
   if (ticks === undefined) return false;
@@ -719,10 +719,12 @@ export function botLeap(play: Play, who: Who, to: Vector3, maxSpeed = BOT_RUN): 
 function groundLevel(dimension: Dimension, x: number, z: number, feet: number): number | null | undefined {
   const id = (dy: number) => blockId(dimension, { x, y: feet + dy, z });
   const level = id(0.5);
-  if (!walkThrough(level)) return !/fence|_wall$|border_block/.test(level) && walkThrough(id(1.5)) && walkThrough(id(2.5)) ? 1 : null;
+  // Barriers are walls a bot never climbs or stands on: the arena's edge, which players can't see.
+  if (!walkThrough(level)) return !/fence|_wall$|border_block|barrier/.test(level) && walkThrough(id(1.5)) && walkThrough(id(2.5)) ? 1 : null;
   if (LIQUID.test(level)) return undefined;
   for (const down of [0, 1, 2]) {
     const under = id(-0.5 - down);
+    if (under === "minecraft:barrier") return undefined;
     if (!walkThrough(under)) return -down;
     if (LIQUID.test(under)) return undefined;
   }
