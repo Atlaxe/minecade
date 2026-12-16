@@ -30,4 +30,18 @@ describe("planRoute", () => {
     const stops = planRoute(dim, from, { x: 18.5, y: 1, z: 15.5 });
     expect(stops.at(-1)!.x).toBeLessThan(10);
   });
+
+  it("jumps from block to block along a diagonal line of stones", () => {
+    const stone = (x: number, z: number) => [0, 1, 2, 3].some((i) => x === 2 + 3 * i && z === 12 + 3 * i);
+    const dim = world((x, y, z) => y === 0 && stone(x, z));
+    const stops = planRoute(dim, { x: 2.5, y: 1, z: 12.5 }, { x: 11.5, y: 1, z: 21.5 });
+    expect(stops.filter((s) => s.jump).length).toBeGreaterThanOrEqual(3);
+    expect(stops.at(-1)!.x).toBeGreaterThan(10);
+  });
+
+  it("takes a jump a player made when it can make it", () => {
+    const dim = world((x, y, z) => y === 0 && z === 15 && (x <= 9 || x >= 12) && x >= 0 && x < 30);
+    const stops = planRoute(dim, from, { x: 18.5, y: 1, z: 15.5 }, [{ from: { x: 9.5, y: 1, z: 15.5 }, to: { x: 12.5, y: 1, z: 15.5 } }]);
+    expect(stops.some((s) => s.copy)).toBe(true);
+  });
 });

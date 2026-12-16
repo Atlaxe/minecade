@@ -10,7 +10,7 @@
 // and botArm (a chest opened, a button pressed, a block placed or broken), botCrouch, botLook,
 // botHold and botShoot (a bow drawn, then let go) show the rest.
 import { BlockPermutation, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, setPose, stepBot, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
+import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, setGroundTest, setPose, stepBot, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
 import { dyedLeather, dyeName, type LeatherPiece } from "@minecade/minigame-core/config";
 import { TEST_ARENAS, layTestArena, testArenaCopies, testArenaField } from "./test-arenas.ts";
@@ -603,6 +603,8 @@ export function standing(body: Entity): boolean {
   }
 }
 
+setGroundTest(standing);
+
 /** A jump's speed up (a player's, as hop() gives a bot), and gravity and drag on it each tick. */
 const JUMP_UP = 0.42;
 const GRAVITY = 0.08;
@@ -733,70 +735,20 @@ function landingAlong(dimension: Dimension, at: Vector3, wx: number, wz: number,
   return { x: at.x + wx * aim, y: at.y + first.level, z: at.z + wz * aim };
 }
 
-/** Degrees off its way a bot at a gap looks for somewhere to jump to, its own way first. */
-const JUMP_FAN = [0, 20, -20, 40, -40, 60, -60, 80, -80];
-/** Bots waiting at an edge with nowhere to jump, by body id: the tick they look again. */
-const edgeWait = new Map<string, number>();
-
 /**
- * A bot running a parkour course's tick, as a player runs one: toward `target` at `speed` (a Medium
- * bot's: botPace), hopping up a step, and at the edge of a gap jumping it (botLeap) onto the nearest
- * ground ahead, or a little to a side when that's closer to `target`; with nowhere to jump it waits at
- * the edge (a gap that comes back, a trap's floor, is looked at again every few ticks). A jump now and
- * then falls short, more often for a weaker bot (botSlip). True once it's within `near` of `target`.
+ * A bot running a parkour course's tick, as a player runs one: toward `target` at `speed`, hopping
+ * up steps and jumping gaps from block to block by a route (botChase), copying jumps players make,
+ * and now and then falling short. True once it's within `near` of `target`.
  */
 export function botParkour(play: Play, who: Who, target: Vector3, speed = BOT_WALK, near = 0.5): boolean {
-  const body = play.bodyOf(who);
-  if (!body || isPlayer(body) || play.pushed(who) || botFlying(play, who)) return false;
-  const at = body.location;
-  const dx = target.x - at.x;
-  const dz = target.z - at.z;
-  const gap = Math.hypot(dx, dz);
-  if (gap <= near) {
-    stepBot(body, 0, 0);
-    return true;
-  }
-  const ux = dx / gap;
-  const uz = dz / gap;
-  const step = Math.min(botPace(play, speed), gap);
-  // Off the ground (walked off, or a push's end): it steers as it falls, never bouncing on.
-  if (!standing(body)) {
-    if (bounced(body)) moveBot(body, ux * step, 0, uz * step);
-    else stepBot(body, ux * step, uz * step);
-    return false;
-  }
-  const { dimension } = play;
-  const front = groundLevel(dimension, at.x + ux * 0.55, at.z + uz * 0.55, at.y);
-  if (front === 1 || front === null) {
-    // A step: hop up it. A wall: push on, sliding along it.
-    stepBot(body, ux * step, uz * step, front === 1 ? 1 : 0);
-    return false;
-  }
-  const ahead = groundLevel(dimension, at.x + ux * (step + 0.1), at.z + uz * (step + 0.1), at.y);
-  if (ahead === 0 || ahead === -1) {
-    stepBot(body, ux * step, uz * step);
-    return false;
-  }
-  // A gap at its feet: jump it, or wait at the edge.
-  if ((edgeWait.get(body.id) ?? 0) <= system.currentTick) {
-    for (const turn of JUMP_FAN) {
-      const rad = (turn * Math.PI) / 180;
-      const wx = ux * Math.cos(rad) - uz * Math.sin(rad);
-      const wz = ux * Math.sin(rad) + uz * Math.cos(rad);
-      let to = landingAlong(dimension, at, wx, wz, BOT_RUN);
-      if (!to || (turn !== 0 && flat(to, target) > gap - 0.5)) continue;
-      if (play.random() < botSlip(play, 0.03)) to = { x: at.x + (to.x - at.x) * 0.75, y: to.y, z: at.z + (to.z - at.z) * 0.75 };
-      if (botLeap(play, who, to)) return false;
-    }
-    edgeWait.set(body.id, system.currentTick + 5);
-  }
-  stepBot(body, 0, 0);
-  return false;
+  return botChase(play, who, target, speed, near);
 }
 
 /** Nodes a bot's route search looks at, and how far from the bot (blocks) it looks. */
 const ROUTE_NODES = 500;
 const ROUTE_RADIUS = 24;
+/** Most gaps a search looks for a landing across (each is a scan of ground). */
+const ROUTE_JUMP_SCANS = 150;
 /** Ticks a bot goes without a new route search, and the longest it spends reaching one stop of a route. */
 const ROUTE_EVERY = 20;
 const STOP_TICKS = 40;
@@ -818,6 +770,55 @@ const ROUTE_WAYS = [
 interface Stop extends Vector3 {
   /** Set when this stop is a jump's landing. */
   jump?: boolean;
+  /** Set when the jump is one a player made (the landing is theirs, not found). */
+  copy?: boolean;
+}
+
+/** A jump a player made: where they left the ground and where they came down. */
+export interface Leap {
+  from: Vector3;
+  to: Vector3;
+}
+const learned = new WeakMap<Play, { at: number; seen: Map<string, { air: boolean; ground: Vector3; from?: Vector3 }>; leaps: Leap[] }>();
+/** The most player jumps a game's bots remember, the furthest one they follow. */
+const LEAPS_KEPT = 30;
+const LEAP_MAX = 8;
+
+/**
+ * What the game's bots have seen its players jump (once a tick, whoever asks): each player's jumps
+ * and drops, kept as take-off and landing spots so a bot at the same spot makes the same jump.
+ */
+function learnLeaps(play: Play): Leap[] {
+  let memory = learned.get(play);
+  if (!memory) learned.set(play, (memory = { at: -1, seen: new Map(), leaps: [] }));
+  if (memory.at === system.currentTick) return memory.leaps;
+  memory.at = system.currentTick;
+  for (const who of play.inPlay()) {
+    const player = who.player;
+    if (!player) continue;
+    try {
+      const air = !player.isOnGround;
+      const here = player.location;
+      const seen = memory.seen.get(player.id);
+      if (!seen) {
+        memory.seen.set(player.id, { air, ground: { ...here } });
+        continue;
+      }
+      if (!air) {
+        const length = seen.from ? flat(seen.from, here) : 0;
+        if (seen.air && seen.from && length > 1.5 && length <= LEAP_MAX && Math.abs(here.y - seen.from.y) <= 1.2) {
+          memory.leaps.push({ from: seen.from, to: { ...here } });
+          if (memory.leaps.length > LEAPS_KEPT) memory.leaps.shift();
+        }
+        seen.from = undefined;
+        seen.ground = { ...here };
+      } else if (!seen.air) seen.from = seen.ground;
+      seen.air = air;
+    } catch {
+      // gone
+    }
+  }
+  return memory.leaps;
 }
 /** Routes of bots chasing (botChase), by body id: what's left of it, the tick it was last looked for, and when the bot reached its stop. */
 const routes = new Map<string, { stops: Stop[]; stamp: number }>();
@@ -828,7 +829,7 @@ const lastSearch = new Map<string, number>();
  * jumps over gaps onto the ground past them (landingAlong). When the goal can't be reached it goes as
  * near as the search got. Empty when it can't get any nearer.
  */
-export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3): Stop[] {
+export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, leaps: readonly Leap[] = []): Stop[] {
   interface Node {
     x: number;
     z: number;
@@ -837,6 +838,7 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3): S
     f: number;
     via?: Node;
     jump?: Vector3;
+    copy?: boolean;
   }
   const seen = new Map<string, number | null | undefined>();
   const ground = (x: number, z: number, y: number) => {
@@ -853,6 +855,7 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3): S
   let closest = start;
   let closestH = heuristic(start.x, start.z, start.y);
   let end: Node | undefined;
+  let scans = 0;
   for (let used = 0; open.length > 0 && used < ROUTE_NODES; used++) {
     let at = 0;
     for (let i = 1; i < open.length; i++) if (open[i].f < open[at].f) at = i;
@@ -868,9 +871,9 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3): S
       closest = n;
       closestH = h;
     }
-    const add = (x: number, z: number, y: number, step: number, jump?: Vector3) => {
+    const add = (x: number, z: number, y: number, step: number, jump?: Vector3, copy?: boolean) => {
       if (Math.hypot(x - start.x, z - start.z) > ROUTE_RADIUS) return;
-      const next: Node = { x, z, y, g: n.g + step, f: 0, via: n, jump };
+      const next: Node = { x, z, y, g: n.g + step, f: 0, via: n, jump, copy };
       const k = key(next);
       if (closed.has(k) || (cost.get(k) ?? Infinity) <= next.g) return;
       cost.set(k, next.g);
@@ -884,14 +887,23 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3): S
         // A corner is cut only when both ways round it are level ground.
         if (diagonal && (ground(n.x + dx, n.z, n.y) !== 0 || ground(n.x, n.z + dz, n.y) !== 0)) continue;
         add(n.x + dx, n.z + dz, n.y + level, (diagonal ? 1.4 : 1) + (level === 1 ? 1 : 0) + (level < 0 ? 0.5 : 0));
-      } else if (level === undefined && !diagonal) {
-        const to = landingAlong(dimension, { x: n.x + 0.5, y: n.y, z: n.z + 0.5 }, dx, dz, BOT_RUN);
+      } else if (level === undefined && scans < ROUTE_JUMP_SCANS) {
+        scans++;
+        const long = Math.hypot(dx, dz);
+        const to = landingAlong(dimension, { x: n.x + 0.5, y: n.y, z: n.z + 0.5 }, dx / long, dz / long, BOT_RUN);
         if (to) add(Math.floor(to.x), Math.floor(to.z), to.y, 3 + Math.hypot(to.x - n.x - 0.5, to.z - n.z - 0.5), to);
       }
     }
+    // A jump a player made from about here (when a bot can make it).
+    for (const leap of leaps) {
+      if (Math.hypot(leap.from.x - n.x - 0.5, leap.from.z - n.z - 0.5) > 0.9 || Math.abs(leap.from.y - n.y) > 1) continue;
+      const reach = flat(leap.from, leap.to);
+      const ticks = jumpTicks(leap.to.y - leap.from.y);
+      if (ticks !== undefined && reach / ticks <= BOT_RUN) add(Math.floor(leap.to.x), Math.floor(leap.to.z), leap.to.y, 1 + reach / 2, leap.to, true);
+    }
   }
   const stops: Stop[] = [];
-  for (let n: Node | undefined = end ?? closest; n && n !== start; n = n.via) stops.unshift(n.jump ? { ...n.jump, jump: true } : { x: n.x + 0.5, y: n.y, z: n.z + 0.5 });
+  for (let n: Node | undefined = end ?? closest; n && n !== start; n = n.via) stops.unshift(n.jump ? { ...n.jump, jump: true, copy: n.copy } : { x: n.x + 0.5, y: n.y, z: n.z + 0.5 });
   return stops;
 }
 
@@ -903,6 +915,7 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3): S
  * `near` of `target`.
  */
 export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK, near = 0.3): boolean {
+  learnLeaps(play);
   const body = play.bodyOf(who);
   if (!body || isPlayer(body) || play.pushed(who) || botFlying(play, who)) return false;
   const at = body.location;
@@ -930,7 +943,7 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
     }
     if (tick - (lastSearch.get(body.id) ?? -999) >= ROUTE_EVERY) {
       lastSearch.set(body.id, tick);
-      const stops = planRoute(play.dimension, at, target);
+      const stops = planRoute(play.dimension, at, target, learnLeaps(play));
       if (stops.length) routes.set(body.id, (route = { stops, stamp: tick }));
     }
     if (!route) {
@@ -944,7 +957,7 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
     const sx = stop.x - at.x;
     const sz = stop.z - at.z;
     const way = Math.abs(sx) > Math.abs(sz) ? { x: Math.sign(sx), z: 0 } : { x: 0, z: Math.sign(sz) };
-    let to = landingAlong(play.dimension, at, way.x, way.z, BOT_RUN) ?? stop;
+    let to = (stop.copy ? undefined : landingAlong(play.dimension, at, way.x, way.z, BOT_RUN)) ?? stop;
     if (play.random() < botSlip(play, MISS_ODDS)) to = { x: at.x + (to.x - at.x) * MISS_SHARE, y: to.y, z: at.z + (to.z - at.z) * MISS_SHARE };
     if (botLeap(play, who, to)) route.stops.shift();
     else route.stops.length = 0;

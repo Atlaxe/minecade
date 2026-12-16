@@ -75,16 +75,22 @@ export function hopUp(climb: number): number {
   return Math.min(0.42, Math.sqrt(2 * BOT_GRAVITY * (climb + 0.15)));
 }
 
+/** How a bot is told to be on the ground (common.ts sets it to standing(); isOnGround alone misreads a bot). */
+let onGround = (body: Entity): boolean => body.isOnGround;
+export function setGroundTest(test: (body: Entity) => boolean): void {
+  onGround = test;
+}
+
 /**
  * One tick's step for a bot: `x` and `z` blocks this tick, keeping whatever it's falling at; `climb`
- * (blocks) a step up ahead, which it hops up when it isn't on its way up already (a bot set moving
- * doesn't step up on its own).
+ * (blocks) a step up ahead, which it hops up only from the ground (never in the air: that was a bot
+ * levitating up a wall); a bot set moving doesn't step up on its own.
  */
 export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
   try {
     const fall = body.getVelocity().y;
     body.clearVelocity();
-    body.applyImpulse({ x, y: climb > 0 && fall <= 0.01 ? hopUp(climb) : fall, z });
+    body.applyImpulse({ x, y: climb > 0 && fall <= 0.01 && onGround(body) ? hopUp(climb) : fall, z });
     if (Math.hypot(x, z) > 0.01) turnToward(body, (Math.atan2(-x, z) * 180) / Math.PI);
   } catch {
     // gone
