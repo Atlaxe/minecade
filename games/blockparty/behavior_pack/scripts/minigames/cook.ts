@@ -32,6 +32,7 @@ import file from "../../../minigames/cook.json";
 import { MARKUP } from "./arenas.ts";
 import { blockAt, blockId, botArm, botHold, botLook, botStep, botWait, everyTick, flat, inside, item, onPlan, pick, placesBy, removeEntity, setBlock, sideMap, spawnIn, winnerBy } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 interface Ingredient {
   id: string;
@@ -516,7 +517,7 @@ export const COOK: MinigameDef = {
     const middleOf = (at: Vector3, dy = 0): Vector3 => ({ x: Math.floor(at.x) + 0.5, y: Math.floor(at.y) + dy, z: Math.floor(at.z) + 0.5 });
     const sound = (id: string, at: Vector3, volume = 0.7) => {
       try {
-        dimension.playSound(id, middleOf(at, 0.5), { volume });
+        dimension.playSound(sfx(id), middleOf(at, 0.5), { volume });
       } catch {
         // unloaded
       }
@@ -741,7 +742,7 @@ export const COOK: MinigameDef = {
             pot.cooking = undefined;
             if (who) play.tell(who, `Your ${pot.ready.name} is ready in the pot!`, 60);
             try {
-              player?.playSound("random.orb", { volume: 0.8 });
+              player?.playSound(sfx("random.orb"), { volume: 0.8 });
             } catch {
               // gone
             }

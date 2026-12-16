@@ -7,6 +7,7 @@ import type { Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { botBrawl, everyTick, fellOut, floorOf, onPlan, placesByOut } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /**
  * A knock-off: hits push (Knockback setting); a fall below Kill Y, or `outBy` saying so, is out.
@@ -29,7 +30,7 @@ export async function knockOff(play: Play, outBy?: (who: Who, at: Vector3) => st
       if (why) {
         outAt.set(who.key, tick);
         play.out(who);
-        play.dimension.playSound("game.player.hurt", body.location, { volume: 1 });
+        play.dimension.playSound(sfx("game.player.hurt"), body.location, { volume: 1 });
         play.say(`${who.name} ${why}.`);
         continue;
       }

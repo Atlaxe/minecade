@@ -7,6 +7,7 @@ import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockId, botBrawl, botPace, botStep, everyTick, isPlayer, moveBot, onPlan, placesBy } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** A bot's climb, blocks a tick (a player's is about 0.12; a Medium bot's: botPace). */
 const BOT_CLIMB = 0.11;
@@ -67,7 +68,7 @@ export const LADDER: MinigameDef = {
         if (over(top, body.location, 0, 2) && body.location.y >= top.min.y + 0.9) {
           finished.push(who.key);
           play.tell(who, "You reached the top!", 40);
-          dimension.playSound("random.levelup", body.location, { volume: 0.8 });
+          dimension.playSound(sfx("random.levelup"), body.location, { volume: 0.8 });
           continue;
         }
         if (isPlayer(body)) continue;

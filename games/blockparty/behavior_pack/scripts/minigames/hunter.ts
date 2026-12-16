@@ -12,6 +12,7 @@ import { BOT_RUN, BOT_WALK, isPlayer, stepBot, stepToward, thinkTicks, type Who 
 import { MARKUP } from "./arenas.ts";
 import { botArm, botLook, botPace, botWait } from "./common.ts";
 import { at, fill, middleOf, over, spread, testField, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** The test arena: length (x) and width (z) inside the walls, and where the gold starts from the near end. */
 const LENGTH = 40;
@@ -88,7 +89,7 @@ export const HUNTER: MinigameDef = {
       if (caught.has(who.key) || safe.has(who.key)) return;
       caught.add(who.key);
       play.out(who);
-      play.dimension.playSound("game.player.hurt", play.bodyOf(who)?.location ?? goalMiddle, { volume: 1 });
+      play.dimension.playSound(sfx("game.player.hurt"), play.bodyOf(who)?.location ?? goalMiddle, { volume: 1 });
       play.say(`${hunter.name} caught ${who.name}.`);
     };
     // A player hunter catches by hitting.
@@ -116,7 +117,7 @@ export const HUNTER: MinigameDef = {
         if (over(goal, body.location)) {
           safe.add(who.key);
           play.say(`${who.name} is home.`);
-          play.dimension.playSound("random.orb", body.location, { volume: 1 });
+          play.dimension.playSound(sfx("random.orb"), body.location, { volume: 1 });
           if (!isPlayer(body)) stepBot(body, 0, 0);
         }
       }

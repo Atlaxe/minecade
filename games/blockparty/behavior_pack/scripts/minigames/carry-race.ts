@@ -13,6 +13,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, botArm, botSlip, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, item, onPlan, stepBot, walkPath, yawToward } from "./common.ts";
 import { middleOf, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const CALLS = ["Left", "Right", "Straight", "Back"] as const;
 /** How high over the walker's feet the rider is kept. */
@@ -107,7 +108,7 @@ export const CARRY_RACE: MinigameDef = {
       const walker = walkers[s];
       play.tell(walker, `${word}!`, 30);
       const body = play.bodyOf(walker);
-      if (body) dimension.playSound("note.pling", body.location, { pitch: CALLS.indexOf(word as never) * 0.2 + 0.8 });
+      if (body) dimension.playSound(sfx("note.pling"), body.location, { pitch: CALLS.indexOf(word as never) * 0.2 + 0.8 });
     };
     scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
       const s = riders.findIndex((rider) => rider?.player?.id === source.id);

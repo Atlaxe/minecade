@@ -16,6 +16,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, botArm, botHold, botStep, everyTick, fellOut, flat, floorOf, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, setBlock, sideMap, teamLeather, wear, winnerBy } from "./common.ts";
 import { middleOf, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const WOOL = ["minecraft:red_wool", "minecraft:blue_wool"] as const;
 const SWORD = "minecraft:stone_sword";
@@ -124,7 +125,7 @@ export const WOOL_GAME: MinigameDef = {
       if (resting.has(who.key) || play.isOut(who)) return;
       dropWool(who);
       const downAt = play.bodyOf(who)?.location;
-      if (downAt) dimension.playSound("game.player.hurt", downAt, { volume: 1 });
+      if (downAt) dimension.playSound(sfx("game.player.hurt"), downAt, { volume: 1 });
       resting.add(who.key);
       grudges.delete(who.key);
       patrols.delete(who.key);
@@ -225,7 +226,7 @@ export const WOOL_GAME: MinigameDef = {
             botArm(play, who);
             botHold(play, who, WOOL[rival]);
           }
-          dimension.playSound("note.pling", body.location, { volume: 1, pitch: 1.3 });
+          dimension.playSound(sfx("note.pling"), body.location, { volume: 1, pitch: 1.3 });
           play.say(`${who.name} took the ${teams[rival].name} wool.`);
           play.tell(who, "You have the wool! Take it to your base.", 60);
           for (const one of sides[rival]) play.tell(one, "Your wool was taken!", 60);
@@ -236,7 +237,7 @@ export const WOOL_GAME: MinigameDef = {
           standWool(rival);
           putDown(who);
           botArm(play, who);
-          dimension.playSound("random.levelup", body.location, { volume: 1 });
+          dimension.playSound(sfx("random.levelup"), body.location, { volume: 1 });
           play.say(`${who.name} captured the ${teams[rival].name} wool for ${teams[side].name}.`);
           showCaptures(side);
           if (captures[side] >= needed) winner = side;

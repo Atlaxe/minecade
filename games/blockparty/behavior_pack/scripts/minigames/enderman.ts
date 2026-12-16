@@ -15,6 +15,7 @@ import { MolangVariableMap } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { botFace, botSlip, everyTick, isPlayer, lookAngle, onPlan, placesByOut, spawnIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** Ticks between rounds. */
 const BETWEEN = 50;
@@ -115,7 +116,7 @@ export const ENDERMAN: MinigameDef = {
         if (tick % Math.max(RESTLESS_LAST, every) === 0) restless();
         if (tick % 20 === 0) {
           try {
-            dimension.playSound("mob.endermen.idle", spot, { volume: 1 + tick / snap });
+            dimension.playSound(sfx("mob.endermen.idle"), spot, { volume: 1 + tick / snap });
           } catch {
             // unloaded
           }
@@ -123,7 +124,7 @@ export const ENDERMAN: MinigameDef = {
       });
       if (scope.disposed) break;
       try {
-        dimension.playSound("mob.endermen.scream", spot, { volume: 3 });
+        dimension.playSound(sfx("mob.endermen.scream"), spot, { volume: 3 });
       } catch {
         // unloaded
       }

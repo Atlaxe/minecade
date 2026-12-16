@@ -17,6 +17,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botSlip, botStep, botStop, everyTick, flat, jumpTicks, moveTo, onPlan, pick, placesBy, removeEntity, setBlock, spawnIn, walkThrough } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const CARTS = ["minecraft:minecart", "minecraft:chest_minecart", "minecraft:hopper_minecart"] as const;
 const TNT_CART = "minecraft:tnt_minecart";
@@ -293,7 +294,7 @@ export const MINECARTS: MinigameDef = {
             } catch {
               // unloaded
             }
-            dimension.playSound("random.explode", at, { volume: 2 });
+            dimension.playSound(sfx("random.explode"), at, { volume: 2 });
             for (const near of play.inPlay()) {
               const nearBody = play.bodyOf(near);
               if (nearBody && flat(nearBody.location, at) <= tntRadius) sendBack(near, "Boom!", tick);

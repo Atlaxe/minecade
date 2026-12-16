@@ -12,6 +12,7 @@ import { SHOWN } from "../animations.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, botSlip, botStep, botStop, everyTick, flat, moveTo, onPlan, placesBy, spawnIn } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** How often a bot stops late (and goes back; a Medium bot's: botSlip). */
 const BOT_LATE = 0.15;
@@ -84,7 +85,7 @@ export const MOB_FREEZE: MinigameDef = {
     };
     const sound = (id: string, volume = 2) => {
       try {
-        dimension.playSound(id, spot, { volume });
+        dimension.playSound(sfx(id), spot, { volume });
       } catch {
         // unloaded
       }

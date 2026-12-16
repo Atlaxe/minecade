@@ -13,6 +13,7 @@ import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, botSlip, botStep, everyTick, onPlan, placesBy, setBlock, winnerBy } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const STEPS = [
   [1, 0],
@@ -177,7 +178,7 @@ export const SLITHER: MinigameDef = {
     play.notice(sides.map((side, index) => `${COLORS[index % COLORS.length].name}§r ${side.map((who) => who.name).join(" and ")}`).join("   "));
     const shown = sides.map(() => -1);
     const lastSound = new Map<string, number>();
-    for (const who of sides.flat()) who.player?.playSound("note.pling", { volume: 0.7, pitch: 1.2 });
+    for (const who of sides.flat()) who.player?.playSound(sfx("note.pling"), { volume: 0.7, pitch: 1.2 });
     await everyTick(play, total, (tick) => {
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
@@ -188,7 +189,7 @@ export const SLITHER: MinigameDef = {
           paint(Math.floor(here / depth), here % depth, side);
           if (who.player && tick - (lastSound.get(who.key) ?? -99) >= 10) {
             lastSound.set(who.key, tick);
-            who.player.playSound("dig.cloth", { volume: 0.5, pitch: 1 + side * 0.1 });
+            who.player.playSound(sfx("dig.cloth"), { volume: 0.5, pitch: 1 + side * 0.1 });
           }
         }
         if (who.player || here === undefined) continue;

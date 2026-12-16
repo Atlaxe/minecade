@@ -19,6 +19,7 @@ import { BlockPermutation, type Dimension, type Entity, type Vector3 } from "@mi
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockAt, botArm, botFace, botStep, everyTick, inside, moveTo, onPlan, placesBy, removeEntity, shuffled, spawnIn, tilesOf, yawToward } from "./common.ts";
 import { fill, middleOf, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const DOOR = "minecraft:wooden_door";
 const CREEPER = "blockparty:creeper";
@@ -211,10 +212,10 @@ export const MONTECARLO: MinigameDef = {
       try {
         if (creeper) {
           mob?.setProperty("blockparty:lit", true);
-          dimension.playSound("random.fuse", door.behind);
+          dimension.playSound(sfx("random.fuse"), door.behind);
         } else {
           mob?.runCommand("replaceitem entity @s slot.weapon.mainhand 0 minecraft:bow");
-          dimension.playSound("mob.skeleton.say", door.behind);
+          dimension.playSound(sfx("mob.skeleton.say"), door.behind);
         }
       } catch {
         // gone
@@ -224,9 +225,9 @@ export const MONTECARLO: MinigameDef = {
         try {
           if (creeper) {
             dimension.spawnParticle("minecraft:huge_explosion_emitter", { x: at.x, y: at.y + 1, z: at.z });
-            dimension.playSound("random.explode", at);
+            dimension.playSound(sfx("random.explode"), at);
           } else {
-            dimension.playSound("random.bow", at);
+            dimension.playSound(sfx("random.bow"), at);
             dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + 1, z: at.z });
           }
         } catch {
@@ -238,7 +239,7 @@ export const MONTECARLO: MinigameDef = {
         if (!hit) return;
         play.push(who, at, 1.5);
         try {
-          dimension.playSound("game.player.hurt", hit.location);
+          dimension.playSound(sfx("game.player.hurt"), hit.location);
           dimension.spawnParticle("minecraft:critical_hit_emitter", { x: hit.location.x, y: hit.location.y + 1, z: hit.location.z });
           who.player?.camera.fade({ fadeColor: { red: 0.55, green: 0, blue: 0 }, fadeTime: { fadeInTime: 0.1, holdTime: (back - STRIKE) / 20, fadeOutTime: 0.5 } });
         } catch {

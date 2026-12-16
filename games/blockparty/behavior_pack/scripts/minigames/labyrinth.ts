@@ -17,7 +17,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, botArm, botLook, botPace, everyTick, flat, isPlayer, onPlan, setBlock, stepToward } from "./common.ts";
 import { over, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
-import { setFree } from "../sounds.ts";
+import { setFree, sfx } from "../sounds.ts";
 import { cellCenter, cellOf, clearLine, generateMaze, layoutFor, pickPortals, route, solidAt, wanderGoal, type Layout, type Maze } from "./labyrinth-maze.ts";
 
 const WALL = "minecraft:birch_leaves";
@@ -137,7 +137,7 @@ export const LABYRINTH: MinigameDef = {
       if (out.has(who.key) || free.has(who.key)) return;
       out.add(who.key);
       play.out(who);
-      play.dimension.playSound("game.player.hurt", play.bodyOf(who)?.location ?? goal, { volume: 1 });
+      play.dimension.playSound(sfx("game.player.hurt"), play.bodyOf(who)?.location ?? goal, { volume: 1 });
       play.say(`${hunter.name} caught ${who.name}.`);
     };
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
@@ -187,7 +187,7 @@ export const LABYRINTH: MinigameDef = {
     const cooldown = new Map<string, number>();
     play.freeze(hunter, headStart);
     play.notice("Run! Everyone not caught must get out.");
-    play.dimension.playSound("note.bell", goal, { volume: 1.2 });
+    play.dimension.playSound(sfx("note.bell"), goal, { volume: 1.2 });
     await everyTick(play, total, (tick) => {
       tickNow = tick;
       // The hunter's camera, high over their head.
@@ -218,9 +218,9 @@ export const LABYRINTH: MinigameDef = {
         if (from < 0 || Math.abs(body.location.y - standY) > 1.5) continue;
         const to = pads[1 - from];
         try {
-          play.dimension.playSound("mob.endermen.portal", body.location, { volume: 0.6 });
+          play.dimension.playSound(sfx("mob.endermen.portal"), body.location, { volume: 0.6 });
           body.teleport({ x: to.x, y: body.location.y, z: to.z });
-          play.dimension.playSound("mob.endermen.portal", to, { volume: 0.6 });
+          play.dimension.playSound(sfx("mob.endermen.portal"), to, { volume: 0.6 });
           for (let i = 0; i < 12; i++) play.dimension.spawnParticle("minecraft:basic_portal_particle", { x: to.x + (play.random() - 0.5), y: standY + play.random() * 2, z: to.z + (play.random() - 0.5) });
         } catch {
           // gone
@@ -234,7 +234,7 @@ export const LABYRINTH: MinigameDef = {
         if (over(exit, body.location, 1, 3)) {
           free.add(who.key);
           play.say(`${who.name} got out.`);
-          play.dimension.playSound("random.levelup", body.location, { volume: 0.8 });
+          play.dimension.playSound(sfx("random.levelup"), body.location, { volume: 0.8 });
           play.finish(who);
           continue;
         }

@@ -16,6 +16,7 @@ import type { Who } from "../bots.ts";
 import file from "../../../minigames/scramble.json";
 import { blockAt, botArm, botHold, botLook, botStep, botWait, everyTick, flat, moveTo, onPlan, pick, placesBy, setBlock, shuffled } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const CALLS: readonly string[] = file.calls;
 const FILL: readonly string[] = file.fill;
@@ -45,13 +46,13 @@ function titleName(id: string): string {
 /** A chest's open and close sounds at `at`, as when a player looks in it for a moment. */
 function openChestSound(play: Play, at: Vector3): void {
   try {
-    play.dimension.playSound("random.chestopen", at, { volume: 0.6 });
+    play.dimension.playSound(sfx("random.chestopen"), at, { volume: 0.6 });
   } catch {
     // unloaded
   }
   play.scope.timeout(() => {
     try {
-      play.dimension.playSound("random.chestclosed", at, { volume: 0.6 });
+      play.dimension.playSound(sfx("random.chestclosed"), at, { volume: 0.6 });
     } catch {
       // unloaded
     }

@@ -4,6 +4,7 @@ import { runGameServer } from "@minecade/minigame-core/game";
 import config from "../../game.config.ts";
 import { BOARD_CAM_ENUM, BOARD_CAM_WORDS, SPACE_CAM_ENUM, SPACE_CAM_WORDS } from "./camera-tuning.ts";
 import { MINIGAMES } from "./minigames/index.ts";
+import { sfx } from "./sounds.ts";
 import { BlockPartySpike } from "./spike.ts";
 import { TEST_ENUM, TEST_WORDS } from "./tests-menu.ts";
 
@@ -71,6 +72,27 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
         const problem = current ? current.holdGame(player as Player) : "Block Party isn't running yet.";
         if (problem !== undefined) (player as Player).sendMessage(say.error(problem));
       });
+      return { status: CustomCommandStatus.Success };
+    },
+  );
+  // /soundtest (testing): plays a few sounds straight at the typer, a second apart, each vanilla's
+  // then Block Party's Environment copy (sounds.ts, sfx), naming each in chat and any error.
+  customCommandRegistry.registerCommand(
+    { name: "blockparty:soundtest", description: "Testing: play vanilla sounds and Block Party's copies to you, one a second", permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false },
+    (origin) => {
+      const player = origin.sourceEntity;
+      if (player?.typeId !== "minecraft:player") return { status: CustomCommandStatus.Failure, message: "Only a player can hear the sound test." };
+      const tests = ["random.click", "random.orb", "note.pling", "random.levelup"].flatMap((id) => [id, sfx(id)]);
+      tests.forEach((sound, i) => system.runTimeout(() => {
+        if (!player.isValid) return;
+        const who = player as Player;
+        try {
+          who.playSound(sound, { volume: 1 });
+          who.sendMessage(`Sound ${i + 1}/${tests.length}: ${sound}`);
+        } catch (error) {
+          who.sendMessage(say.error(`Sound ${i + 1}/${tests.length}: ${sound} failed: ${String(error)}`));
+        }
+      }, 20 + i * 20));
       return { status: CustomCommandStatus.Success };
     },
   );

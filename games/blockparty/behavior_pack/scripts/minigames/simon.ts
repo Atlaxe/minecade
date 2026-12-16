@@ -18,6 +18,7 @@ import { ButtonState, InputButton, world, type Entity, type Player, type Vector3
 import type { Who } from "../bots.ts";
 import { blockId, botArm, botCrouch, botJump, botOdds, botSlip, botWait, everyTick, isPlayer, onPlan, pick, placesByOut } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const COLORS = [
   { id: "red", name: "red", off: "minecraft:red_terracotta", on: "minecraft:red_concrete" },
@@ -233,7 +234,7 @@ export const SIMON: MinigameDef = {
         const left = (lives.get(who.key) ?? 1) - 1;
         lives.set(who.key, left);
         try {
-          who.player?.playSound("note.bass");
+          who.player?.playSound(sfx("note.bass"));
         } catch {
           // gone
         }

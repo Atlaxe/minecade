@@ -17,6 +17,7 @@ import { moveBot } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, blockId, botFlying, botParkour, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, standing, tilesOf, walkThrough } from "./common.ts";
 import { middleOf, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** How far apart (blocks) teammates get before the rope goes taut. */
 const SLACK = 5;
@@ -123,7 +124,7 @@ export const PARKOUR: MinigameDef = {
           restart(s, tick);
           for (const who of side) {
             play.tell(who, "A fall! Back to your checkpoint.", 30);
-            who.player?.playSound("game.player.hurt", { volume: 1 });
+            who.player?.playSound(sfx("game.player.hurt"), { volume: 1 });
           }
           return;
         }
@@ -136,11 +137,11 @@ export const PARKOUR: MinigameDef = {
           checkpoints.forEach((box, c) => {
             if (c > reached[s] && inside(box, body.location, 0.5)) {
               reached[s] = c;
-              who.player?.playSound("note.pling", { volume: 0.8, pitch: 1.5 });
+              who.player?.playSound(sfx("note.pling"), { volume: 0.8, pitch: 1.5 });
             }
           });
           if (finish && inside(finish, body.location, 0.5)) {
-            if (!done[s].has(who.key)) who.player?.playSound("random.levelup", { volume: 0.8 });
+            if (!done[s].has(who.key)) who.player?.playSound(sfx("random.levelup"), { volume: 0.8 });
             done[s].add(who.key);
           }
           else done[s].delete(who.key);

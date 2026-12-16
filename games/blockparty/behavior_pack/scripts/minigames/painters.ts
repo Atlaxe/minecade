@@ -10,6 +10,7 @@ import { BOT_WALK, isPlayer, stepToward } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { botPace } from "./common.ts";
 import { at, fill, spread, testField, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** The test arena: the floor's width each way, its corner from the arena's, and its height. */
 const FLOOR = 20;
@@ -69,7 +70,7 @@ export const PAINTERS: MinigameDef = {
     const width = floor.max.x - x0 + 1;
     const depth = floor.max.z - z0 + 1;
     const total = play.setting("playTime") * 20;
-    for (const who of sides.flat()) who.player?.playSound("note.pling", { volume: 0.7, pitch: 1.2 });
+    for (const who of sides.flat()) who.player?.playSound(sfx("note.pling"), { volume: 0.7, pitch: 1.2 });
     // One notice for everyone (no titles): who paints for which team.
     play.notice(`Paint!\n${sides.map((members, side) => `${TEAMS[side].name}§r: ${members.map((who) => who.name).join(" and ")}`).join("   ")}`);
     /** Each floor block's team (by x * depth + z), -1 while unpainted. */
@@ -110,7 +111,7 @@ export const PAINTERS: MinigameDef = {
         counts[side]++;
         if (who.player && tick - (lastSound.get(who.key) ?? -99) >= 10) {
           lastSound.set(who.key, tick);
-          who.player.playSound("dig.cloth", { volume: 0.5, pitch: 1 + side * 0.2 });
+          who.player.playSound(sfx("dig.cloth"), { volume: 0.5, pitch: 1 + side * 0.2 });
         }
         try {
           dimension.getBlock({ x: x0 + fx, y: floorY, z: z0 + fz })?.setType(TEAMS[side].block);

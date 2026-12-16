@@ -52,6 +52,7 @@ import {
   walkThrough,
 } from "./common.ts";
 import { middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const KINDS = ["waterlog", "lava", "slime", "tnt", "cobweb", "tightrope", "parkour"] as const;
 type Kind = (typeof KINDS)[number];
@@ -224,7 +225,7 @@ export const TRAP_MASTER: MinigameDef = {
       if (safe.has(who.key) || play.isOut(who) || now() < (grace.get(who.key) ?? 0)) return;
       grace.set(who.key, now() + GRACE);
       const body = play.bodyOf(who);
-      if (body) dimension.playSound("game.player.hurt", body.location);
+      if (body) dimension.playSound(sfx("game.player.hurt"), body.location);
       const left = (lives.get(who.key) ?? 1) - 1;
       lives.set(who.key, left);
       webbed.delete(who.key);
@@ -244,7 +245,7 @@ export const TRAP_MASTER: MinigameDef = {
     const leapDone = (who: Who) => {
       leapt.add(who.key);
       const body = play.bodyOf(who);
-      if (body) dimension.playSound("mob.enderdragon.flap", body.location, { pitch: 1.6, volume: 0.6 });
+      if (body) dimension.playSound(sfx("mob.enderdragon.flap"), body.location, { pitch: 1.6, volume: 0.6 });
       if (!who.player) {
         botHold(play, who, undefined);
         return;
@@ -309,7 +310,7 @@ export const TRAP_MASTER: MinigameDef = {
       } catch {
         // unloaded
       }
-      dimension.playSound("random.explode", at, { volume: 2 });
+      dimension.playSound(sfx("random.explode"), at, { volume: 2 });
       for (const who of runners) {
         const body = play.bodyOf(who);
         if (body && Math.hypot(body.location.x - at.x, body.location.y - at.y, body.location.z - at.z) <= radius) hurt(who, "Boom!");
@@ -319,7 +320,7 @@ export const TRAP_MASTER: MinigameDef = {
     const spring = (trap: Trap) => {
       trap.undo?.();
       trap.undo = undefined;
-      dimension.playSound("random.click", middleOf(trap.button));
+      dimension.playSound(sfx("random.click"), middleOf(trap.button));
       let lasts = open;
       const { area } = trap;
       if (trap.kind === "waterlog" || trap.kind === "lava" || trap.kind === "parkour") trap.undo = vanish(area);
@@ -332,7 +333,7 @@ export const TRAP_MASTER: MinigameDef = {
         const block = walkThrough(id) ? "minecraft:smooth_stone" : id;
         const undos: (() => void)[] = [];
         trap.undo = () => undos.splice(0).forEach((undo) => undo());
-        dimension.playSound("tile.piston.out", middleOf(area));
+        dimension.playSound(sfx("tile.piston.out"), middleOf(area));
         for (let y = area.min.y; y <= area.max.y; y++) {
           scope.timeout(() => {
             if (!trap.undo) return;

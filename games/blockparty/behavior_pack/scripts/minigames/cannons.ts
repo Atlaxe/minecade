@@ -14,6 +14,7 @@ import { EntityComponentTypes, world, type Entity, type Vector3 } from "@minecra
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { BOT_WALK, blockId, botAim, botArm, botHold, botLook, botStep, everyTick, flat, inside, isPlayer, item, now, onPlan, removeEntity, setBlock, spawnIn, winnerBy } from "./common.ts";
 import { middleOf, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** How close counts as at the pile or the cannon. */
 const NEAR = 1.8;
@@ -138,7 +139,7 @@ export const CANNONS: MinigameDef = {
         const length = Math.hypot(aim.x, aim.y, aim.z) || 1;
         shots.push({ tnt, side: s, at: eye, speed: { x: (aim.x / length) * SHOT, y: (aim.y / length) * SHOT + LIFT, z: (aim.z / length) * SHOT }, age: 0 });
       }
-      dimension.playSound("random.explode", body.location, { volume: 0.6, pitch: 1.6 });
+      dimension.playSound(sfx("random.explode"), body.location, { volume: 0.6, pitch: 1.6 });
     };
     // The aimer's Fire: along where they look.
     scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
@@ -155,7 +156,7 @@ export const CANNONS: MinigameDef = {
       const at = shot.at;
       try {
         dimension.spawnParticle("minecraft:huge_explosion_emitter", at);
-        dimension.playSound("random.explode", at, { volume: 2 });
+        dimension.playSound(sfx("random.explode"), at, { volume: 2 });
       } catch {
         // unloaded
       }

@@ -9,6 +9,7 @@ import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockId, botStep, everyTick, fellOut, inside, onPlan, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** How far from a player's middle their feet's corners reach. */
 const FOOT = 0.3;
@@ -77,7 +78,7 @@ export const TNT_RUN: MinigameDef = {
         if (fellOut(field, body, bottom, 1)) {
           outAt.set(who.key, tick);
           play.tell(who, "You fell!");
-          dimension.playSound("game.player.hurt", at, { volume: 1 });
+          dimension.playSound(sfx("game.player.hurt"), at, { volume: 1 });
           play.out(who);
           continue;
         }
@@ -96,7 +97,7 @@ export const TNT_RUN: MinigameDef = {
             going.set(key, tick + delay);
             // Lit: a hiss and smoke on the block they stand on.
             const top = { x: block.x + 0.5, y: block.y + 1, z: block.z + 0.5 };
-            dimension.playSound("random.fuse", top, { volume: 0.4 });
+            dimension.playSound(sfx("random.fuse"), top, { volume: 0.4 });
             puff(top, "minecraft:basic_smoke_particle");
           }
         }
@@ -110,7 +111,7 @@ export const TNT_RUN: MinigameDef = {
         going.delete(key);
         const [x, y, z] = key.split(",").map(Number);
         setBlock(dimension, { x, y, z }, "minecraft:air");
-        if (tick % 4 === 0) dimension.playSound("dig.sand", { x: x + 0.5, y, z: z + 0.5 }, { volume: 0.6 });
+        if (tick % 4 === 0) dimension.playSound(sfx("dig.sand"), { x: x + 0.5, y, z: z + 0.5 }, { volume: 0.6 });
         puff({ x: x + 0.5, y: y + 0.5, z: z + 0.5 }, "minecraft:explosion_particle");
       }
       if (tick % 5 === 0) play.clock(total - tick);

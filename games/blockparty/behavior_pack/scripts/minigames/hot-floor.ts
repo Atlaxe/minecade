@@ -14,6 +14,7 @@ import { BOT_WALK, isPlayer, stepToward, thinkTicks, type Who } from "../bots.ts
 import { MARKUP } from "./arenas.ts";
 import { botPace, botSlip, botWait } from "./common.ts";
 import { at, fill, inOrder, spread, testField, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const COLORS = [
   { block: "minecraft:red_concrete", name: "§cRed" },
@@ -130,7 +131,7 @@ export const HOT_FLOOR: MinigameDef = {
       fellIn.set(who.key, round);
       play.tell(who, "You fell!");
       play.out(who);
-      dimension.playSound("game.player.hurt", who.body.location, { volume: 1 });
+      dimension.playSound(sfx("game.player.hurt"), who.body.location, { volume: 1 });
     };
     const checkFalls = () => {
       for (const who of play.inPlay()) {
@@ -166,7 +167,7 @@ export const HOT_FLOOR: MinigameDef = {
       }
       for (let tick = 0; tick < countdown + GONE && !scope.disposed; tick++) {
         if (tick === countdown) {
-          dimension.playSound("tile.piston.in", middle, { volume: 1.5 });
+          dimension.playSound(sfx("tile.piston.in"), middle, { volume: 1.5 });
           for (let tx = 0; tx < tiles.across; tx++) {
             for (let tz = 0; tz < tiles.along; tz++) {
               if (colors[tx * tiles.along + tz] === color) continue;
@@ -184,7 +185,7 @@ export const HOT_FLOOR: MinigameDef = {
         // The round and the color top right only (the user, 2026-11-18: no notice in the dialogue box), the countdown top left.
         if (tick === 0) {
           play.status(`Round ${round}: ${COLORS[color].name.slice(2)}`);
-          dimension.playSound("note.pling", middle, { volume: 1 });
+          dimension.playSound(sfx("note.pling"), middle, { volume: 1 });
         }
         if (tick < countdown && (tick === 0 || (countdown - tick) % 5 === 0)) play.clock(countdown - tick);
         if (tick === countdown) play.clock(undefined);

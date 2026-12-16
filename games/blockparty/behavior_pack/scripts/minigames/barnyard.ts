@@ -17,6 +17,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockId, botArm, botHold, botLook, botOdds, botStep, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, onPlan, pick, removeEntity, setBlock, spawnIn, spotIn, wholeFloor } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const ANIMALS = [
   { type: "minecraft:cow", name: "a cow" },
@@ -99,7 +100,7 @@ export const BARNYARD: MinigameDef = {
       }
       play.out(who);
       const at = play.bodyOf(who)?.location;
-      if (at) play.dimension.playSound("random.orb", at, { volume: 1 });
+      if (at) play.dimension.playSound(sfx("random.orb"), at, { volume: 1 });
       play.say(`${farmer.name} found ${who.name}.`);
     };
     let open = false;
@@ -113,7 +114,7 @@ export const BARNYARD: MinigameDef = {
       if (hider) reveal(hider);
       else {
         play.tell(farmer, "Just an animal.", 40);
-        play.dimension.playSound("note.bass", target.location, { volume: 1 });
+        play.dimension.playSound(sfx("note.bass"), target.location, { volume: 1 });
       }
     };
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
@@ -163,7 +164,7 @@ export const BARNYARD: MinigameDef = {
       }
     }
     open = true;
-    play.dimension.playSound("random.door_open", { x: barn?.x ?? herd.min.x, y: barn?.y ?? herd.min.y, z: barn?.z ?? herd.min.z }, { volume: 1.2 });
+    play.dimension.playSound(sfx("random.door_open"), { x: barn?.x ?? herd.min.x, y: barn?.y ?? herd.min.y, z: barn?.z ?? herd.min.z }, { volume: 1.2 });
     play.notice(`Find them! ${guesses} guesses.`, 40);
     play.score(farmer, `Guesses ${guesses}`);
     botHold(play, farmer, HOE);

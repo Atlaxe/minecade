@@ -8,6 +8,7 @@ import { world, type Entity } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, botArm, botLook, botStep, everyTick, flat, inside, isPlayer, onPlan, placesBy, removeEntity, spawnIn, spotIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** How close a bot gets to catch a chicken. */
 const BOT_CATCH = 1.6;
@@ -55,7 +56,7 @@ export const CHICKENS: MinigameDef = {
       } catch {
         // unloaded
       }
-      dimension.playSound("mob.chicken.hurt", chicken.location, { volume: 1 });
+      dimension.playSound(sfx("mob.chicken.hurt"), chicken.location, { volume: 1 });
       removeEntity(chicken);
       points.set(who.key, (points.get(who.key) ?? 0) + 1);
       play.score(who, `Chickens ${points.get(who.key)}`);

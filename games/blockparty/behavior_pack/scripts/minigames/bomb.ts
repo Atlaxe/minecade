@@ -23,6 +23,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockId, blocksOf, botArm, botCrouch, botLook, botStep, everyTick, flat, Hearts, inside, isPlayer, item, moveTo, nearestOf, now, onPlan, pick, setBlock, shuffled } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const BOMB = "minecraft:tnt";
 /** Bombs down at the start, and the Bomber's Speed level (0 is Speed I) and a bot Bomber's pace over a walk. */
@@ -153,7 +154,7 @@ export const BOMB_DISPOSAL: MinigameDef = {
       if (bombs.some((bomb) => !bomb.defused && bomb.at === site)) return;
       bombs.push({ at: site, done: 0, defused: false });
       setBlock(dimension, site, BOMB);
-      dimension.playSound("random.click", site);
+      dimension.playSound(sfx("random.click"), site);
       if (planting) play.score(bomber, `Planted ${bombs.length} of ${count}`);
       else {
         // The next one is made from now (a full cooldown), unless the Bomber is at the most.
@@ -232,7 +233,7 @@ export const BOMB_DISPOSAL: MinigameDef = {
     play.notice("Find the bombs!", 40);
     // 2. Defuse.
     await everyTick(play, fuse, (tick) => {
-      if (tick % 20 === 0) for (const bomb of bombs) if (!bomb.defused) dimension.playSound("random.click", bomb.at, { volume: 1.5 });
+      if (tick % 20 === 0) for (const bomb of bombs) if (!bomb.defused) dimension.playSound(sfx("random.click"), bomb.at, { volume: 1.5 });
       for (const bomb of bombs) {
         if (bomb.defused) continue;
         const at = squad.filter((who) => {
@@ -309,7 +310,7 @@ export const BOMB_DISPOSAL: MinigameDef = {
         } catch {
           // unloaded
         }
-        dimension.playSound("random.explode", bomb.at, { volume: 3 });
+        dimension.playSound(sfx("random.explode"), bomb.at, { volume: 3 });
         setBlock(dimension, bomb.at, "minecraft:air");
       }
       play.say("The bombs went off.");

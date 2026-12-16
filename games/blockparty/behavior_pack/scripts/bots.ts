@@ -20,6 +20,7 @@
 import { system, type Dimension, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, log, type Scope } from "@minecade/minigame-core";
 import { BOT_SKINS, pickSkin, type BotSkin } from "./bot-skins.ts";
+import { sfx } from "./sounds.ts";
 
 export const BOT_ENTITY = "blockparty:bot";
 /** The bot's skin: its index in BOT_SKINS (bot-skins.ts). */
@@ -184,8 +185,8 @@ export function swingArm(body: Entity): void {
 /** The sounds of a landed hit, as a player hit by a player makes them, at whoever was hit (a bot takes no vanilla hits, so it makes none of its own). */
 export function hitSound(hit: Entity): void {
   try {
-    hit.dimension.playSound("game.player.attack.strong", hit.location);
-    hit.dimension.playSound("game.player.hurt", hit.location);
+    hit.dimension.playSound(sfx("game.player.attack.strong"), hit.location);
+    hit.dimension.playSound(sfx("game.player.hurt"), hit.location);
   } catch {
     // gone
   }

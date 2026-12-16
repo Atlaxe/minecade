@@ -14,7 +14,7 @@ import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, typ
 import { MARKUP } from "./arenas.ts";
 import { botAim, botCrouch, botJump, botLook, botWait, everyTick, onPlan, pick, placesBy, spawnIn, spotIn, yawToward } from "./common.ts";
 import { inOrder, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
-import { setFree } from "../sounds.ts";
+import { setFree, sfx } from "../sounds.ts";
 
 /** Vanilla's sheep colors by its color index: white 0, light gray 8, gray 7, black 15. */
 const GRAYS = [
@@ -109,7 +109,7 @@ export const COUNT_MOBS: MinigameDef = {
       if (add === 0) return;
       counts.set(who.key, Math.max(0, (counts.get(who.key) ?? 0) + add));
       play.score(who, `Count ${counts.get(who.key)}`);
-      player.playSound("random.click", { volume: 0.5, pitch: add > 0 ? 1.4 : 0.8 });
+      player.playSound(sfx("random.click"), { volume: 0.5, pitch: add > 0 ? 1.4 : 0.8 });
     });
     const penMiddle = { x: (pen.min.x + pen.max.x + 1) / 2, y: pen.min.y + 1, z: (pen.min.z + pen.max.z + 1) / 2 };
     // Each gate's way into the pen: the pen's edge nearest it.
@@ -207,7 +207,7 @@ export const COUNT_MOBS: MinigameDef = {
         const penned = over(pen, at);
         if (penned !== one.penned) {
           one.penned = penned;
-          play.dimension.playSound("mob.sheep.say", at, { volume: 0.6 });
+          play.dimension.playSound(sfx("mob.sheep.say"), at, { volume: 0.6 });
           if (named < 0 || one.gray === named) (penned ? countUp : countDown)();
         }
         if (one.state === "in" && one.path.length === 0 && play.random() < AMBLE) one.path = [spotIn(pen, play.random, 1)];
@@ -240,7 +240,7 @@ export const COUNT_MOBS: MinigameDef = {
     const spread = Math.round(botAim(play, 2));
     for (const who of everyone) if (!who.player) counts.set(who.key, Math.max(0, right + Math.floor(play.random() * (spread * 2 + 1)) - spread));
     play.notice(`There were ${right}.`, SHOW);
-    play.dimension.playSound("note.bell", penMiddle, { volume: 1.5 });
+    play.dimension.playSound(sfx("note.bell"), penMiddle, { volume: 1.5 });
     for (const who of everyone) play.tell(who, `You counted ${counts.get(who.key) ?? 0}`, SHOW);
     await scope.wait(SHOW);
     return { places: placesBy(everyone.map((who) => who.key), (key) => Math.abs((counts.get(key) ?? 0) - right), true) };

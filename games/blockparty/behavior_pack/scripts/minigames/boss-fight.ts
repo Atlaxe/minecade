@@ -21,6 +21,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { botAim, botArm, botDrawing, botLook, botShoot, botStep, botWait, everyTick, fellOut, flat, floorOf, grounded, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, removeEntity, spawnIn, throwFrom, wear } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** Ticks between the Wither's skulls (a player's and a bot's), and a bot trio's arrows (the bots' a Medium bot's: botWait). */
 const SKULL_EVERY = 16;
@@ -130,7 +131,7 @@ export const BOSS_FIGHT: MinigameDef = {
     const hurtShow = (body: Entity, sound: string) => {
       try {
         const at = body.location;
-        dimension.playSound(sound, at);
+        dimension.playSound(sfx(sound), at);
         dimension.spawnParticle("minecraft:critical_hit_emitter", { x: at.x, y: at.y + 1, z: at.z });
         for (let i = 0; i < 6; i++) {
           dimension.spawnParticle("minecraft:redstone_wire_dust_particle", { x: at.x + (play.random() - 0.5) * 0.8, y: at.y + 0.4 + play.random() * 1.4, z: at.z + (play.random() - 0.5) * 0.8 });
@@ -224,7 +225,7 @@ export const BOSS_FIGHT: MinigameDef = {
       if (!type) return;
       lastSkull = now();
       try {
-        dimension.playSound("mob.wither.shoot", body.location);
+        dimension.playSound(sfx("mob.wither.shoot"), body.location);
       } catch {
         // unloaded
       }
@@ -248,7 +249,7 @@ export const BOSS_FIGHT: MinigameDef = {
       const from = play.bodyOf(boss);
       try {
         dimension.spawnParticle("minecraft:large_explosion", at);
-        dimension.playSound("random.explode", at, { volume: skull.blue ? 1 : 0.6 });
+        dimension.playSound(sfx("random.explode"), at, { volume: skull.blue ? 1 : 0.6 });
       } catch {
         // unloaded
       }

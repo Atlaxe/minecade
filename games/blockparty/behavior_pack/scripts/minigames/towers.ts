@@ -10,6 +10,7 @@ import type { Who } from "../bots.ts";
 import file from "../../../minigames/towers.json";
 import { BOT_WALK, blockId, botArm, botCrouch, botLook, botStep, botWait, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** Words an item's id must not contain to be given out (towers.json). */
 export const TOWER_BLACKLIST: readonly string[] = file.blacklist;
@@ -108,7 +109,7 @@ export const TOWERS: MinigameDef = {
             botArm(play, who);
             setBlock(dimension, ahead, "minecraft:oak_planks");
             try {
-              dimension.playSound("use.wood", block, { volume: 0.7 });
+              dimension.playSound(sfx("use.wood"), block, { volume: 0.7 });
             } catch {
               // unloaded
             }

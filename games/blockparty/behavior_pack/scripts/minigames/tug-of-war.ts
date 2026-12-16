@@ -12,7 +12,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { botJump, botOdds, botWait, everyTick, now, onPlan, sideMap, spawnIn } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
-import { setFree } from "../sounds.ts";
+import { setFree, sfx } from "../sounds.ts";
 
 /** How much of the gap to its target the flag closes each tick (it slides). */
 const SLIDE = 0.25;
@@ -99,7 +99,7 @@ export const TUG_OF_WAR: MinigameDef = {
       if (side === undefined) return;
       const mate = sides[side].find((one) => one.key !== who.key);
       const inTime = mate !== undefined && now() - (lastTug.get(mate.key) ?? -999) <= together;
-      if (who.player && now() - (lastTug.get(who.key) ?? -999) >= 4) who.player.playSound("random.click", { volume: 0.5, pitch: inTime ? 1.6 : 1.2 });
+      if (who.player && now() - (lastTug.get(who.key) ?? -999) >= 4) who.player.playSound(sfx("random.click"), { volume: 0.5, pitch: inTime ? 1.6 : 1.2 });
       lastTug.set(who.key, now());
       const pull = tugPull * (inTime ? boost : 1);
       target += side === 0 ? pull : -pull;
@@ -147,7 +147,7 @@ export const TUG_OF_WAR: MinigameDef = {
       // The losers are dragged in.
       const losers = sides[1 - winner];
       play.say(`${winner === 0 ? "Red" : "Blue"} pulled ${losers.map((who) => who.name).join(" and ")} into the water.`);
-      dimension.playSound("random.splash", middle, { volume: 1.5 });
+      dimension.playSound(sfx("random.splash"), middle, { volume: 1.5 });
       for (const who of losers) {
         try {
           play.bodyOf(who)?.teleport({ x: middle.x, y: middle.y + 1, z: middle.z });

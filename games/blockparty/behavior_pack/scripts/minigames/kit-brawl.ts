@@ -9,6 +9,7 @@ import type { Who } from "../bots.ts";
 import file from "../../../minigames/kitbrawl.json";
 import { botAim, botDrawing, botShoot, botStep, botWait, byWeight, everyTick, fellOut, floorOf, Hearts, item, nearestOf, onPlan, placesByOut, sideMap, wear, type Armor } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 export interface Kit {
   name: string;
@@ -69,7 +70,7 @@ export const KIT_BRAWL: MinigameDef = {
       outAt.set(who.key, tick);
       play.out(who);
       const at = play.bodyOf(who)?.location;
-      if (at) play.dimension.playSound("game.player.die", at, { volume: 1 });
+      if (at) play.dimension.playSound(sfx("game.player.die"), at, { volume: 1 });
       play.say(`${who.name} ${why}.`);
     };
     const hearts = new Hearts(play, (who) => out(who, "is out"));
@@ -78,7 +79,7 @@ export const KIT_BRAWL: MinigameDef = {
       if (kit.armor) wear(who, kit.armor);
     }
     play.notice(`Kit: ${kit.name}`);
-    for (const who of everyone) who.player?.playSound("note.pling", { volume: 0.7, pitch: 1.2 });
+    for (const who of everyone) who.player?.playSound(sfx("note.pling"), { volume: 0.7, pitch: 1.2 });
     const foesOf = (who: Who) => play.inPlay().filter((one) => sideOf.get(one.key) !== sideOf.get(who.key));
     // A bow in the kit: each bot's arrows, and when it last shot.
     const bow = kit.items.some((each) => each.id === "minecraft:bow");

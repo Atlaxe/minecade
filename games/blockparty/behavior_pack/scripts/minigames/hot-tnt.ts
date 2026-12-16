@@ -12,6 +12,7 @@ import { EntityComponentTypes, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { BOT_RUN, BOT_WALK, botArm, botHold, botLook, botStep, everyTick, flat, isPlayer, item, nearestOf, now, onPlan, pick, placesBy } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** Ticks between one blast and the next TNT. */
 const BETWEEN = 50;
@@ -118,7 +119,7 @@ export const HOT_TNT: MinigameDef = {
           } catch {
             // unloaded
           }
-          if (tick % (every * 3) === 0) dimension.playSound("random.fuse", body.location, { volume: left < 60 ? 1.5 : 0.7 });
+          if (tick % (every * 3) === 0) dimension.playSound(sfx("random.fuse"), body.location, { volume: left < 60 ? 1.5 : 0.7 });
         }
         for (const who of play.inPlay()) {
           const me = play.bodyOf(who);
@@ -157,7 +158,7 @@ export const HOT_TNT: MinigameDef = {
       } catch {
         // unloaded
       }
-      dimension.playSound("random.explode", center, { volume: 3 });
+      dimension.playSound(sfx("random.explode"), center, { volume: 3 });
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         if (!body) continue;

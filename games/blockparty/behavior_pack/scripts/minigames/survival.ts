@@ -14,6 +14,7 @@ import type { Who } from "../bots.ts";
 import file from "../../../minigames/survival.json";
 import { blockAt, botStep, byWeight, everyTick, flat, Hearts, isPlayer, nearestOf, onPlan, placesByOut, sideMap } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 type Loot = { id: string; amount?: number; weight?: number };
 const MIDDLE: readonly Loot[] = file.middle;
@@ -70,7 +71,7 @@ export const SURVIVAL: MinigameDef = {
       outAt.set(who.key, tick);
       play.out(who);
       const at = play.bodyOf(who)?.location;
-      if (at) dimension.playSound("game.player.die", at, { volume: 1 });
+      if (at) dimension.playSound(sfx("game.player.die"), at, { volume: 1 });
       play.say(`${who.name} ${why}.`);
     };
     const hearts = new Hearts(play, (who) => out(who, "is out"));
@@ -119,13 +120,13 @@ export const SURVIVAL: MinigameDef = {
         play.hits("real");
         if (grace > 0) {
           play.notice("Fight!");
-          dimension.playSound("note.bell", middle, { volume: 1.5 });
+          dimension.playSound(sfx("note.bell"), middle, { volume: 1.5 });
           play.status("");
         }
       }
       if (t === borderStart && borderStart > 0) {
         play.notice("The border is closing in!");
-        dimension.playSound("note.bass", middle, { volume: 1.5 });
+        dimension.playSound(sfx("note.bass"), middle, { volume: 1.5 });
       }
       // The border: from the arena's edge to its end size, over the time after it starts closing.
       const radius = t < borderStart ? startRadius : startRadius - ((startRadius - borderEnd) * Math.min(1, (t - borderStart) / Math.max(1, total - borderStart)));

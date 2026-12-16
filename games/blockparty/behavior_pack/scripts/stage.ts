@@ -41,7 +41,7 @@ import { forkShot } from "./fork.ts";
 import { moment } from "./lines.ts";
 import { portalRing, type Moves } from "./moves.ts";
 import { NPC_ANIMATION } from "./npcs.ts";
-import { clearCamera, eventCue, playCue, setFree } from "./sounds.ts";
+import { clearCamera, eventCue, playCue, setFree, sfx } from "./sounds.ts";
 import {
   SEAT_SHOT_TURNS,
   clearOf,
@@ -1137,7 +1137,7 @@ export class Stage {
     try {
       for (let y = 0; y <= 12; y += 0.5) this.deps.dimension.spawnParticle("minecraft:electric_spark_particle", { x: at.x, y: at.y + y, z: at.z });
       this.deps.dimension.spawnParticle("minecraft:huge_explosion_emitter", { x: at.x, y: at.y + 1, z: at.z });
-      for (const player of world.getAllPlayers()) player.playSound("ambient.weather.lightning.impact", { volume: 0.8 });
+      for (const player of world.getAllPlayers()) player.playSound(sfx("ambient.weather.lightning.impact"), { volume: 0.8 });
     } catch {
       // unloaded
     }
@@ -1393,7 +1393,7 @@ export function restingYaw(space: Space, at: Vec3): number {
 /** A vanilla sound where something happens, for everyone near (quietly when the chunk is gone). */
 function playSoundAt(dimension: Dimension, at: Vec3, sound: string): void {
   try {
-    dimension.playSound(sound, vec(at), { volume: 1 });
+    dimension.playSound(sfx(sound), vec(at), { volume: 1 });
   } catch {
     // unloaded
   }

@@ -11,6 +11,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { botArm, botFace, botStep, botWait, everyTick, flat, Hearts, isPlayer, item, moveTo, now, onPlan, setBlock, setScale, wear } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const CORE_BLOCK = "minecraft:beacon";
 /** Ticks between a bot raider's hits on the core (a Medium bot's: botWait). */
@@ -92,7 +93,7 @@ export const CORE: MinigameDef = {
     const hitCore = () => {
       coreHits++;
       play.score(raider, `Core hits ${coreHits} of ${needed}`);
-      dimension.playSound("random.anvil_land", coreAt, { volume: 0.6, pitch: 1 + coreHits / needed });
+      dimension.playSound(sfx("random.anvil_land"), coreAt, { volume: 0.6, pitch: 1 + coreHits / needed });
       if (coreHits >= needed) {
         setBlock(dimension, coreBlock, "minecraft:air");
         play.say("The Core broke.");

@@ -13,7 +13,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { botArm, botFace, botWait, everyTick, isPlayer, moveTo, onPlan, placesBy } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
-import { setFree } from "../sounds.ts";
+import { setFree, sfx } from "../sounds.ts";
 
 /** Each launch's ticks, and how hard the highest launch goes up (applyKnockback's vertical). */
 const LAUNCH = 44;
@@ -63,7 +63,7 @@ export const BUTTON_MASH: MinigameDef = {
       hits.set(who.key, count);
       play.score(who, `Hits ${count}`);
       try {
-        who.player?.playSound("random.click", { volume: 0.4, pitch: 1.4 + Math.min(0.6, count / 100) });
+        who.player?.playSound(sfx("random.click"), { volume: 0.4, pitch: 1.4 + Math.min(0.6, count / 100) });
       } catch {
         // gone
       }
@@ -93,7 +93,7 @@ export const BUTTON_MASH: MinigameDef = {
     });
     mashing = false;
     play.clock(undefined);
-    dimension.playSound("random.explode", { x: field.min.x + field.size[0] / 2, y: field.min.y + 2, z: field.min.z + field.size[2] / 2 }, { volume: 3 });
+    dimension.playSound(sfx("random.explode"), { x: field.min.x + field.size[0] / 2, y: field.min.y + 2, z: field.min.z + field.size[2] / 2 }, { volume: 3 });
     const places = placesBy(everyone.map((who) => who.key), (key) => hits.get(key) ?? 0);
     // The launches, last place first: each blasts up, higher for more hits, the camera rising with them.
     const best = Math.max(1, ...hits.values());
@@ -137,7 +137,7 @@ export const BUTTON_MASH: MinigameDef = {
       try {
         if (isPlayer(body)) body.applyKnockback({ x: 0, z: 0 }, up);
         else body.applyImpulse({ x: 0, y: up * 0.55, z: 0 });
-        dimension.playSound("firework.launch", start, { volume: 1.5 });
+        dimension.playSound(sfx("firework.launch"), start, { volume: 1.5 });
       } catch {
         // gone
       }

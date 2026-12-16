@@ -30,6 +30,12 @@ export const voiceCue = (character: string) => `voice:${character}`;
 export const lineCue = (id: string) => `line:${id}`;
 export const eventCue = (id: string) => `event:${id}`;
 
+/**
+ * A vanilla sound's Block Party copy: the Environment slider at full base volume
+ * (tools/blockparty/sfx-sounds.ts writes them). Music (record.*) keeps its own, the Jukebox slider.
+ */
+export const sfx = (sound: string) => (sound.startsWith("record.") || sound.startsWith("blockparty.") ? sound : `blockparty.sfx.${sound}`);
+
 /** Cues with no sound of their own borrow another's until the user's sound map fills them. */
 const BORROWS: Readonly<Record<string, string>> = {
   "event:minigame.wheel-tick": "event:menu.step",
@@ -84,7 +90,7 @@ function hearAt(player: Player): Vector3 | undefined {
 export function playRaw(sound: string, volume = 1, pitch = 1): void {
   for (const player of world.getAllPlayers()) {
     try {
-      player.playSound(sound, { volume, pitch, location: hearAt(player) });
+      player.playSound(sfx(sound), { volume, pitch, location: hearAt(player) });
     } catch {
       // gone
     }
@@ -111,7 +117,7 @@ export function playCue(key: string, random: () => number = Math.random): boolea
   const sound = () => {
     for (const player of world.getAllPlayers()) {
       try {
-        player.playSound(play.sound, { volume: Math.min(1, play.volume * SFX_BOOST), pitch: play.pitch, location: hearAt(player) });
+        player.playSound(sfx(play.sound), { volume: Math.min(1, play.volume * SFX_BOOST), pitch: play.pitch, location: hearAt(player) });
       } catch {
         // gone, or a sound this client hasn't got
       }

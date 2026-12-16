@@ -9,6 +9,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, botBrawl, botRun, everyTick, fellOut, floorOf, moveTo, nearestOf, onPlan, placesBy } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** How far round the hill's edge a bot on it still goes after someone (blocks): a climber at its foot. */
 const EDGE = 1.5;
@@ -72,7 +73,7 @@ export const HILL: MinigameDef = {
         if (fellOut(field, body, floorY)) {
           down.add(who.key);
           play.tell(who, "You fell! Back in a moment.");
-          play.dimension.playSound("game.player.hurt", body.location, { volume: 1 });
+          play.dimension.playSound(sfx("game.player.hurt"), body.location, { volume: 1 });
           scope.timeout(() => {
             down.delete(who.key);
             const start = starts.get(who.key);
@@ -96,7 +97,7 @@ export const HILL: MinigameDef = {
         points.set(king.key, now);
         play.score(king, `Points ${now}`);
         const kingAt = play.bodyOf(king)?.location;
-        if (kingAt) play.dimension.playSound("random.orb", kingAt, { volume: 0.5, pitch: 1.5 });
+        if (kingAt) play.dimension.playSound(sfx("random.orb"), kingAt, { volume: 0.5, pitch: 1.5 });
       }
       // Whoever is on the hill hears whether it's scoring for them.
       if (tick % 10 === 0) for (const who of onHill) play.tell(who, king ? "Scoring" : "Shared: nobody scores", 14);

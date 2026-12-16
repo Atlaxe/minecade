@@ -17,6 +17,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, botArm, botLook, botOdds, botStep, botWait, everyTick, flat, inside, item, onPlan, pick, placesBy, removeEntity, sideMap, spawnIn, spotIn, winnerBy } from "./common.ts";
 import { inOrder, middleOf, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const MOBS = [
   { type: "minecraft:chicken", points: 1 },
@@ -145,7 +146,7 @@ export const HOOK_MOB: MinigameDef = {
       if (mob.type === CREEPER) {
         try {
           mob.entity.setProperty("blockparty:lit", true);
-          dimension.playSound("random.fuse", mob.entity.location);
+          dimension.playSound(sfx("random.fuse"), mob.entity.location);
         } catch {
           // gone
         }
@@ -198,14 +199,14 @@ export const HOOK_MOB: MinigameDef = {
         } catch {
           // unloaded
         }
-        dimension.playSound("random.explode", at, { volume: 2 });
+        dimension.playSound(sfx("random.explode"), at, { volume: 2 });
         if (side !== undefined) lost[side] += CREEPER_COST;
         if (owner) play.tell(owner, "A creeper blew up in your pit!", 40);
         mobs.splice(mobs.indexOf(mob), 1);
         removeEntity(mob.entity);
       } else {
         // It stays in the pit, scoring, until someone hooks it out again.
-        dimension.playSound("random.pop", at);
+        dimension.playSound(sfx("random.pop"), at);
         mob.pit = pit;
         try {
           mob.entity.teleport(spotIn(pits[pit], play.random, 1));

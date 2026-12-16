@@ -10,6 +10,7 @@ import file from "../../../minigames/quiz.json";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockId, blocksOf, botOdds, botStep, botWait, everyTick, onPlan, placesByOut, setBlock, shuffled, spotIn } from "./common.ts";
 import { inOrder, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 export const QUESTIONS: readonly { question: string; answers: string[]; right: number }[] = file.questions;
 /** Each pad's color and its icon (red X, blue plus, yellow circle, green square). */
@@ -54,7 +55,7 @@ export const QUIZ: MinigameDef = {
       if (scope.disposed || (everyone.length > 1 && play.inPlay().length <= 1)) break;
       round++;
       const answerTime = Math.max(SHORTEST, firstTime - (round - 1)) * 20;
-      for (const who of play.inPlay()) who.player?.playSound("note.pling", { volume: 0.7 });
+      for (const who of play.inPlay()) who.player?.playSound(sfx("note.pling"), { volume: 0.7 });
       play.notice(`${q.question}
 ${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("   ")}`, answerTime + 10);
       const botPlan = new Map(play.inPlay().filter((who) => !who.player).map((who) => [who.key, play.random() < botOdds(play, 0.6) ? q.right : Math.floor(play.random() * 4)]));
@@ -73,10 +74,10 @@ ${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("   ")}`, answerT
       // Whatever is under a player is their answer. Everyone wrong at once stays in.
       const right = play.inPlay().filter((who) => padOf(who) === q.right);
       const wrong = play.inPlay().filter((who) => padOf(who) !== q.right);
-      for (const who of right) who.player?.playSound("random.orb", { volume: 1 });
+      for (const who of right) who.player?.playSound(sfx("random.orb"), { volume: 1 });
       if (right.length > 0) {
         for (const who of wrong) {
-          who.player?.playSound("note.bass", { volume: 1 });
+          who.player?.playSound(sfx("note.bass"), { volume: 1 });
           outAt.set(who.key, round);
           play.out(who);
           play.say(`${who.name} answered wrong.`);

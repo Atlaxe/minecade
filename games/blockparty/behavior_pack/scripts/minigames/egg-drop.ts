@@ -8,6 +8,7 @@ import { world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, blockId, botLook, botStep, everyTick, flat, onPlan, placesBy, removeEntity, spawnIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 interface Egg {
   entity: Entity;
@@ -61,7 +62,7 @@ export const EGG_DROP: MinigameDef = {
       const sum = (points.get(who.key) ?? 0) + egg.points;
       points.set(who.key, sum);
       play.score(who, `Points ${sum}`);
-      dimension.playSound("random.pop", egg.at);
+      dimension.playSound(sfx("random.pop"), egg.at);
     };
     // An egg that touches a player first is a catch too.
     scope.subscribe(world.afterEvents.projectileHitEntity, (event) => {

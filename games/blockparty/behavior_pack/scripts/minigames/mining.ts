@@ -10,6 +10,7 @@ import file from "../../../minigames/mining.json";
 import { MARKUP } from "./arenas.ts";
 import { blockId, blocksOf, botArm, botFace, botLook, botStep, botWait, byWeight, everyTick, flat, item, onPlan, placesBy, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 export const ORES: readonly { id: string; points: number; weight: number }[] = file.ores;
 const STONE = "minecraft:stone";
@@ -123,7 +124,7 @@ export const MINING: MinigameDef = {
           botLook(play, who, block);
           botArm(play, who);
           try {
-            dimension.playSound("dig.stone", block, { volume: 0.7 });
+            dimension.playSound(sfx("dig.stone"), block, { volume: 0.7 });
           } catch {
             // unloaded
           }

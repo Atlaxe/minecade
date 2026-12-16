@@ -12,6 +12,7 @@ import { EntityComponentTypes, ItemStack, world, type Entity, type Vector3 } fro
 import { MARKUP } from "./arenas.ts";
 import { botAim, botWait, everyTick, flat, onPlan, placesBy, removeEntity, spawnIn, throwFrom, yawToward } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 /** Snowballs a player is kept topped up to. */
 const SNOWBALLS = 16;
@@ -142,8 +143,8 @@ export const SNOWBALL: MinigameDef = {
       const at = target.entity.location;
       try {
         dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + target.kind.height / 2, z: at.z });
-        dimension.playSound("random.orb", at);
-        dimension.playSound("random.fizz", at, { volume: 0.6 });
+        dimension.playSound(sfx("random.orb"), at);
+        dimension.playSound(sfx("random.fizz"), at, { volume: 0.6 });
       } catch {
         // unloaded
       }

@@ -12,6 +12,7 @@ import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockId, blocksOf, botAim, botArm, botFace, botLook, botStep, botWait, everyTick, fellOut, floorOf, isPlayer, item, nearestOf, onPlan, placesByOut, setBlock, sideMap, throwFrom } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { sfx } from "../sounds.ts";
 
 const SNOW = "minecraft:snow";
 /** Ticks a bot waits between breaking a rival's floor, and between throws (a Medium bot's: botWait). */
@@ -116,7 +117,7 @@ export const SPLEEF: MinigameDef = {
             botLook(play, who, block);
             botArm(play, who);
             try {
-              dimension.playSound("dig.snow", block, { volume: 0.7 });
+              dimension.playSound(sfx("dig.snow"), block, { volume: 0.7 });
             } catch {
               // unloaded
             }
