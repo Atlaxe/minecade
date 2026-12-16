@@ -17,7 +17,7 @@
 // goes, after the player has got there (respawn): a body teleported in the same tick as a player is
 // dropped by that player's screen with the place they left and never sent again, so the user saw the
 // bots vanish at the first minigame while the server still had them playing.
-import type { Dimension, Entity, Player, Vector3 } from "@minecraft/server";
+import { system, type Dimension, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, log, type Scope } from "@minecade/minigame-core";
 import { BOT_SKINS, pickSkin, type BotSkin } from "./bot-skins.ts";
 
@@ -34,8 +34,10 @@ const POSE_PROPERTY = "blockparty:pose";
 export type BotPose = "stand" | "crouch" | "bow";
 export const POSE_CODES: Readonly<Record<BotPose, number>> = { stand: 0, crouch: 1, bow: 2 };
 
-/** Most degrees a walking bot turns in a tick (a player turns fast, but not in no time at all). */
-const TURN_STEP = 40;
+/** Most degrees a walking bot turns in a tick, and a bot looking at something turns (yaw) and tilts its head (pitch): a bot never snaps round. */
+const TURN_STEP = 15;
+const LOOK_YAW_STEP = 10;
+const LOOK_PITCH_STEP = 8;
 /** How high a bot's eyes are over its feet (a player's). */
 const EYE_HEIGHT = 1.62;
 
@@ -119,12 +121,42 @@ export function yawGap(from: number, to: number): number {
 
 /** Turns a walking bot toward `yaw` by at most TURN_STEP this tick, its look easing back to level. */
 function turnToward(body: Entity, yaw: number): void {
+  if (looks.has(body.id)) return;
   const { x, y } = body.getRotation();
   const gap = yawGap(y, yaw);
   body.setRotation({ x: x * 0.7, y: y + Math.max(-TURN_STEP, Math.min(TURN_STEP, gap)) });
 }
 
-/** Turns a bot to look at a spot (at its eye height, when `eyes`, as at a player's or bot's face): its body round and its head up or down. */
+/** Bots turning to look somewhere, by body id: the look they're turning to. */
+const looks = new Map<string, { body: Entity; yaw: number; pitch: number }>();
+let looking: number | undefined;
+
+/** Turns every bot with a look to take a step toward it; stops when they're all there. */
+function turnLooks(): void {
+  for (const [id, look] of looks) {
+    try {
+      const { x, y } = look.body.getRotation();
+      const turn = yawGap(y, look.yaw);
+      const tilt = look.pitch - x;
+      look.body.setRotation({ x: x + Math.max(-LOOK_PITCH_STEP, Math.min(LOOK_PITCH_STEP, tilt)), y: y + Math.max(-LOOK_YAW_STEP, Math.min(LOOK_YAW_STEP, turn)) });
+      if (Math.abs(turn) <= LOOK_YAW_STEP && Math.abs(tilt) <= LOOK_PITCH_STEP) looks.delete(id);
+    } catch {
+      looks.delete(id);
+    }
+  }
+  if (looks.size === 0 && looking !== undefined) {
+    system.clearRun(looking);
+    looking = undefined;
+  }
+}
+
+/** Has a bot turn to a yaw and pitch (degrees) a few degrees a tick, not at once. */
+export function turnTo(body: Entity, yaw: number, pitch: number): void {
+  looks.set(body.id, { body, yaw, pitch: Math.max(-89, Math.min(89, pitch)) });
+  looking ??= system.runInterval(turnLooks, 1);
+}
+
+/** Turns a bot to look at a spot (at its eye height, when `eyes`, as at a player's or bot's face): its body round and its head up or down, a little each tick. */
 export function lookAt(body: Entity, at: Vector3, eyes = false): void {
   try {
     const from = body.location;
@@ -133,7 +165,7 @@ export function lookAt(body: Entity, at: Vector3, eyes = false): void {
     const dy = at.y + (eyes ? EYE_HEIGHT : 0) - (from.y + EYE_HEIGHT);
     const yaw = (Math.atan2(-dx, dz) * 180) / Math.PI;
     const pitch = (-Math.atan2(dy, Math.hypot(dx, dz)) * 180) / Math.PI;
-    body.setRotation({ x: Math.max(-89, Math.min(89, pitch)), y: yaw });
+    turnTo(body, yaw, pitch);
   } catch {
     // gone
   }

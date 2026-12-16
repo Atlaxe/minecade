@@ -10,7 +10,7 @@
 // and botArm (a chest opened, a button pressed, a block placed or broken), botCrouch, botLook,
 // botHold and botShoot (a bow drawn, then let go) show the rest.
 import { BlockPermutation, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, setGroundTest, setPose, stepBot, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
+import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, setGroundTest, setPose, stepBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
 import { dyedLeather, dyeName, type LeatherPiece } from "@minecade/minigame-core/config";
 import { TEST_ARENAS, layTestArena, testArenaCopies, testArenaField } from "./test-arenas.ts";
@@ -275,7 +275,7 @@ export function botStop(play: Play, who: Who): void {
 export function botFace(body: Entity, at: Vector3): void {
   try {
     const yaw = (Math.atan2(-(at.x - body.location.x), at.z - body.location.z) * 180) / Math.PI;
-    body.setRotation({ x: 0, y: yaw });
+    turnTo(body, yaw, 0);
   } catch {
     // gone
   }
