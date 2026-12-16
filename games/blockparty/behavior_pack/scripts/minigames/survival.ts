@@ -2,16 +2,16 @@
 // starts on a pedestal around a stash of chests in the middle, more chests around the arena. On Go,
 // grab gear and fight; real damage, after a few moments when nobody can hurt anyone. Later the border
 // closes in toward the middle, and outside it costs a heart a second. Last one standing wins; at time
-// the rest place by hearts left. The game places a chest at each Chests point and fills it from
-// games/blockparty/minigames/survival.json (Middle ones with the better loot). Bots go to the
+// the rest place by hearts left. The game scans the arena for every container already in the map (chest,
+// trapped chest, copper chests, barrel, shulker boxes) and fills it from
+// games/blockparty/minigames/survival.json (the ones near the middle get the better loot). Bots go to the
 // nearest chest not yet opened (and get its best weapon's hit), then fight the nearest player. The
 // clock top left counts down the no-fighting moments (the line top right says so meanwhile), then the
 // game's time; the border's start is said in the dialogue box, and anyone outside it is told so.
 // Nothing shows who's left (the user, 2026-11-27: nobody sees who's winning).
-import { BlockPermutation, ItemStack, type Vector3 } from "@minecraft/server";
+import { type Container, ItemStack, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/survival.json";
-import { MARKUP } from "./arenas.ts";
 import { blockAt, botStep, byWeight, everyTick, flat, Hearts, isPlayer, nearestOf, onPlan, placesByOut, sideMap } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 
@@ -21,6 +21,8 @@ const OUTER: readonly Loot[] = file.outer;
 /** Ticks between the border's particles, and between its hurts. */
 const BORDER_SHOW = 10;
 const BORDER_HURT = 20;
+/** Every vanilla container a map builder places: chests, copper chests (any wear, waxed), barrels, shulker boxes. Not ender chests (shared). */
+const CONTAINER = /^minecraft:(?:chest|trapped_chest|barrel|(?:waxed_)?(?:(?:exposed|weathered|oxidized)_)?copper_chest|(?:\w+_)?shulker_box)$/;
 
 /** A bot's hit with what it took from chests, in half hearts. */
 function weaponHit(loot: readonly string[]): number {
@@ -47,9 +49,6 @@ export const SURVIVAL: MinigameDef = {
     },
   ],
   ...onPlan("survival"),
-  problem(field) {
-    return field.points(`${MARKUP.chests}.middle`).length + field.points(`${MARKUP.chests}.outer`).length > 0 ? undefined : "its arena map has no Chests";
-  },
   spawns(field, sides) {
     return inOrder(field.spawns, sides);
   },
@@ -76,26 +75,37 @@ export const SURVIVAL: MinigameDef = {
     };
     const hearts = new Hearts(play, (who) => out(who, "is out"));
     play.hits("none");
-    // The chests, filled.
+    // The chests, filled: every container already in the map. Those within half the arena's radius of the middle get the better loot.
+    // shortcut: scans the whole arena box on Go in one tick, fine for a 100-block arena, split over ticks if it ever hitches.
     const chests: { at: Spot; loot: string[]; opened: boolean }[] = [];
-    const fill = (spot: Spot, pool: readonly Loot[]) => {
-      const block = blockAt(dimension, spot);
-      const loot: string[] = [];
-      try {
-        block?.setPermutation(BlockPermutation.resolve("minecraft:chest"));
-        const container = blockAt(dimension, spot)?.getComponent("minecraft:inventory")?.container;
-        for (let i = 0; i < perChest; i++) {
-          const pick = byWeight(pool, play.random);
-          loot.push(pick.id);
-          container?.setItem(Math.floor(play.random() * (container.size ?? 27)), new ItemStack(pick.id, pick.amount ?? 1));
+    const found: { at: Spot; container: Container }[] = [];
+    for (let x = 0; x < field.size[0]; x++) {
+      for (let y = 0; y < field.size[1]; y++) {
+        for (let z = 0; z < field.size[2]; z++) {
+          const at = { x: field.min.x + x, y: field.min.y + y, z: field.min.z + z };
+          try {
+            const block = blockAt(dimension, at);
+            const container = block && CONTAINER.test(block.typeId) ? block.getComponent("minecraft:inventory")?.container : undefined;
+            if (container) found.push({ at, container });
+          } catch {
+            // unloaded
+          }
         }
-      } catch {
-        // unloaded
       }
-      chests.push({ at: spot, loot, opened: false });
-    };
-    for (const spot of field.points(`${MARKUP.chests}.middle`)) fill(spot, MIDDLE);
-    for (const spot of field.points(`${MARKUP.chests}.outer`)) fill(spot, OUTER);
+    }
+    for (const { container } of found) container.clearAll();
+    for (const { at, container } of found) {
+      // The other half of a double chest shares this container, already stocked.
+      if (container.emptySlotsCount < container.size) continue;
+      const loot: string[] = [];
+      const pool = flat(at, middle) < startRadius / 2 ? MIDDLE : OUTER;
+      for (let i = 0; i < perChest; i++) {
+        const pick = byWeight(pool, play.random);
+        loot.push(pick.id);
+        container.setItem(Math.floor(play.random() * container.size), new ItemStack(pick.id, pick.amount ?? 1));
+      }
+      chests.push({ at, loot, opened: false });
+    }
     const botLoot = new Map<string, string[]>();
     const foesOf = (who: Who) => play.inPlay().filter((one) => sideOf.get(one.key) !== sideOf.get(who.key));
     const sidesLeft = () => new Set(play.inPlay().map((who) => sideOf.get(who.key))).size;

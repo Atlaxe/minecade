@@ -576,15 +576,6 @@ export const ARENAS: ArenaConfig[] = [
   }),
   entry("survival", "Mini Survival Games", {
     spawns: FOUR,
-    points: {
-      [MARKUP.chests]: {
-        label: "Chests",
-        types: [
-          { id: "middle", name: "Middle", count: 2 },
-          { id: "outer", name: "Outer", count: 4 },
-        ],
-      },
-    },
     settings: {
       playTime: playTime(120, 60, 300),
       grace: setting("No fighting for", 10, 0, 30, SECONDS),
