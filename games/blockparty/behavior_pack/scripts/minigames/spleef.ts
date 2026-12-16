@@ -104,7 +104,7 @@ export const SPLEEF: MinigameDef = {
         }
         if (isPlayer(body)) continue;
         const rivals = play.inPlay().filter((one) => sideOf.get(one.key) !== sideOf.get(who.key));
-        const rival = nearestOf(play, body.location, rivals);
+        const rival = nearestOf(play, body.location, rivals, who);
         if (!rival) continue;
         botFace(body, rival.body.location);
         if (rival.gap < 3.2 && tick - (lastBreak.get(who.key) ?? -99) >= botWait(play, BOT_BREAK)) {

@@ -158,7 +158,7 @@ export const SURVIVAL: MinigameDef = {
           }
           continue;
         }
-        const foe = nearestOf(play, body.location, foesOf(who));
+        const foe = nearestOf(play, body.location, foesOf(who), who);
         const target: Vector3 = flat(body.location, middle) > radius - 1 ? middle : (foe?.body.location ?? middle);
         botStep(play, who, target, 0.22, 1.8);
       }

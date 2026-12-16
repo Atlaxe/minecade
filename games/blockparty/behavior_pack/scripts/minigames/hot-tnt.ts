@@ -128,6 +128,7 @@ export const HOT_TNT: MinigameDef = {
               play,
               me.location,
               play.inPlay().filter((one) => one.key !== who.key && !(passedFrom?.key === one.key && now() - passedFrom.at < noPassBack)),
+              who,
             );
             if (target && target.gap < BOT_PASS) {
               botLook(play, who, target.body.location, true);

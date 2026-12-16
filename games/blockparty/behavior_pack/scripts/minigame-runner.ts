@@ -43,6 +43,7 @@ import { EasingType, EntityComponentTypes, EquipmentSlot, GameMode, InputPermiss
 import { describeError, log, placeArena, turnedSize, turnsToFit, type ArenaMap, type Hit, type MapConfig, type QuarterTurns, type Scope } from "@minecade/minigame-core";
 import { mapSettingValue } from "@minecade/minigame-core/config";
 import { hitSound, holdItem, isPlayer, thinkTicks, type Who } from "./bots.ts";
+import { WRONG } from "./feelings.ts";
 import { botsIdle } from "./bot-life.ts";
 import type { BotSkill } from "./bot-skill.ts";
 import { line } from "./lines.ts";
@@ -94,6 +95,9 @@ export interface RunnerHost {
   random(): number;
   /** How well the bots play (the lobby's Bots option; bot-skill.ts). */
   botSkill(): BotSkill;
+  /** How a bot regards someone this game, and a wrong it remembers (feelings.ts); none outside a game. */
+  regard?(bot: string, other: string): number;
+  wronged?(bot: string, by: string, amount: number): void;
   /** The line top right for everyone, while a minigame is on (undefined: the board's again). */
   status(text: string | undefined): void;
   /** One player's own words top right for `ticks`, under their score (undefined: theirs go). */
@@ -460,6 +464,10 @@ export class MinigameRunner {
           sides,
           random: this.host.random,
           skill: this.host.botSkill(),
+          regard: (who, other) => (who.player ? 0 : (this.host.regard?.(who.key, other.key) ?? 0)),
+          wronged: (victim, by, amount) => {
+            if (!victim.player) this.host.wronged?.(victim.key, by.key, amount);
+          },
           inPlay: () => everyone.filter((who) => !this.outs.has(who.key) && this.bodyOf(who) !== undefined),
           out: (who) => this.takeOut(who, watchSpot),
           finish: (who) => this.takeOut(who, watchSpot, false),
@@ -1013,6 +1021,7 @@ export class MinigameRunner {
       const victim = [...this.whoByKey.values()].find((who) => this.bodyOf(who)?.id === hitEntity.id);
       if (!victim || !this.playing.has(attacker) || this.outs.has(attacker) || this.outs.has(victim.key) || this.sideOf.get(attacker) === this.sideOf.get(victim.key)) return;
       hitSound(hitEntity);
+      this.host.wronged?.(victim.key, attacker, WRONG.hit);
       this.push(victim, damagingEntity.location, this.hitMode === "real" ? 1 : this.pushStrength);
     });
     scope.subscribe(world.afterEvents.entityHurt, ({ hurtEntity, damageSource }) => {

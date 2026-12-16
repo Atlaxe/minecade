@@ -12,6 +12,7 @@
 import { BlockPermutation, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, hitSound, setGroundTest, setPose, stepBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
+import { WRONG } from "../feelings.ts";
 import { dyedLeather, dyeName, type LeatherPiece } from "@minecade/minigame-core/config";
 import { TEST_ARENAS, layTestArena, testArenaCopies, testArenaField } from "./test-arenas.ts";
 import { middleOf, secondsText, type Field, type MinigameDef, type Play, type Spot, type WorldBox } from "./kit.ts";
@@ -217,15 +218,28 @@ export function flat(a: Vector3, b: Vector3): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
 
-/** The nearest of `others` still in to `from`, and how far. */
-export function nearestOf(play: Play, from: Vector3, others: readonly Who[]): { who: Who; body: Entity; gap: number } | undefined {
+/** Blocks nearer a bot's worst grudge (regard -100) seems to it when it picks a foe, and a liking (100) as much farther. */
+const GRUDGE_BLOCKS = 6;
+
+/**
+ * The nearest of `others` still in to `from`, and how far. With `by` (a bot picking a foe), each
+ * seems nearer the more it holds a grudge against them and farther the more it likes them
+ * (feelings.ts): it goes after someone it doesn't like over someone a little nearer, and leaves a
+ * friend be while anyone else is about.
+ */
+export function nearestOf(play: Play, from: Vector3, others: readonly Who[], by?: Who): { who: Who; body: Entity; gap: number } | undefined {
   let best: { who: Who; body: Entity; gap: number } | undefined;
+  let bestSeems = Infinity;
   for (const who of others) {
     if (play.isOut(who)) continue;
     const body = play.bodyOf(who);
     if (!body) continue;
     const gap = flat(from, body.location);
-    if (!best || gap < best.gap) best = { who, body, gap };
+    const seems = gap + (by ? (play.regard(by, who) / 100) * GRUDGE_BLOCKS : 0);
+    if (seems < bestSeems) {
+      best = { who, body, gap };
+      bestSeems = seems;
+    }
   }
   return best;
 }
@@ -525,7 +539,7 @@ function inReach(play: Play, bot: Entity, foe: { gap: number; body: Entity }): b
 export function botBrawl(play: Play, who: Who, foes: readonly Who[], strength: number, lastHit: Map<string, number>, toward?: Vector3, speed = BOT_WALK): Who | undefined {
   const body = play.bodyOf(who);
   if (!body || isPlayer(body)) return undefined;
-  const foe = nearestOf(play, body.location, foes.filter((one) => one.key !== who.key));
+  const foe = nearestOf(play, body.location, foes.filter((one) => one.key !== who.key), who);
   if (foe && inReach(play, body, foe)) {
     botFace(body, foe.body.location);
     botStop(play, who);
@@ -1020,6 +1034,9 @@ export class Hearts {
       const hit = event.getEntityHit()?.entity;
       if (!hit || isPlayer(hit)) return;
       bot(hit.id, event.source?.id, 4, "projectile");
+      const victim = whoOf(hit.id);
+      const shooter = event.source && playerOf(event.source.id);
+      if (victim && shooter) play.wronged(victim, shooter, WRONG.arrow);
     });
   }
 
@@ -1096,7 +1113,7 @@ export class Hearts {
   botSwing(who: Who, foes: readonly Who[], amount: number, down: (who: Who, cause: string) => void, every = 10): boolean {
     const body = this.play.bodyOf(who);
     if (!body || isPlayer(body)) return false;
-    const foe = nearestOf(this.play, body.location, foes.filter((one) => one.key !== who.key));
+    const foe = nearestOf(this.play, body.location, foes.filter((one) => one.key !== who.key), who);
     if (!foe || !inReach(this.play, body, foe)) return false;
     if (system.currentTick - (this.lastHit.get(who.key) ?? -999) < botWait(this.play, every)) return false;
     this.lastHit.set(who.key, system.currentTick);

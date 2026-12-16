@@ -1,3 +1,4 @@
+import { Feelings } from "../behavior_pack/scripts/feelings.ts";
 import { describe, expect, it, vi } from "vitest";
 import type { BoardLoop, LoopHost } from "../behavior_pack/scripts/board-loop.ts";
 import { ranked } from "../behavior_pack/scripts/board-rules.ts";
@@ -116,6 +117,7 @@ function fake(round = 5, of = 15): Fake {
     spaceName: (space: Space) => `space ${space.index + 1}`,
     useItem: (one: Who, id: ItemId) => items.use(one, id),
     feature: () => {},
+    feelings: new Feelings(() => 0.5),
     unfeature: () => {},
     ...calls,
   } as unknown as BoardLoop;

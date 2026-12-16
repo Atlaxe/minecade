@@ -467,6 +467,8 @@ export class BlockPartySpike extends Minigame<Config> {
       leaveBoard: (who) => this.leaveBoard(who),
       backToBoard: (who) => this.backOnBoard(who),
       respawnBot: (who, at, yaw) => this.bots.respawn(who, at, yaw),
+      regard: (bot, other) => this.loop?.feelings.regard(bot, other) ?? 0,
+      wronged: (bot, by, amount) => this.loop?.feelings.wronged(bot, by, amount),
       release: (who) => this.moves.release(who.body),
       // Out of a minigame: the end's bonus Stars count it.
       out: (who) => this.loop?.stats.out(who.key),

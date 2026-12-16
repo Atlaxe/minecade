@@ -188,6 +188,10 @@ export interface Play {
   onHurt(handler: (victim: Who, damage: number, cause: string, attacker: Who | undefined) => number | "cancel" | void): void;
   /** Whether a hit pushed `who` in the last few ticks (a bot's steps wait meanwhile, so the push carries it). */
   pushed(who: Who): boolean;
+  /** How bot `who` regards `other` this game (feelings.ts): -100 (a grudge) to 100 (a liking); 0 outside a game. */
+  regard(who: Who, other: Who): number;
+  /** `by` wronged `victim` (a hit, an arrow), `amount` points: a bot remembers it for the rest of the game (feelings.ts). */
+  wronged(victim: Who, by: Who, amount: number): void;
   /** Pushes `who` away from `from`, `strength` times a hit's push (a bot's hit, a blast, a slap). */
   push(who: Who, from: Vector3, strength?: number): void;
   /**

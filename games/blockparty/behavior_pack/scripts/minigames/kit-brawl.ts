@@ -96,7 +96,7 @@ export const KIT_BRAWL: MinigameDef = {
         }
         if (who.player || botDrawing(who)) continue;
         if (!hearts.botSwing(who, foesOf(who), botDamage(kit), (one) => out(one, "is out"))) {
-          const foe = nearestOf(play, body.location, foesOf(who));
+          const foe = nearestOf(play, body.location, foesOf(who), who);
           if (!foe) continue;
           const left = arrows.get(who.key) ?? 0;
           if (left > 0 && foe.gap > BOW_FROM && foe.gap < BOW_TO && t - (lastShot.get(who.key) ?? -999) >= botWait(play, BOT_BOW_EVERY)) {

@@ -336,7 +336,7 @@ export const BOSS_FIGHT: MinigameDef = {
       }
       if (bossBody && fellOut(field, bossBody, floorY)) moveTo(boss, bossBody, field.points(MARKUP.boss)[0]);
       if (bossBody && !isPlayer(bossBody) && !bossDown) {
-        const prey = nearestOf(play, bossBody.location, trio.filter((who) => !resting.has(who.key)));
+        const prey = nearestOf(play, bossBody.location, trio.filter((who) => !resting.has(who.key)), boss);
         // Hover a few blocks up while it can fly, toward the nearest player.
         try {
           if (flying() && bossBody.location.y < floorY + 1 + HOVER) bossBody.applyImpulse({ x: 0, y: 0.12, z: 0 });

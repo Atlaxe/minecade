@@ -23,6 +23,7 @@ import { STANDARD_DIE, dieOf, type RollOutcome } from "./dice.ts";
 import { ITEMS, type ItemId } from "./dice-items.ts";
 import type { BoardLoop, LoopHost } from "./board-loop.ts";
 import { count } from "./board-rules.ts";
+import { WRONG } from "./feelings.ts";
 import type { Who } from "./bots.ts";
 import { button, line } from "./lines.ts";
 import { isDoubled } from "./minigame-rules.ts";
@@ -124,8 +125,12 @@ export class ItemPlay {
       const theirs = this.loop.seatOf(other.key);
       return button("items.pick.button", { player: other.name, coins: count(theirs?.coins ?? 0, "coin"), stars: count(theirs?.stars ?? 0, "Star") });
     });
-    const picked = await this.host.talk(lineId, fills, { to: who, buttons: [...buttons, button("items.pick.back")], back: candidates.length, botPick: Math.max(0, Math.min(candidates.length - 1, botPick(candidates))) });
+    // A bot's usual pick gives way to a grudge (feelings.ts); every rival pick is a wrong the rival remembers.
+    const usual = Math.max(0, Math.min(candidates.length - 1, botPick(candidates)));
+    const pick = this.loop.feelings.choose(who.key, candidates.map((other) => other.key), usual);
+    const picked = await this.host.talk(lineId, fills, { to: who, buttons: [...buttons, button("items.pick.back")], back: candidates.length, botPick: pick });
     const rival = picked !== undefined && picked < candidates.length ? candidates[picked] : undefined;
+    if (rival) this.loop.feelings.wronged(rival.key, who.key, WRONG.rivalPick);
     // The rival stays in sight while the item works on them, and does their Select: they're picked.
     this.loop.feature(rival);
     if (rival) this.host.react?.(rival, "Select");

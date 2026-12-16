@@ -50,6 +50,7 @@ import { forkButtons, headingInto, wayAhead } from "./fork.ts";
 import type { Stage } from "./stage.ts";
 import { eventCue, playCue, playMusic } from "./sounds.ts";
 import { activeStars, addCoins, coinsFor, count, firstStars, nextStar, ranked, starDistance, starPrice, turnOrder } from "./board-rules.ts";
+import { Feelings, KINDNESS, WRONG } from "./feelings.ts";
 import { bonusStarCount, drawBonusStars, finalPlaces, GameStats, RISKY_DICE, tiebreakFormat, tiebreakPlaces, tiebreakPool, withWinner, type BonusStar, type DrawSeat } from "./end-game.ts";
 import { moodOf, type CoinsAndStars, type PlayerSet } from "./animations.ts";
 import { isSeat, type Party, type Token } from "./tokens.ts";
@@ -268,6 +269,8 @@ export class BoardLoop {
   readonly golems: GolemGates;
   /** What the game keeps on each seat for the bonus Stars (end-game.ts). */
   readonly stats = new GameStats();
+  /** How the bots feel about everyone else this game (feelings.ts). */
+  readonly feelings = new Feelings(() => this.host.random());
   /** Tests: the end's tie, if one is asked for. */
   private endTest: EndTest = { tie: 0, stillTied: false };
 
@@ -1467,10 +1470,12 @@ export class BoardLoop {
     const picked = await this.host.talk("versus.announce", { player: who.name }, {
       to: who,
       buttons: others.map((other) => button("versus.form.button", { player: other.name, coins: count(this.seats.get(other.key)?.coins ?? 0, "coin") })),
-      botPick: others.indexOf(leader),
+      botPick: this.feelings.choose(who.key, others.map((other) => other.key), others.indexOf(leader)),
     });
-    this.react(others[picked ?? 0].key, "Select");
-    await this.duel(who, others[picked ?? 0], stake, "versus");
+    const rival = others[picked ?? 0];
+    this.feelings.wronged(rival.key, who.key, WRONG.duelPick);
+    this.react(rival.key, "Select");
+    await this.duel(who, rival, stake, "versus");
   }
 
   /**
@@ -1540,7 +1545,10 @@ export class BoardLoop {
       const coins = this.seats.get(bettor.key)?.coins ?? 0;
       const options = [a, b].flatMap((side) => BETS.filter((amount) => amount <= coins).map((amount) => ({ side, amount })));
       const favorite = (this.seats.get(a.key)?.coins ?? 0) >= (this.seats.get(b.key)?.coins ?? 0) ? a : b;
-      const botPick = this.host.random() < 0.5 ? options.length : Math.max(0, options.findIndex((option) => option.side === favorite));
+      // A bot bets on the duelist it likes better when its feelings lean clearly one way, else on the favorite half the time.
+      const leaning = this.feelings.regard(bettor.key, a.key) - this.feelings.regard(bettor.key, b.key);
+      const liked = Math.abs(leaning) >= 20 ? (leaning > 0 ? a : b) : undefined;
+      const botPick = liked ? Math.max(0, options.findIndex((option) => option.side === liked)) : this.host.random() < 0.5 ? options.length : Math.max(0, options.findIndex((option) => option.side === favorite));
       const picked = await this.host.talk("versus.bet.ask", { player: bettor.name, other: a.name, coins: count(coins, "coin") }, {
         to: bettor,
         buttons: [...options.map((option) => button("versus.bet.button", { player: option.side.name, coins: count(option.amount, "coin") })), button("versus.bet.none")],
@@ -1555,6 +1563,9 @@ export class BoardLoop {
         continue;
       }
       bets.push({ who: bettor, side: options[picked].side.key, amount: options[picked].amount });
+      const backed = options[picked].side;
+      this.feelings.helped(backed.key, bettor.key, KINDNESS.betOn);
+      this.feelings.wronged((backed === a ? b : a).key, bettor.key, WRONG.betAgainst);
       this.stats.risk(bettor.key);
       // Shown only: the coins aren't taken till the duel is settled (settleBets), and a lost bet's flight isn't shown twice.
       await this.fly(bettor, undefined, "coin", options[picked].amount);

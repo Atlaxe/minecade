@@ -89,7 +89,7 @@ export const TOWERS: MinigameDef = {
         if (isPlayer(body)) continue;
         const foes = play.inPlay().filter((one) => one.key !== who.key);
         if (hearts.botSwing(who, foes, 4, (one) => out(one, "is out"))) continue;
-        const foe = nearestOf(play, body.location, foes);
+        const foe = nearestOf(play, body.location, foes, who);
         if (!foe) continue;
         // A bridge: a block ahead under its feet toward the nearest player, then a step onto it.
         const dx = foe.body.location.x - body.location.x;
