@@ -55,6 +55,9 @@ export interface SaidLine {
 }
 import { eventCue, hasCue, lineCue, playCue, voiceCue } from "./sounds.ts";
 
+/** Dialogue voices play this many copies at once: louder, since a cue volume tops out at 1. */
+const VOICE_LAYERS = 3;
+
 export interface DialogueHost {
   scope: Scope;
   random(): number;
@@ -433,13 +436,13 @@ export class Dialogue {
    */
   private voice(id: string, open: Open, text: string, character: string): void {
     if (hasCue(lineCue(id))) {
-      playCue(lineCue(id), () => this.host.random());
+      playCue(lineCue(id), () => this.host.random(), VOICE_LAYERS);
       return;
     }
     let at = 0;
     for (const sentence of sentences(text)) {
       const play = () => {
-        if (this.open === open && !open.skipped) playCue(voiceCue(character), () => this.host.random());
+        if (this.open === open && !open.skipped) playCue(voiceCue(character), () => this.host.random(), VOICE_LAYERS);
       };
       if (at === 0) play();
       else this.host.scope.timeout(play, at);

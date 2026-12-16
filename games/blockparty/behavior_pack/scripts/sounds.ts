@@ -111,13 +111,14 @@ export function pickCue(key: string, random: () => number = Math.random): CuePla
 }
 
 /** Plays one of a cue's sounds to everyone, each at their camera (or where they stand). False when the cue has none. */
-export function playCue(key: string, random: () => number = Math.random): boolean {
+export function playCue(key: string, random: () => number = Math.random, layers = 1): boolean {
   const play = pickCue(key, random);
   if (!play) return false;
   const sound = () => {
     for (const player of world.getAllPlayers()) {
       try {
-        player.playSound(sfx(play.sound), { volume: Math.min(1, play.volume * SFX_BOOST), pitch: play.pitch, location: hearAt(player) });
+        // Volume is capped at 1, so extra loudness is the same sound layered (dialogue voices, 2026-12-15).
+        for (let i = 0; i < layers; i++) player.playSound(sfx(play.sound), { volume: Math.min(1, play.volume * SFX_BOOST), pitch: play.pitch, location: hearAt(player) });
       } catch {
         // gone, or a sound this client hasn't got
       }
