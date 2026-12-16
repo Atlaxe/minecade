@@ -66,7 +66,7 @@ export const MARKUP = {
   /** Hook the Mob. */
   pits: "pits",
   pool: "pool",
-  /** Country-Side Cooking: the customer, the farm's sources (animals by kind, mouse holes, hives, crates, cabinets, the barrel with the fishing rod), the kitchen's blocks, and the crop fields, mushroom patch and pond. */
+  /** Country-Side Cooking: the customer, the animals by kind, the mouse holes, and the crop fields, mushroom patch and pond (its blocks are found by block id, not marked). */
   villager: "villager",
   cows: "cows",
   pigs: "pigs",
@@ -74,17 +74,6 @@ export const MARKUP = {
   rabbits: "rabbits",
   sheep: "sheep",
   mice: "mice",
-  hives: "hives",
-  appleCrates: "appleCrates",
-  cocoaCrates: "cocoaCrates",
-  cabinets: "cabinets",
-  barrel: "barrel",
-  trash: "trash",
-  sinks: "sinks",
-  boards: "boards",
-  pots: "pots",
-  skillets: "skillets",
-  crafting: "crafting",
   fields: "fields",
   mushrooms: "mushrooms",
   pond: "pond",
@@ -478,8 +467,9 @@ export const ARENAS: ArenaConfig[] = [
       reach: setting("Reels in from up to", 12, 6, 30, BLOCKS),
     },
   }),
-  // One big shared farm and kitchen (the user, 2026-12-15). Every block mark is the block itself (a
-  // mark standing on top of it counts too); the crops are the map's own blocks inside the boxes.
+  // One big shared farm and kitchen (the user, 2026-12-15). Its blocks (hives, crates, cabinets, the
+  // barrel, crafting tables, the kitchen's) are found by block id at the start, never marked (the user,
+  // 2026-12-16); the crops are the map's own blocks inside the boxes.
   entry("cook", "Country-Side Cooking", {
     spawns: FOUR,
     points: {
@@ -490,17 +480,6 @@ export const ARENAS: ArenaConfig[] = [
       [MARKUP.rabbits]: post("Rabbit spawns", 1),
       [MARKUP.sheep]: post("Sheep spawns", 1),
       [MARKUP.mice]: post("Mouse holes (silverfish spawns)", 2),
-      [MARKUP.hives]: post("Beehives", 1),
-      [MARKUP.appleCrates]: post("Apple crates", 1),
-      [MARKUP.cocoaCrates]: post("Cocoa crates", 1),
-      [MARKUP.cabinets]: post("Cabinets", 4),
-      [MARKUP.barrel]: post("Barrel with the fishing rod"),
-      [MARKUP.trash]: post("Trash cans", 2),
-      [MARKUP.sinks]: post("Sinks", 1),
-      [MARKUP.boards]: post("Cutting boards", 2),
-      [MARKUP.pots]: post("Cooking pots", 2),
-      [MARKUP.skillets]: post("Skillets", 2),
-      [MARKUP.crafting]: post("Crafting tables", 1),
     },
     regions: { [MARKUP.fields]: region("Crop fields", 1), [MARKUP.mushrooms]: region("Mushroom patch"), [MARKUP.pond]: region("Pond (kelp and fishing)") },
     settings: {
@@ -513,15 +492,9 @@ export const ARENAS: ArenaConfig[] = [
     },
     adjustable: {
       ...Object.fromEntries(
-        [MARKUP.cows, MARKUP.pigs, MARKUP.chickens, MARKUP.rabbits, MARKUP.sheep, MARKUP.hives, MARKUP.appleCrates, MARKUP.cocoaCrates, MARKUP.sinks, MARKUP.crafting].map((key) => [`points.${key}`, { off: true, min: 1, max: 8 }]),
+        [MARKUP.cows, MARKUP.pigs, MARKUP.chickens, MARKUP.rabbits, MARKUP.sheep].map((key) => [`points.${key}`, { off: true, min: 1, max: 8 }]),
       ),
       [`points.${MARKUP.mice}`]: { off: true, min: 1, max: 8 },
-      [`points.${MARKUP.barrel}`]: { off: true },
-      [`points.${MARKUP.cabinets}`]: { min: 1, max: 20 },
-      [`points.${MARKUP.trash}`]: { min: 1, max: 8 },
-      [`points.${MARKUP.boards}`]: { min: 1, max: 8 },
-      [`points.${MARKUP.pots}`]: { min: 1, max: 8 },
-      [`points.${MARKUP.skillets}`]: { min: 1, max: 8 },
       [`regions.${MARKUP.fields}`]: { min: 1, max: 12 },
       [`regions.${MARKUP.mushrooms}`]: { off: true },
       [`regions.${MARKUP.pond}`]: { off: true },

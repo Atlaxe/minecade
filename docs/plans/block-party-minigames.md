@@ -877,7 +877,7 @@ wins. FFA (a 2v2 team shares its points; each player keeps their own pots); no l
   apple crate and cocoa sack, or any block marked); **cabinets** (a use finds a bowl, a bucket or a
   bottle; restocked 5 s later); the **barrel** by the pond (a fishing rod; a cast near the pond
   catches salmon or cod, the next bite 5 s later).
-- **The kitchen** (the custom blocks pack's, Minecade: Kitchen; marked, or found by block id): stoves
+- **The kitchen** (the custom blocks pack's, Minecade: Kitchen; found by block id): stoves
   always lit; **cooking pots** private: each player's own contents in each pot, told to them alone
   with their own smoke and sparkles; a mix that makes a dish cooks for the Cook time; an empty hand
   takes the dish (with its buckets and bottles) or everything back out. **Skillets** shared: what's
@@ -891,9 +891,11 @@ wins. FFA (a 2v2 team shares its points; each player keeps their own pots); no l
   them now and then (a push), and die to one hit (back 10 s later).
 - **The menu:** only dishes whose every source the map has (no sheep spawns, no Shepherd's Pie).
 - **Marks** (`arenas.ts`): 4 spawns; Villager; Cow, Pig, Chicken, Rabbit, Sheep spawns; Mouse holes;
-  Beehives; Apple crates; Cocoa crates; Cabinets; Barrel with the fishing rod; Trash cans; Sinks;
-  Cutting boards; Cooking pots; Skillets; Crafting tables (points on the block itself); Crop fields,
-  Mushroom patch, Pond (boxes the crops are found in). `problem` needs a Villager, Cabinets and Cooking pots.
+  Crop fields, Mushroom patch, Pond (boxes the crops are found in). `problem` needs a Villager.
+- **Found by block id** at the start, anywhere in the arena, never marked (the user, 2026-12-16):
+  beehives and bee nests, the apple crate and cocoa beans sack, every wood's cabinet, barrels (the
+  fishing rod), crafting tables, and the kitchen's pots, skillets, cutting boards, sinks and trash
+  bins. The menu leaves out dishes whose blocks the map lacks.
 - **Game settings:** Requests 3; Time per request 120 s; The pot cooks for 5 s; Crops grow back in
   6 s; Skillet food burns after 8 s; Mice at once 3.
 - **Art to come (stand-ins now):** chopped carrot, apple, pumpkin and melon (renamed vanilla items),

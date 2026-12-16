@@ -85,10 +85,18 @@ const STATION = "blockparty:kitchen_station";
 const MOUSE = "blockparty:silverfish";
 
 type Kind = "pot" | "skillet" | "board" | "sink" | "trash";
-/** The kitchen blocks the game runs wherever they stand in the arena, marked or not. */
+/** The kitchen blocks the game runs wherever they stand in the arena. */
 const BLOCK_KINDS: Readonly<Record<string, Kind>> = { [POT]: "pot", [SKILLET_BLOCK]: "skillet", [BOARD]: "board", [SINK]: "sink", [TRASH]: "trash" };
-/** The marks that make any block a station. */
-const MARK_KINDS: Readonly<Record<string, Kind>> = { [MARKUP.pots]: "pot", [MARKUP.skillets]: "skillet", [MARKUP.boards]: "board", [MARKUP.sinks]: "sink", [MARKUP.trash]: "trash" };
+type Source = "cabinets" | "appleCrates" | "cocoaCrates" | "hives" | "barrel" | "crafting";
+/** The farm's own blocks, found by block id anywhere in the arena (the user: the map's blocks, never marks). */
+const SOURCES: Readonly<Record<Source, readonly string[]>> = {
+  cabinets: ["acacia", "bamboo", "birch", "cherry", "crimson", "dark_oak", "jungle", "mangrove", "oak", "spruce", "warped"].map((wood) => `minecade:${wood}_cabinet`),
+  appleCrates: ["minecade:apple_crate"],
+  cocoaCrates: ["minecade:cocoa_beans_sack"],
+  hives: ["minecraft:beehive", "minecraft:bee_nest"],
+  barrel: ["minecraft:barrel"],
+  crafting: ["minecraft:crafting_table"],
+};
 /** What each station's name tag says when there's nothing on it. */
 const TITLES: Readonly<Record<Kind, string>> = { pot: "Cooking pot", skillet: "Skillet", board: "Cutting board", sink: "Sink", trash: "Trash can" };
 /**
@@ -484,9 +492,7 @@ export const COOK: MinigameDef = {
   ],
   ...onPlan("cook"),
   problem(field) {
-    if (!field.points(MARKUP.villager)[0]) return "its arena map has no Villager";
-    if (field.points(MARKUP.cabinets).length === 0) return "its arena map has no Cabinets";
-    return field.points(MARKUP.pots).length > 0 ? undefined : "its arena map has no Cooking pots";
+    return field.points(MARKUP.villager)[0] ? undefined : "its arena map has no Villager";
   },
   spawns(field, sides) {
     return inOrder(field.spawns, sides);
@@ -547,26 +553,21 @@ export const COOK: MinigameDef = {
         // no such state, or unloaded
       }
     };
-    const scan = (typeId: string, within: WorldBox): Vector3[] => {
+    const scan = (typeIds: string | readonly string[], within: WorldBox): Vector3[] => {
       try {
-        return [...dimension.getBlocks(new BlockVolume(within.min, within.max), { includeTypes: [typeId] }, false).getBlockLocationIterator()];
+        return [...dimension.getBlocks(new BlockVolume(within.min, within.max), { includeTypes: typeof typeIds === "string" ? [typeIds] : [...typeIds] }, false).getBlockLocationIterator()];
       } catch {
         // not a block this server knows, or unloaded
         return [];
       }
     };
 
-    // ---- The marks --------------------------------------------------------------------------
-    /** A marked block: the mark's own block, or the one under it when the mark stands on top of it. */
-    const markedBlock = (spot: Vector3): Vector3 => {
-      const at = { x: Math.floor(spot.x), y: Math.floor(spot.y), z: Math.floor(spot.z) };
-      return blockId(dimension, at) === "minecraft:air" ? { ...at, y: at.y - 1 } : at;
-    };
-    const marked = (name: string): Vector3[] => field.points(name).map(markedBlock);
-    const byMark = new Map<string, string>();
-    for (const name of [MARKUP.cabinets, MARKUP.appleCrates, MARKUP.cocoaCrates, MARKUP.hives, MARKUP.barrel, MARKUP.crafting]) for (const at of marked(name)) byMark.set(keyOf(at), name);
-    const craftSpots = marked(MARKUP.crafting);
-    const barrels = marked(MARKUP.barrel);
+    // ---- The farm's blocks -------------------------------------------------------------------
+    const found = Object.fromEntries(Object.entries(SOURCES).map(([name, ids]) => [name, scan(ids, box)])) as Record<Source, Vector3[]>;
+    const byMark = new Map<string, Source>();
+    for (const [name, list] of Object.entries(found)) for (const at of list) byMark.set(keyOf(at), name as Source);
+    const craftSpots = found.crafting;
+    const barrels = found.barrel;
     const ponds = field.regions(MARKUP.pond);
     const villagerSpot = field.points(MARKUP.villager)[0];
     const villager = villagerSpot ? spawnIn(play, "blockparty:villager", villagerSpot, villagerSpot.yaw, "") : undefined;
@@ -578,7 +579,6 @@ export const COOK: MinigameDef = {
       const key = keyOf(at);
       if (!stations.has(key)) stations.set(key, { kind, at: { x: Math.floor(at.x), y: Math.floor(at.y), z: Math.floor(at.z) } });
     };
-    for (const [name, kind] of Object.entries(MARK_KINDS)) for (const at of marked(name)) addStation(at, kind);
     for (const [typeId, kind] of Object.entries(BLOCK_KINDS)) for (const at of scan(typeId, box)) addStation(at, kind);
     // Stoves are always lit (the user).
     for (const at of scan(STOVE, box)) withState(at, "minecade:lit", "true");
@@ -972,8 +972,8 @@ export const COOK: MinigameDef = {
     };
 
     // ---- Cabinets, hives, crates, the barrel ------------------------------------------------
-    const cabinets = new Map(marked(MARKUP.cabinets).map((at) => [keyOf(at), { at, item: pick(CABINET_ITEMS, play.random) as string | undefined, back: undefined as number | undefined }]));
-    const hives = new Map(marked(MARKUP.hives).map((at) => [keyOf(at), { at, level: 5, next: 0 }]));
+    const cabinets = new Map(found.cabinets.map((at) => [keyOf(at), { at, item: pick(CABINET_ITEMS, play.random) as string | undefined, back: undefined as number | undefined }]));
+    const hives = new Map(found.hives.map((at) => [keyOf(at), { at, level: 5, next: 0 }]));
     for (const hive of hives.values()) withState(hive.at, "honey_level", 5);
     const fishAt = new Map<string, number>();
     const tickRestock = (now: number) => {
@@ -989,10 +989,10 @@ export const COOK: MinigameDef = {
         withState(hive.at, "honey_level", hive.level);
       }
     };
-    const useMarked = (who: Who, player: Player, at: Vector3, mark: string) => {
+    const useMarked = (who: Who, player: Player, at: Vector3, mark: Source) => {
       const now = system.currentTick;
       const key = keyOf(at);
-      if (mark === MARKUP.cabinets) {
+      if (mark === "cabinets") {
         const cabinet = cabinets.get(key);
         if (!cabinet) return;
         if (!cabinet.item) return play.tell(who, "Empty. It restocks soon.", 30);
@@ -1002,11 +1002,11 @@ export const COOK: MinigameDef = {
         cabinet.back = now + CABINET_TICKS;
         return sound("random.chestopen", at, 0.5);
       }
-      if (mark === MARKUP.appleCrates || mark === MARKUP.cocoaCrates) {
+      if (mark === "appleCrates" || mark === "cocoaCrates") {
         giveItem(player, CRATES[mark]);
         return sound("random.pop", at, 0.5);
       }
-      if (mark === MARKUP.hives) {
+      if (mark === "hives") {
         const hive = hives.get(key);
         if (!hive) return;
         if (hive.level < 5) return play.tell(who, `Not full yet (${hive.level} of 5).`, 30);
@@ -1018,7 +1018,7 @@ export const COOK: MinigameDef = {
         withState(at, "honey_level", 0);
         return sound("bottle.fill", at);
       }
-      if (mark === MARKUP.barrel) {
+      if (mark === "barrel") {
         if (hotbarOf(player).has(ROD)) return play.tell(who, "Cast your fishing rod at the pond.", 40);
         giveItem(player, ROD);
         play.tell(who, "A fishing rod! Cast it at the pond.", 40);
@@ -1039,7 +1039,7 @@ export const COOK: MinigameDef = {
     };
 
     // ---- Events -----------------------------------------------------------------------------
-    // A use on a crop, a station or a marked block in the arena is the game's: canceled before the
+    // A use on a crop, a station or a farm block in the arena is the game's: canceled before the
     // blocks pack (or vanilla) does anything, then done here. Crafting tables stay vanilla's.
     scope.subscribeBefore(world.beforeEvents.playerInteractWithBlock, (event) => {
       const at = { ...event.block.location };
@@ -1048,7 +1048,7 @@ export const COOK: MinigameDef = {
       const crop = cropOf(event.block.typeId);
       const mark = byMark.get(key);
       const station = stations.get(key);
-      if ((!crop && !mark && !station) || mark === MARKUP.crafting) return;
+      if ((!crop && !mark && !station) || mark === "crafting") return;
       event.cancel = true;
       if (!event.isFirstEvent || !open) return;
       const player = event.player;
@@ -1248,7 +1248,7 @@ export const COOK: MinigameDef = {
       if (CABINET_ITEMS.includes(key)) return cabinetSpots;
       if (FISH.includes(key)) return has(ROD) ? ponds.map((pond) => ({ x: (pond.min.x + pond.max.x + 1) / 2, y: pond.max.y + 1.2, z: (pond.min.z + pond.max.z + 1) / 2 })) : blocks(barrels);
       const crate = Object.keys(CRATES).find((mark) => CRATES[mark] === key);
-      if (crate) return blocks(marked(crate));
+      if (crate) return blocks(found[crate as Source] ?? []);
       const animal = animalFor(key);
       if (animal) {
         if (animal[1].bucket === key && !has(BUCKET)) return cabinetSpots;
@@ -1277,7 +1277,7 @@ export const COOK: MinigameDef = {
       if (CABINET_ITEMS.includes(key)) return cabinets.size > 0;
       if (FISH.includes(key)) return barrels.length > 0;
       const crate = Object.keys(CRATES).find((mark) => CRATES[mark] === key);
-      if (crate) return field.points(crate).length > 0;
+      if (crate) return (found[crate as Source]?.length ?? 0) > 0;
       const animal = animalFor(key);
       if (animal) return beasts.some((beast) => beast.type === animal[0]) && (animal[1].bucket !== key || canGet(BUCKET));
       return (cropSpots.get(key)?.length ?? 0) > 0;

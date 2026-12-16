@@ -406,29 +406,6 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
         [3, 1, 37],
         [37, 1, 37],
       ],
-      [MARKUP.hives]: [[36, 1, 6]],
-      [MARKUP.appleCrates]: [[33, 1, 9]],
-      [MARKUP.cocoaCrates]: [[35, 1, 9]],
-      [MARKUP.cabinets]: [28, 30, 32, 34].map((x): At => [x, 1, 30]),
-      [MARKUP.barrel]: [[31, 1, 6]],
-      [MARKUP.trash]: [
-        [20, 1, 30],
-        [22, 1, 30],
-      ],
-      [MARKUP.sinks]: [[18, 1, 30]],
-      [MARKUP.boards]: [
-        [13, 1, 30],
-        [15, 1, 30],
-      ],
-      [MARKUP.pots]: [
-        [4, 2, 30],
-        [6, 2, 30],
-      ],
-      [MARKUP.skillets]: [
-        [8, 2, 30],
-        [10, 2, 30],
-      ],
-      [MARKUP.crafting]: [[25, 1, 30]],
     },
     regions: {
       [MARKUP.fields]: [[[2, 1, 2], [19, 3, 11]]],
