@@ -4,7 +4,7 @@
 // placed, turned or not.
 import { describe, expect, it } from "vitest";
 import { choiceProblems, mapChecklist, placeArena, STRUCTURE_REGION, arenaRequirements, type MapConfig } from "@minecade/minigame-core/config";
-import { ARENAS, ARENA_HEIGHT, LEG_BREAKER_HEIGHT, MARKUP, PAINTER_TEAMS, PODIUM_ARENA, PODIUM_PLACES, TILED } from "../behavior_pack/scripts/minigames/arenas.ts";
+import { ARENAS, MARKUP, PAINTER_TEAMS, PODIUM_ARENA, PODIUM_PLACES, TILED } from "../behavior_pack/scripts/minigames/arenas.ts";
 import { HOT_FLOOR } from "../behavior_pack/scripts/minigames/hot-floor.ts";
 import { HUNTER } from "../behavior_pack/scripts/minigames/hunter.ts";
 import { MINIGAMES } from "../behavior_pack/scripts/minigames/index.ts";
@@ -22,7 +22,7 @@ describe("Block Party's arenas", () => {
     const byId = new Map(ARENAS.map((arena) => [arena.id, arena.name]));
     expect(byId.size).toBe(ARENAS.length);
     for (const def of MINIGAMES) expect(byId.get(def.id)).toBe(def.name);
-    for (const arena of ARENAS) expect(arena.box).toEqual({ footprint: [40, 60], height: arena.id === "legbreaker" ? LEG_BREAKER_HEIGHT : ARENA_HEIGHT });
+    for (const arena of ARENAS) expect(arena.box).toEqual({ footprint: [40, 60] });
   });
 
   it("give every minigame but the first three a test arena its checklist passes, its marks inside it", () => {
@@ -38,7 +38,6 @@ describe("Block Party's arenas", () => {
       const [w, h, d] = plan.size;
       expect(w * testArenaCopies(arena.id), arena.id).toBeLessThanOrEqual(40);
       expect(d, arena.id).toBeLessThanOrEqual(60);
-      expect(h, arena.id).toBeLessThanOrEqual(arena.box.height ?? ARENA_HEIGHT);
       const inBox = ([x, y, z]: readonly number[]) => x >= 0 && x < w && y >= 0 && y < h && z >= 0 && z < d;
       for (const each of plan.fills) expect(inBox(each.from) && inBox(each.to), `${arena.id} fill`).toBe(true);
       // As an arena map, with the podium every map adds: ready.

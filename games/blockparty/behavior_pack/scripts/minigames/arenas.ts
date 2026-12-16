@@ -10,11 +10,6 @@
 // markup names below) and by the test arenas (test-arenas.ts).
 import { ARENA_SLOT_FOOTPRINT, STRUCTURE_REGION, type ArenaConfig, type MapEntryRequirement, type MapRequirementsConfig, type MapSettingConfig } from "@minecade/minigame-core/config";
 
-/** How tall an Arena box may be, from the slot's floor (the plan's proposal). */
-export const ARENA_HEIGHT = 48;
-/** Leg Breaker's Arena box, for a long fall (the user, 2026-11-26). */
-export const LEG_BREAKER_HEIGHT = 96;
-
 /** The markup the minigames read, by name. */
 export const MARKUP = {
   /** Hot Floor: where its tiles go (the box's lowest layer). Co-op Painters, Slither: the floor that gets painted. Anvil Rain, TNT Run, Spleef Duo: the floor. */
@@ -180,7 +175,7 @@ export const PODIUM_ARENA: ArenaConfig = {
   id: PODIUM_ID,
   name: "Podium",
   maxPlayers: 4,
-  box: { footprint: ARENA_SLOT_FOOTPRINT, height: ARENA_HEIGHT },
+  box: { footprint: ARENA_SLOT_FOOTPRINT },
   map: {
     spawns: false,
     // Nobody watches from it: the checklist asks for no spectator or queue spawn.
@@ -224,14 +219,14 @@ const post = (label: string, count?: number): MapEntryRequirement => ({ label, .
 const region = (label: string, count?: number): MapEntryRequirement => ({ label, ...inside, ...(count !== undefined ? { count } : {}) });
 
 /** The checklist every arena has around a minigame's own: the spectator spawn, and the podium on the map (a checkmark). */
-function entry(id: string, name: string, map: MapRequirementsConfig, options: { teams?: boolean; height?: number } = {}): ArenaConfig {
+function entry(id: string, name: string, map: MapRequirementsConfig, options: { teams?: boolean } = {}): ArenaConfig {
   const points = (map.points ?? {}) as Record<string, MapEntryRequirement>;
   return {
     id,
     name,
     maxPlayers: 4,
     ...(options.teams ? { teams: TWO_TEAMS } : {}),
-    box: { footprint: ARENA_SLOT_FOOTPRINT, height: options.height ?? ARENA_HEIGHT },
+    box: { footprint: ARENA_SLOT_FOOTPRINT },
     map: { ...map, spectatorSpawn: true, points: { ...points, ...OWN_PODIUM }, adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE }, retired: [`points.${MARKUP.podiumCamera}`] },
   };
 }
@@ -418,7 +413,6 @@ export const ARENAS: ArenaConfig[] = [
       },
       adjustable: { [`regions.${MARKUP.layers}`]: { off: true } },
     },
-    { height: LEG_BREAKER_HEIGHT },
   ),
   // Tiled: one player's copy (test-arenas.ts lays one for each).
   entry("montecarlo", "Montecarlo", {
