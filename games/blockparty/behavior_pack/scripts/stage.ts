@@ -510,6 +510,12 @@ export class Stage {
     if (this.podiumNow) this.shot(this.podiumNow.camera, "Cut");
   }
 
+  /** Chris in the middle of the podium camera's view (its spot, turned to him): his starting coins go out to everyone. */
+  chrisShot(): void {
+    const podium = this.podiumNow;
+    if (podium) this.shot({ location: podium.camera.location, facing: [podium.chris[0], podium.chris[1] + 1.5, podium.chris[2]] }, "Pan", 1.2);
+  }
+
   /** The order roll: everyone turns from Chris to face the camera's way. */
   turnToCamera(seats: readonly Who[]): void {
     const podium = this.podiumNow;

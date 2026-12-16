@@ -48,16 +48,13 @@ export function hasCue(key: string): boolean {
   return (cueOf(key)?.length ?? 0) > 0;
 }
 
-// Where each player's free camera sits, kept in case sounds are ever placed there (SOUND_AT).
-// `from` is where the camera was before an ease: a sound made while it eases is heard from there.
-// The game heard the cues at the camera for a while, and the steps over markers and much else went
-// quiet: the listener stays at the player's own body under a free camera, so a sound placed at a
-// far or fast camera is out of range (a 0.4 step is audible for about 6 blocks). With no location a
-// sound plays at the player, full volume wherever the camera is, so that is the default.
-// shortcut: the choice is one constant for every cue and the music; set "camera" if a client turns
-// out to listen from its camera.
-const SOUND_AT: "player" | "camera" = "player";
-const cameras = new Map<string, { at: Vector3; from?: Vector3; until: number }>();
+// Where each player's free camera sits: sounds play there (SOUND_AT), since the client listens from
+// its camera, not its body (the user, 2026-12-16: cues were heard only while the board camera was
+// near their own piece). An earlier guess had it the other way, but those cues were also near silent
+// for another reason (vanilla base volumes, sfx-sounds.ts). While the camera eases, a sound plays
+// where it is along the way. With no free camera a sound plays at the player.
+const SOUND_AT: "player" | "camera" = "camera";
+const cameras = new Map<string, { at: Vector3; from?: Vector3; start: number; until: number }>();
 
 /** `player.camera.setCamera("minecraft:free", options)`, remembering where the camera is for sounds. */
 export function setFree<T extends { location?: Vector3; easeOptions?: { easeTime?: number } }>(player: Player | undefined, options: T): void {
@@ -69,6 +66,7 @@ export function setFree<T extends { location?: Vector3; easeOptions?: { easeTime
   cameras.set(player.id, {
     at: { x: options.location.x, y: options.location.y, z: options.location.z },
     from: ease > 0 ? before : undefined,
+    start: system.currentTick,
     until: system.currentTick + Math.round(ease * 20),
   });
 }
@@ -83,7 +81,11 @@ function hearAt(player: Player): Vector3 | undefined {
   if (SOUND_AT === "player") return undefined;
   const camera = cameras.get(player.id);
   if (!camera) return undefined;
-  return system.currentTick < camera.until ? camera.from : camera.at;
+  if (!camera.from || system.currentTick >= camera.until) return camera.at;
+  // shortcut: straight-line progress, not the ease's own curve; close enough for a sound.
+  const t = (system.currentTick - camera.start) / (camera.until - camera.start);
+  const { from, at } = camera;
+  return { x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t, z: from.z + (at.z - from.z) * t };
 }
 
 /** Plays a sound that isn't one of the cues (the user's sound map) to everyone, at their cameras. */

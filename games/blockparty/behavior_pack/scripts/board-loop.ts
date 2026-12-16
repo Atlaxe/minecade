@@ -954,6 +954,7 @@ export class BoardLoop {
       // Chris hands everyone their starting coins: theirs from now, not before (the user, 2026-11-23),
       // and on the cards as he hands them out.
       const chris = stage.speaker("chris");
+      stage.chrisShot();
       this.giveStartingCoins();
       if (!stage.skipping) for (const who of seats) void this.transfer(chris, who, "coin", this.host.startCoins, true);
       await this.host.say("pregame.coins", { coins: count(this.host.startCoins, "coin") });
