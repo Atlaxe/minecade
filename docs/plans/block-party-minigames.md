@@ -867,10 +867,10 @@ wins. FFA (a 2v2 team shares its points; each player keeps their own pots); no l
   slots, so nothing else can land there; what doesn't fit drops at the player's feet. No script can
   stop the inventory screen opening; it only shows the papers.
 - **The farm** (all harvested by hand, a use or a punch, one item a harvest, straight to the hotbar):
-  crops in the **Crop fields** (wheat, carrots, potatoes, beetroot, sweet berries back to their first
+  crops anywhere in the map (wheat, carrots, potatoes, beetroot, sweet berries back to their first
   stage and growing again over the Regrow setting; pumpkins and melons gone and back; sugar cane cut
-  to its bottom block and growing back up); the **Mushroom patch** (back in 2 s); kelp in the
-  **Pond**, cut to its bottom block; animals roaming free from their spawns (pigs, rabbits, sheep
+  to its bottom block and growing back up); mushrooms (back in 2 s); kelp in the
+  ponds, cut to its bottom block; animals roaming free from their spawns (pigs, rabbits, sheep
   punched: the meat, the animal gone and back in 3 s; chickens: an empty hand gives an egg, a punch
   raw chicken; cows: a bucket gives milk, an empty hand beef); **beehives** (a bottle on a full one;
   its honey level shown filling back up over 5 s); **apple and cocoa crates** (the blocks pack's
@@ -891,11 +891,12 @@ wins. FFA (a 2v2 team shares its points; each player keeps their own pots); no l
   them now and then (a push), and die to one hit (back 10 s later).
 - **The menu:** only dishes whose every source the map has (no sheep spawns, no Shepherd's Pie).
 - **Marks** (`arenas.ts`): 4 spawns; Villager; Cow, Pig, Chicken, Rabbit, Sheep spawns; Mouse holes;
-  Crop fields, Mushroom patch, Pond (boxes the crops are found in). `problem` needs a Villager.
+  `problem` needs a Villager.
 - **Found by block id** at the start, anywhere in the arena, never marked (the user, 2026-12-16):
   beehives and bee nests, the apple crate and cocoa beans sack, every wood's cabinet, barrels (the
   fishing rod), crafting tables, and the kitchen's pots, skillets, cutting boards, sinks and trash
-  bins. The menu leaves out dishes whose blocks the map lacks.
+  bins. So are the crops (any crop block in the arena) and the ponds (open water: fishing works
+  within 6 blocks of it). The menu leaves out dishes whose blocks the map lacks.
 - **Game settings:** Requests 3; Time per request 120 s; The pot cooks for 5 s; Crops grow back in
   6 s; Skillet food burns after 8 s; Mice at once 3.
 - **Art to come (stand-ins now):** chopped carrot, apple, pumpkin and melon (renamed vanilla items),

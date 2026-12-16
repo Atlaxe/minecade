@@ -568,7 +568,12 @@ export const COOK: MinigameDef = {
     for (const [name, list] of Object.entries(found)) for (const at of list) byMark.set(keyOf(at), name as Source);
     const craftSpots = found.crafting;
     const barrels = found.barrel;
-    const ponds = field.regions(MARKUP.pond);
+    // The ponds: open water anywhere in the arena (the user: no boxes). Fishing works beside it; its
+    // sparkles go over one in every 4 x 4 blocks of it.
+    const water = scan(["minecraft:water", "minecraft:flowing_water"], box);
+    const wet = new Set(water.map(keyOf));
+    const waterTops = water.filter((at) => !wet.has(keyOf({ ...at, y: at.y + 1 })));
+    const pondSpots = waterTops.filter((at) => at.x % 4 === 0 && at.z % 4 === 0).map((at) => ({ x: at.x + 0.5, y: at.y + 1.2, z: at.z + 0.5 }));
     const villagerSpot = field.points(MARKUP.villager)[0];
     const villager = villagerSpot ? spawnIn(play, "blockparty:villager", villagerSpot, villagerSpot.yaw, "") : undefined;
 
@@ -817,7 +822,7 @@ export const COOK: MinigameDef = {
 
     // ---- Crops ------------------------------------------------------------------------------
     // Any crop block in the arena is harvested by hand (a use, or a punch): one of it, then back to
-    // its first stage, growing again. The marked boxes say where they are (sparkles, bots, the menu).
+    // its first stage, growing again. Where they stand is found at the start (sparkles, bots, the menu).
     const cropOf = (typeId: string) => CROPS.find((one) => one.block === typeId);
     const columnOf = (at: Vector3, block: string): { base: Vector3; height: number } => {
       let y = Math.floor(at.y);
@@ -829,20 +834,16 @@ export const COOK: MinigameDef = {
       while (blockId(dimension, { x, y: y + height, z }) === block) height++;
       return { base, height };
     };
-    /** The crops the boxes hold, by the item they give (a column's bottom block), and each column's full height. */
+    /** The arena's crops, by the item they give (a column's bottom block), and each column's full height. */
     const cropSpots = new Map<string, Vector3[]>();
     const heights = new Map<string, number>();
-    for (const name of [MARKUP.fields, MARKUP.mushrooms, MARKUP.pond]) {
-      for (const region of field.regions(name)) {
-        for (const crop of CROPS) {
-          for (const at of scan(crop.block, region)) {
-            if (crop.column) {
-              if (blockId(dimension, { ...at, y: at.y - 1 }) === crop.block) continue;
-              heights.set(keyOf(at), columnOf(at, crop.block).height);
-            }
-            cropSpots.set(crop.item, [...(cropSpots.get(crop.item) ?? []), at]);
-          }
+    for (const crop of CROPS) {
+      for (const at of scan(crop.block, box)) {
+        if (crop.column) {
+          if (blockId(dimension, { ...at, y: at.y - 1 }) === crop.block) continue;
+          heights.set(keyOf(at), columnOf(at, crop.block).height);
         }
+        cropSpots.set(crop.item, [...(cropSpots.get(crop.item) ?? []), at]);
       }
     }
     const regrowing = new Map<string, Regrowing>();
@@ -1027,7 +1028,8 @@ export const COOK: MinigameDef = {
     };
     const fish = (who: Who, player: Player) => {
       const now = system.currentTick;
-      const byPond = ponds.length > 0 ? ponds.some((pond) => inside(pond, player.location, 4)) : barrels.some((at) => flat(at, player.location) <= 8);
+      const from = player.location;
+      const byPond = waterTops.some((at) => flat(at, from) <= 6 && Math.abs(at.y - from.y) <= 4);
       if (!byPond) return play.tell(who, "Fish at the pond.", 30);
       const next = fishAt.get(player.id) ?? 0;
       if (now < next) return play.tell(who, `The next bite comes in ${Math.ceil((next - now) / 20)} s.`, 20);
@@ -1246,7 +1248,7 @@ export const COOK: MinigameDef = {
       if (key === POTION) return has(BOTTLE) ? blocks(spotsOf("sink")) : cabinetSpots;
       if (key === HONEY) return has(BOTTLE) ? blocks([...hives.values()].map((one) => one.at)) : cabinetSpots;
       if (CABINET_ITEMS.includes(key)) return cabinetSpots;
-      if (FISH.includes(key)) return has(ROD) ? ponds.map((pond) => ({ x: (pond.min.x + pond.max.x + 1) / 2, y: pond.max.y + 1.2, z: (pond.min.z + pond.max.z + 1) / 2 })) : blocks(barrels);
+      if (FISH.includes(key)) return has(ROD) ? pondSpots : blocks(barrels);
       const crate = Object.keys(CRATES).find((mark) => CRATES[mark] === key);
       if (crate) return blocks(found[crate as Source] ?? []);
       const animal = animalFor(key);
@@ -1275,7 +1277,7 @@ export const COOK: MinigameDef = {
       if (key === WATER_BUCKET || key === POTION) return spotsOf("sink").length > 0 && canGet(key === POTION ? BOTTLE : BUCKET);
       if (key === HONEY) return hives.size > 0 && canGet(BOTTLE);
       if (CABINET_ITEMS.includes(key)) return cabinets.size > 0;
-      if (FISH.includes(key)) return barrels.length > 0;
+      if (FISH.includes(key)) return barrels.length > 0 && waterTops.length > 0;
       const crate = Object.keys(CRATES).find((mark) => CRATES[mark] === key);
       if (crate) return (found[crate as Source]?.length ?? 0) > 0;
       const animal = animalFor(key);

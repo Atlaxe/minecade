@@ -407,11 +407,6 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
         [37, 1, 37],
       ],
     },
-    regions: {
-      [MARKUP.fields]: [[[2, 1, 2], [19, 3, 11]]],
-      [MARKUP.mushrooms]: [[[2, 1, 15], [9, 1, 17]]],
-      [MARKUP.pond]: [[[23, 1, 3], [29, 3, 9]]],
-    },
   },
 
   // ---- Brains ------------------------------------------------------------------------------

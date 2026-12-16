@@ -66,7 +66,7 @@ export const MARKUP = {
   /** Hook the Mob. */
   pits: "pits",
   pool: "pool",
-  /** Country-Side Cooking: the customer, the animals by kind, the mouse holes, and the crop fields, mushroom patch and pond (its blocks are found by block id, not marked). */
+  /** Country-Side Cooking: the customer, the animals by kind and the mouse holes (its blocks, crops and water are found in the map, not marked). */
   villager: "villager",
   cows: "cows",
   pigs: "pigs",
@@ -74,9 +74,6 @@ export const MARKUP = {
   rabbits: "rabbits",
   sheep: "sheep",
   mice: "mice",
-  fields: "fields",
-  mushrooms: "mushrooms",
-  pond: "pond",
   /** Quiz Floor's answer pads. */
   answers: "answers",
   /** Count the Mobs. */
@@ -469,7 +466,7 @@ export const ARENAS: ArenaConfig[] = [
   }),
   // One big shared farm and kitchen (the user, 2026-12-15). Its blocks (hives, crates, cabinets, the
   // barrel, crafting tables, the kitchen's) are found by block id at the start, never marked (the user,
-  // 2026-12-16); the crops are the map's own blocks inside the boxes.
+  // 2026-12-16), and so are its crops and its ponds' water (the user, 2026-12-16).
   entry("cook", "Country-Side Cooking", {
     spawns: FOUR,
     points: {
@@ -481,7 +478,6 @@ export const ARENAS: ArenaConfig[] = [
       [MARKUP.sheep]: post("Sheep spawns", 1),
       [MARKUP.mice]: post("Mouse holes (silverfish spawns)", 2),
     },
-    regions: { [MARKUP.fields]: region("Crop fields", 1), [MARKUP.mushrooms]: region("Mushroom patch"), [MARKUP.pond]: region("Pond (kelp and fishing)") },
     settings: {
       requests: setting("Requests", 3, 1, 5),
       requestTime: setting("Time per request", 120, 30, 300, SECONDS),
@@ -495,9 +491,6 @@ export const ARENAS: ArenaConfig[] = [
         [MARKUP.cows, MARKUP.pigs, MARKUP.chickens, MARKUP.rabbits, MARKUP.sheep].map((key) => [`points.${key}`, { off: true, min: 1, max: 8 }]),
       ),
       [`points.${MARKUP.mice}`]: { off: true, min: 1, max: 8 },
-      [`regions.${MARKUP.fields}`]: { min: 1, max: 12 },
-      [`regions.${MARKUP.mushrooms}`]: { off: true },
-      [`regions.${MARKUP.pond}`]: { off: true },
     },
   }),
 
