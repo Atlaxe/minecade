@@ -271,6 +271,8 @@ export class BoardLoop {
   readonly stats = new GameStats();
   /** How the bots feel about everyone else this game (feelings.ts). */
   readonly feelings = new Feelings(() => this.host.random());
+  /** The coins the round's minigame paid, by key (till the round's over): how each did in it. */
+  private minigameCoins: Map<string, number> | undefined;
   /** Tests: the end's tie, if one is asked for. */
   private endTest: EndTest = { tie: 0, stillTied: false };
 
@@ -1463,14 +1465,13 @@ export class BoardLoop {
     }
     const doubled = isDoubled(this.round, this.host.turns);
     const stake = VERSUS_STAKE * (doubled ? 2 : 1);
-    const leader = others.reduce((best, other) => ((this.seats.get(other.key)?.coins ?? 0) > (this.seats.get(best.key)?.coins ?? 0) ? other : best), others[0]);
     // The Referee comes to the lander (in a puff of smoke, unless the map has Referees stand at Versus spaces all game: npcsStay), and they pick a rival from its buttons.
     await this.host.stage.referee(who, this.spaceOf(who), true);
     if (doubled) await this.host.say("versus.doubled", { coins: count(stake, "coin") }, false, who);
     const picked = await this.host.talk("versus.announce", { player: who.name }, {
       to: who,
       buttons: others.map((other) => button("versus.form.button", { player: other.name, coins: count(this.seats.get(other.key)?.coins ?? 0, "coin") })),
-      botPick: this.feelings.choose(who.key, others.map((other) => other.key), others.indexOf(leader)),
+      botPick: this.duelPick(who, others),
     });
     const rival = others[picked ?? 0];
     this.feelings.wronged(rival.key, who.key, WRONG.duelPick);
@@ -1695,6 +1696,7 @@ export class BoardLoop {
       const winners = outcome.places[0] ?? [];
       title = winners.length === 0 ? line("minigame.nobody") : winners.length === 1 ? line("minigame.won.one", { player: nameOf(winners[0]) }) : line("minigame.won.tie", { count: winners.length });
       coins = format === "battle" ? splitPot(pot, winners) : ffaCoins(outcome.places);
+      this.minigameCoins = coins;
       let place = 0;
       const places = outcome.places.map((group) => {
         const name = PLACES[place] ?? `${place + 1}th`;
@@ -1706,6 +1708,7 @@ export class BoardLoop {
       const team = format === "2v2" ? "2v2" : "1v3";
       const keys = sides.map((side) => side.map((who) => who.key));
       coins = teamCoins(team, keys, outcome.winner);
+      this.minigameCoins = coins;
       // 2v2's sides are Red and Blue; 1v3's the solo and the rest.
       if (outcome.winner === undefined) title = line("minigame.draw");
       else if (format === "2v2") title = line(outcome.winner === 0 ? "minigame.won.red" : "minigame.won.blue");
@@ -1736,11 +1739,41 @@ export class BoardLoop {
     return { title };
   }
 
-  /** Every seat's place after this round's minigame (ties share a place), for the bonus Stars. */
+  /** Every seat's place after this round's minigame (ties share a place), for the bonus Stars; and how the bots feel about how the players are doing. */
   private placesAfterRound(): void {
     const seats = this.snapshot();
     const places = placesOf(seats);
     this.stats.roundOver(this.round, new Map(seats.map((seat, i) => [seat.key, places[i]])));
+    const here = this.here();
+    const won = this.minigameCoins;
+    this.minigameCoins = undefined;
+    // How far behind each player is: the board (Stars, then coins) twice over, the round's minigame (by its coins) once.
+    const trail = new Map(
+      here
+        .filter((who) => who.player)
+        .map((who) => {
+          const board = this.trailOf(who.key);
+          const mine = won?.get(who.key) ?? 0;
+          const minigame = won ? trailOf(here.filter((other) => (won.get(other.key) ?? 0) > mine).length, here.length) : board;
+          return [who.key, (board * 2 + minigame) / 3];
+        }),
+    );
+    this.feelings.standings(
+      here.filter((who) => !who.player).map((who) => who.key),
+      trail,
+    );
+  }
+
+  /**
+   * Who a bot picks to duel among `candidates` (an index into them): a player, never another bot,
+   * while one is there; the richest unless a grudge says otherwise (feelings.ts).
+   */
+  duelPick(who: Who, candidates: readonly Who[]): number {
+    const players = candidates.filter((other) => other.player);
+    const pool = players.length > 0 ? players : candidates;
+    const richest = pool.reduce((best, other) => ((this.seats.get(other.key)?.coins ?? 0) > (this.seats.get(best.key)?.coins ?? 0) ? other : best), pool[0]);
+    const picked = pool[this.feelings.choose(who.key, pool.map((other) => other.key), pool.indexOf(richest))];
+    return Math.max(0, candidates.indexOf(picked));
   }
 
   /**

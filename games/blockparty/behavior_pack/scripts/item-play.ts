@@ -116,7 +116,7 @@ export class ItemPlay {
    * `who` picks a rival in the dialogue box (`lineId`, a Game line by default), with a Never mind
    * button (sneak): undefined for that, or for nobody to pick. A bot picks `botPick`'s rival.
    */
-  async pickRival(who: Who, lineId: string, fills: Readonly<Record<string, string | number>>, candidates: readonly Who[], botPick: (candidates: readonly Who[]) => number): Promise<Who | undefined> {
+  async pickRival(who: Who, lineId: string, fills: Readonly<Record<string, string | number>>, candidates: readonly Who[], botPick: (candidates: readonly Who[]) => number, weighed = false): Promise<Who | undefined> {
     if (candidates.length === 0) {
       await this.host.say("items.no-rival", fills, false, who);
       return undefined;
@@ -127,10 +127,14 @@ export class ItemPlay {
     });
     // A bot's usual pick gives way to a grudge (feelings.ts); every rival pick is a wrong the rival remembers.
     const usual = Math.max(0, Math.min(candidates.length - 1, botPick(candidates)));
-    const pick = this.loop.feelings.choose(who.key, candidates.map((other) => other.key), usual);
+    // `weighed`: botPick has weighed feelings already (a duel's: duelPick).
+    const pick = weighed ? usual : this.loop.feelings.choose(who.key, candidates.map((other) => other.key), usual);
     const picked = await this.host.talk(lineId, fills, { to: who, buttons: [...buttons, button("items.pick.back")], back: candidates.length, botPick: pick });
     const rival = picked !== undefined && picked < candidates.length ? candidates[picked] : undefined;
-    if (rival) this.loop.feelings.wronged(rival.key, who.key, WRONG.rivalPick);
+    if (rival) {
+      this.loop.feelings.wronged(rival.key, who.key, WRONG.rivalPick);
+      this.loop.feelings.sided(rival.key, who.key, this.loop.here().filter((other) => !other.player).map((other) => other.key));
+    }
     // The rival stays in sight while the item works on them, and does their Select: they're picked.
     this.loop.feature(rival);
     if (rival) this.host.react?.(rival, "Select");
@@ -175,7 +179,7 @@ export class ItemPlay {
   }
 
   private async glove(who: Who, seat: Seat): Promise<boolean> {
-    const rival = await this.pickRival(who, "items.pick", { player: who.name, item: ITEMS.glove.name }, this.rivals(who), (candidates) => this.best(candidates));
+    const rival = await this.pickRival(who, "items.pick", { player: who.name, item: ITEMS.glove.name }, this.rivals(who), (candidates) => this.loop.duelPick(who, candidates), true);
     if (!rival) return false;
     this.spend(who, seat, "glove");
     const { now, of } = this.loop.rounds;

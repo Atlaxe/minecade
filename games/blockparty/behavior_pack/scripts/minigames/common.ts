@@ -230,6 +230,8 @@ const GRUDGE_BLOCKS = 6;
 export function nearestOf(play: Play, from: Vector3, others: readonly Who[], by?: Who): { who: Who; body: Entity; gap: number } | undefined {
   let best: { who: Who; body: Entity; gap: number } | undefined;
   let bestSeems = Infinity;
+  // A bot fights players, never another bot, while a player's still in.
+  if (by && !by.player && others.some((who) => who.player && !play.isOut(who))) others = others.filter((who) => who.player);
   for (const who of others) {
     if (play.isOut(who)) continue;
     const body = play.bodyOf(who);

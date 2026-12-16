@@ -118,6 +118,7 @@ function fake(round = 5, of = 15): Fake {
     useItem: (one: Who, id: ItemId) => items.use(one, id),
     feature: () => {},
     feelings: new Feelings(() => 0.5),
+    duelPick: () => 0,
     unfeature: () => {},
     ...calls,
   } as unknown as BoardLoop;

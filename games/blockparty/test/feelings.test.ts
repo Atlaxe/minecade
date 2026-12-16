@@ -50,4 +50,25 @@ describe("feelings", () => {
     for (let i = 0; i < 3; i++) feelings.helped("a", "leader", 8);
     expect(feelings.choose("a", ["leader", "p"], 0)).toBe(1);
   });
+
+  it("warms a bot with a grudge to whoever wrongs the one it holds it against", () => {
+    const feelings = feelingsWith(1, 1);
+    for (let i = 0; i < 3; i++) feelings.wronged("a", "victim", 15);
+    feelings.sided("victim", "p", ["a", "b"]);
+    expect(feelings.feeling("a", "p").generosity).toBeGreaterThan(0);
+    expect(feelings.feeling("b", "p").generosity).toBe(0);
+  });
+
+  it("has a warm bot pity those behind and a cold bot envy those ahead", () => {
+    const feelings = feelingsWith(10, 1);
+    const trail = new Map([
+      ["first", 0],
+      ["last", 1],
+    ]);
+    feelings.standings(["warm", "cold"], trail);
+    expect(feelings.regard("warm", "last")).toBeGreaterThan(0);
+    expect(feelings.feeling("warm", "first").animosity).toBe(0);
+    expect(feelings.regard("cold", "first")).toBeLessThan(0);
+    expect(feelings.feeling("cold", "last").generosity).toBe(0);
+  });
 });
