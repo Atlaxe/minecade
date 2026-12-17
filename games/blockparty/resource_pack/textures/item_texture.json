@@ -4,6 +4,36 @@
   "texture_data": {
     "blockparty_blank": {
       "textures": "textures/blockparty/items/blank"
+    },
+    "blockparty_cook_apple_pie": {
+      "textures": "textures/blockparty/cook/apple_pie"
+    },
+    "blockparty_cook_chocolate_pie": {
+      "textures": "textures/blockparty/cook/chocolate_pie"
+    },
+    "blockparty_cook_sweet_berry_cheesecake": {
+      "textures": "textures/blockparty/cook/sweet_berry_cheesecake"
+    },
+    "blockparty_cook_gleaming_salad": {
+      "textures": "textures/blockparty/cook/gleaming_salad"
+    },
+    "blockparty_cook_honey_glazed_ham": {
+      "textures": "textures/blockparty/cook/honey_glazed_ham"
+    },
+    "blockparty_cook_roast_chicken": {
+      "textures": "textures/blockparty/cook/roast_chicken"
+    },
+    "blockparty_cook_shepherds_pie": {
+      "textures": "textures/blockparty/cook/shepherds_pie"
+    },
+    "blockparty_cook_stuffed_pumpkin": {
+      "textures": "textures/blockparty/cook/stuffed_pumpkin"
+    },
+    "blockparty_cook_rice_roll_medley": {
+      "textures": "textures/blockparty/cook/rice_roll_medley_block"
+    },
+    "blockparty_cook_chopped_pumpkin": {
+      "textures": "textures/blockparty/cook/pumpkin_slice"
     }
   }
 }

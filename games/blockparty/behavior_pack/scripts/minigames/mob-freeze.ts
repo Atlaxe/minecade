@@ -126,9 +126,21 @@ export const MOB_FREEZE: MinigameDef = {
       if (phase === "warning" && warning > 0) turn(facing + 180 * (phaseLeft / warning));
       if (phase === "watching") watched++;
       for (const who of play.inPlay()) {
-        if (finished.includes(who.key)) continue;
         const body = play.bodyOf(who);
         if (!body) continue;
+        // Who made it stays in the Finish (the user, 2026-12-17): stepping out puts them back at its edge.
+        if (finished.includes(who.key)) {
+          if (!over(finish, body.location)) {
+            const at = body.location;
+            const keep = (v: number, low: number, high: number) => Math.max(low + 0.3, Math.min(high + 0.7, v));
+            try {
+              body.teleport({ x: keep(at.x, finish.min.x, finish.max.x), y: Math.max(at.y, finish.min.y), z: keep(at.z, finish.min.z, finish.max.z) }, { rotation: body.getRotation() });
+            } catch {
+              // gone
+            }
+          }
+          continue;
+        }
         if (over(finish, body.location)) {
           finished.push(who.key);
           // A title, not the corner (the user, 2026-12-17).

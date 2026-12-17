@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:item": {
+    "description": {
+      "identifier": "blockparty:cook_rice_roll_medley",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "blockparty_cook_rice_roll_medley"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Rice Roll Medley"
+      },
+      "minecraft:max_stack_size": 64
+    }
+  }
+}

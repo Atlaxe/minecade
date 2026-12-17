@@ -145,6 +145,8 @@ const DEFAULT_SECONDS = 180;
  * so the board camera lost the music (2026-12-17).
  */
 const track = (sound: string) => sound.replace(/^record\./, "blockparty.record.");
+/** A disc's short-range copy, full within 3 blocks and silent past 26: music that fades in as a camera flies to it. */
+const nearTrack = (sound: string) => sound.replace(/^record\./, "blockparty.record_near.");
 /** Rounds of a shuffled music cue that are queued at once. */
 const SHUFFLE_ROUNDS = 6;
 /** The music cue playing now, so asking for it again doesn't restart it. */
@@ -164,9 +166,10 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
 /**
  * Background music for a phase (`music.board`, ...), for everyone, replacing what plays. One sound plays
  * (looping unless it says not to); a "shuffle" cue plays all of its sounds in a random order, again and
- * again. The same music asked for twice keeps playing; a cue with no sounds changes nothing.
+ * again. The same music asked for twice keeps playing; a cue with no sounds changes nothing. Given `place`,
+ * it plays there in its short-range copy, so a camera flying in to `place` hears it fade in.
  */
-export function playMusic(id: string, random: () => number = Math.random): void {
+export function playMusic(id: string, random: () => number = Math.random, place?: Vector3): void {
   const key = eventCue(id);
   const plays = CUES[key];
   if (!plays || plays.length === 0 || musicNow === key) return;
@@ -182,10 +185,10 @@ export function playMusic(id: string, random: () => number = Math.random): void 
     if (token !== musicToken) return;
     const play = loopOne ? queue[0] : queue[at++];
     if (!play) return;
-    heard = track(play.sound);
+    heard = place ? nearTrack(play.sound) : track(play.sound);
     for (const player of world.getAllPlayers()) {
       try {
-        player.playSound(heard, { volume: play.volume, pitch: play.pitch, location: hearAt(player) });
+        player.playSound(heard, { volume: play.volume, pitch: play.pitch, location: place ?? hearAt(player) });
       } catch {
         // gone, or a track this client hasn't got
       }

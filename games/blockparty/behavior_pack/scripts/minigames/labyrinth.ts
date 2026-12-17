@@ -16,7 +16,7 @@
 // and a portal only when they step on one; the hunter wanders, heads for where it last saw a runner, a random junction or a
 // portal, and chases straight only when it sees one (a clear line within SIGHT blocks).
 import { InputPermissionCategory, world, type Vector3 } from "@minecraft/server";
-import type { Who } from "../bots.ts";
+import { yawGap, type Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, botArm, botLook, botPace, everyTick, flat, isPlayer, onPlan, setBlock, stepToward } from "./common.ts";
 import { over, viewToward, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
@@ -262,7 +262,10 @@ export const LABYRINTH: MinigameDef = {
             hunter.player.applyKnockback({ x: way.x * HUNTER_SPEED, z: way.z * HUNTER_SPEED }, hunter.player.getVelocity().y);
             facing = (Math.atan2(-way.x, way.z) * 180) / Math.PI;
           }
-          if (facing !== undefined) hunter.player.setRotation({ x: 0, y: facing });
+          // setRotation never turns a player: a teleport where they are does, only when the way changed (the user, 2026-12-17: the body didn't face the way they walked).
+          if (facing !== undefined && Math.abs(yawGap(hunter.player.getRotation().y, facing)) > 3) {
+            hunter.player.teleport(hunter.player.location, { rotation: { x: 0, y: facing }, keepVelocity: true });
+          }
         } catch {
           // gone
         }

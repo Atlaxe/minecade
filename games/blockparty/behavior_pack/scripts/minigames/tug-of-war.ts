@@ -8,7 +8,7 @@
 // 2026-12-17). A rope with ground all the way (no ledge) wins at Pull to win instead. At time, the team
 // the flag is nearer wins; dead center is a draw. Only the time left shows (top left): the flag is the
 // score. The players are held on the rope and moved with it (their jump is off); the rope is
-// particles and the flag the board's coin, for now. Bots start a moment after Go and press at about
+// particles and the flag an emerald block (blockparty:rope_flag). Bots start a moment after Go and press at about
 // the players' own rate (5 a second with no player pressing), in time with their teammate about half
 // the time (a Medium bot; the lobby's level moves both).
 import { ButtonState, InputButton, world, type Vector3 } from "@minecraft/server";
@@ -102,7 +102,8 @@ export const TUG_OF_WAR: MinigameDef = {
     const base = ledge.map((edge) => (edge === undefined ? FIRST : edge + START_BACK));
     /** Whether all of a team stand at their ledge, pulled past it. */
     const over = [false, false];
-    const marker = spawnIn(play, "blockparty:coin", pointAt(0), undefined, "");
+    // An emerald block marks the rope's middle (the user, 2026-12-17: not the board's coin).
+    const marker = spawnIn(play, "blockparty:rope_flag", pointAt(0), undefined, "");
     // Everyone on the rope, held there; the camera from the side.
     const view = tugView(field);
     for (const who of sides.flat()) {

@@ -772,6 +772,12 @@ export function jumpTicks(dy: number): number | undefined {
   return undefined;
 }
 
+/**
+ * A route jump's speed along at most, blocks a tick: a player's sprint jump, which clears a 4-block gap
+ * (the user, 2026-12-17: Trap Master's bots couldn't, at a run's speed).
+ */
+export const BOT_JUMP = 0.38;
+
 /** Bots in the air on a jump of botLeap's, by body id: each tick's step (the way and speed it jumped) and the tick it jumped. */
 const flights = new Map<string, { x: number; z: number; at: number }>();
 
@@ -822,7 +828,7 @@ export function botFlying(play: Play, who: Who): boolean {
  * tick after). No faster than `maxSpeed` (a sprint, whatever its level: anyone can sprint jump).
  * False when it isn't standing, or `to` is out of a jump's reach.
  */
-export function botLeap(play: Play, who: Who, to: Vector3, maxSpeed = BOT_RUN): boolean {
+export function botLeap(play: Play, who: Who, to: Vector3, maxSpeed = BOT_JUMP): boolean {
   const body = play.bodyOf(who);
   if (!body || isPlayer(body) || play.pushed(who) || !standing(body) || !canJump(body)) return false;
   const at = body.location;
@@ -853,11 +859,19 @@ export function botsStandOnly(play: Play, blocks: RegExp): void {
   standOnly.set(play, blocks);
 }
 
+/**
+ * What a bot never climbs or stands on: fences, walls and the custom pack's hedges and gates (a block
+ * and a half tall: the user, 2026-12-17, Cook's bots jumped at them), doors, and barriers (the arena's
+ * edge, which players can't see).
+ */
+const TALL = /fence|_wall$|hedge|gate|(?<!trap)door|border_block|barrier/;
+/** Vanilla gates and doors a bot opens as it walks through (openGates): not iron, not trapdoors. */
+const OPENABLE = /^minecraft:(?!iron_)\w*(fence_gate|(?<!trap)door)$/;
+
 function groundLevel(dimension: Dimension, x: number, z: number, feet: number): number | null | undefined {
   const id = (dy: number) => blockId(dimension, { x, y: feet + dy, z });
   const level = id(0.5);
-  // Barriers are walls a bot never climbs or stands on: the arena's edge, which players can't see.
-  if (!walkThrough(level)) return !/fence|_wall$|border_block|barrier/.test(level) && walkThrough(id(1.5)) && walkThrough(id(2.5)) && (!standOn || standOn.test(level)) ? 1 : null;
+  if (!walkThrough(level) && !OPENABLE.test(level)) return !TALL.test(level) && walkThrough(id(1.5)) && walkThrough(id(2.5)) && (!standOn || standOn.test(level)) ? 1 : null;
   if (LIQUID.test(level)) return undefined;
   for (const down of [0, 1, 2]) {
     const under = id(-0.5 - down);
@@ -1055,7 +1069,7 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, le
       } else if (level === undefined && scans < ROUTE_JUMP_SCANS) {
         scans++;
         const long = Math.hypot(dx, dz);
-        const to = landingAlong(dimension, { x: n.x + 0.5, y: n.y, z: n.z + 0.5 }, dx / long, dz / long, BOT_RUN);
+        const to = landingAlong(dimension, { x: n.x + 0.5, y: n.y, z: n.z + 0.5 }, dx / long, dz / long, BOT_JUMP);
         if (to) add(Math.floor(to.x), Math.floor(to.z), to.y, 3 + Math.hypot(to.x - n.x - 0.5, to.z - n.z - 0.5), to);
       }
     }
@@ -1064,7 +1078,7 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, le
       if (Math.hypot(leap.from.x - n.x - 0.5, leap.from.z - n.z - 0.5) > 0.9 || Math.abs(leap.from.y - n.y) > 1) continue;
       const reach = flat(leap.from, leap.to);
       const ticks = jumpTicks(leap.to.y - leap.from.y);
-      if (ticks !== undefined && reach / ticks <= BOT_RUN) add(Math.floor(leap.to.x), Math.floor(leap.to.z), leap.to.y, 1 + reach / 2, leap.to, true);
+      if (ticks !== undefined && reach / ticks <= BOT_JUMP) add(Math.floor(leap.to.x), Math.floor(leap.to.z), leap.to.y, 1 + reach / 2, leap.to, true);
     }
   }
   const stops: Stop[] = [];
@@ -1120,6 +1134,7 @@ function chase(play: Play, who: Who, target: Vector3, speed: number, near: numbe
   learnLeaps(play);
   const body = play.bodyOf(who);
   if (!body || isPlayer(body) || play.pushed(who) || botFlying(play, who)) return false;
+  openGates(play, body);
   const at = body.location;
   const gap = flat(at, target);
   if (gap <= near) {
@@ -1168,7 +1183,7 @@ function chase(play: Play, who: Who, target: Vector3, speed: number, near: numbe
     const sx = stop.x - at.x;
     const sz = stop.z - at.z;
     const way = Math.abs(sx) > Math.abs(sz) ? { x: Math.sign(sx), z: 0 } : { x: 0, z: Math.sign(sz) };
-    let to = (stop.copy ? undefined : landingAlong(play.dimension, at, way.x, way.z, BOT_RUN)) ?? stop;
+    let to = (stop.copy ? undefined : landingAlong(play.dimension, at, way.x, way.z, BOT_JUMP)) ?? stop;
     if (play.random() < botSlip(play, MISS_ODDS)) to = { x: at.x + (to.x - at.x) * MISS_SHARE, y: to.y, z: at.z + (to.z - at.z) * MISS_SHARE };
     if (botLeap(play, who, to)) route.stops.shift();
     else route.stops.length = 0;
@@ -1288,7 +1303,7 @@ export function blocksOfTypes(dimension: Dimension, typeIds: readonly string[], 
 
 /** Whether a block (by id) is ground a bot may stand on: solid, and not a barrier, fence or wall (the edges nobody climbs). */
 function standable(id: string): boolean {
-  return !walkThrough(id) && !/fence|_wall$|border_block|barrier/.test(id);
+  return !walkThrough(id) && !TALL.test(id);
 }
 
 /**
@@ -1565,33 +1580,42 @@ export function throwFrom(play: Play, from: Entity, to: Vector3, options: { type
 
 /** A block a walk goes through: nothing in the way, or what a player walks through (a bot opens a gate: openGates). */
 function walkable(id: string): boolean {
-  return (walkThrough(id) && !id.includes("lava")) || id.includes("carpet") || id.includes("fence_gate") || CROP_PLANTS.test(id);
+  return (walkThrough(id) && !id.includes("lava")) || id.includes("carpet") || OPENABLE.test(id) || CROP_PLANTS.test(id);
 }
 const CROP_PLANTS = /wheat|carrots|potatoes|beetroot|sweet_berry|cornflower/;
 
-/** Fence gates within reach of a bot swing open as it walks through, and shut behind it (the user, 2026-12-17). */
+/** Sets a gate's or door's open state, a door's both halves. */
+function setOpen(play: Play, cell: Vector3, open: boolean): void {
+  for (const dy of [0, 1]) {
+    const block = blockAt(play.dimension, { x: cell.x, y: cell.y + dy, z: cell.z });
+    if (!block || !OPENABLE.test(block.typeId) || (dy === 1 && !block.typeId.endsWith("door"))) continue;
+    try {
+      block.setPermutation(block.permutation.withState("open_bit" as never, open as never));
+    } catch {
+      // no such state, or unloaded
+    }
+  }
+}
+
+/**
+ * Fence gates and doors within reach of a bot swing open as it walks through, and shut behind it
+ * (the user, 2026-12-17: Barnyard's gates, Cook's doors). Every bot walk (botChase, botWalkTo) calls it.
+ */
 export function openGates(play: Play, body: Entity): void {
   const at = body.location;
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
       const cell = { x: Math.floor(at.x) + dx, y: Math.floor(at.y), z: Math.floor(at.z) + dz };
       const block = blockAt(play.dimension, cell);
-      if (!block?.typeId.includes("fence_gate")) continue;
+      if (!block || !OPENABLE.test(block.typeId)) continue;
       try {
         if (block.permutation.getState("open_bit" as never) === true) continue;
-        block.setPermutation(block.permutation.withState("open_bit" as never, true as never));
-        play.dimension.playSound(sfx("open.fence_gate"), cell, { volume: 0.5 });
-        play.scope.timeout(() => {
-          try {
-            const now = blockAt(play.dimension, cell);
-            if (now?.typeId.includes("fence_gate")) now.setPermutation(now.permutation.withState("open_bit" as never, false as never));
-          } catch {
-            // unloaded
-          }
-        }, 40);
       } catch {
-        // no such state, or unloaded
+        continue;
       }
+      setOpen(play, cell, true);
+      play.dimension.playSound(sfx(block.typeId.endsWith("door") ? "random.door_open" : "open.fence_gate"), cell, { volume: 0.5 });
+      play.scope.timeout(() => setOpen(play, cell, false), 40);
     }
   }
 }
@@ -1671,6 +1695,7 @@ export function botWalkTo(play: Play, who: Who, box: WorldBox, standY: number, t
     plan = { path: walkPath(play.dimension, box, standY, body.location, to, play.random), at: system.currentTick };
     paths.set(who.key, plan);
   }
+  openGates(play, body);
   const next = plan.path[0];
   const step = walkPace(play, speed, flat(body.location, to));
   // No way over the floor: round what's in the way as a player would (botChase), not straight into it.

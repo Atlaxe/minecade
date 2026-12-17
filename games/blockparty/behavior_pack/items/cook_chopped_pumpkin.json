@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:item": {
+    "description": {
+      "identifier": "blockparty:cook_chopped_pumpkin",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "blockparty_cook_chopped_pumpkin"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Chopped Pumpkin"
+      },
+      "minecraft:max_stack_size": 64
+    }
+  }
+}

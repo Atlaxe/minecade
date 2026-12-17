@@ -11,14 +11,14 @@
 // draw. The rope is drawn in particles. The time left shows top left. Bots run the course to the
 // Finish as players do (common.ts,
 // botParkour: jumping its gaps, landing only on the safe blocks: botsStandOnly); paired with a player, a
-// bot follows them a couple of blocks behind instead, and into the Finish once they're in (the user, 2026-12-17); sprinting to catch up when their teammate is ahead, waiting while the
+// bot walks their own way a couple of blocks behind instead, jumping where they jumped and landing where they landed, and into the Finish once they're in (the user, 2026-12-17); sprinting to catch up when their teammate is ahead, waiting while the
 // rope is taut and their teammate hangs, and drawn up by the rope when they hang themselves.
 // The pull is applyKnockback every other tick for a player (a bot's push is an impulse up as well as
 // along, and with it every tick a bot rose into the sky; a bot gets moveBot only for being drawn up).
 import type { Entity, Player, Vector3 } from "@minecraft/server";
-import { moveBot } from "../bots.ts";
+import { moveBot, type Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, blockId, botFlying, botParkour, botsStandOnly, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, standing, tilesOf, walkThrough } from "./common.ts";
+import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botsStandOnly, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, standing, stepToward, tilesOf, walkThrough } from "./common.ts";
 import { middleOf, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -30,6 +30,16 @@ const HANG_TICKS = 25;
 const WRONG_TICKS = 1;
 /** How close behind its player teammate a bot keeps (blocks). */
 const FOLLOW_GAP = 2;
+/** A player's way kept for their bot teammate: a point each time they've moved this far, or left or met the ground. */
+const TRAIL_STEP = 0.25;
+/** Two ground points further apart than this were a jump (the player came back up on the rope, say). */
+const TRAIL_JUMP = 1.2;
+
+/** A point of a player's way: where they were, and whether on the ground. */
+interface TrailPoint {
+  at: Vector3;
+  ground: boolean;
+}
 /** How far below its teammate a hanging player can get before the rope is taken to have failed. */
 const ROPE_FAIL = 12;
 /** The blocks a player may stand on (the igloo's floor is white wool). */
@@ -86,7 +96,44 @@ export const PARKOUR: MinigameDef = {
     const hung = sides.map(() => 0);
     /** Until when each team is being put back; its bots go a tick after its players (bots.ts: a body teleported in the same tick as a player can drop off that player's screen). */
     const restarting = sides.map(() => 0);
+    /** Each team's player's way, for a bot paired with them to walk and jump just as they did (the user, 2026-12-17). */
+    const trails = sides.map((): TrailPoint[] => []);
+    const keepTrail = (trail: TrailPoint[], body: Entity) => {
+      const at = { ...body.location };
+      const ground = isPlayer(body) && body.isOnGround;
+      const last = trail[trail.length - 1];
+      if (last && last.ground === ground && Math.hypot(at.x - last.at.x, at.y - last.at.y, at.z - last.at.z) < TRAIL_STEP) return;
+      // A ground point far from the last one: a jump the bot makes too.
+      if (last && ground && last.ground && flat(last.at, at) > TRAIL_JUMP) trail.push({ at: last.at, ground: false });
+      trail.push({ at, ground });
+    };
+    /** A bot's tick on its player teammate's way: walk it, jump where they jumped, never nearer them than FOLLOW_GAP. */
+    const followTrail = (who: Who, body: Entity, trail: TrailPoint[], mate: Entity) => {
+      // Points it stands on are behind it.
+      while (trail[0]?.ground && flat(trail[0].at, body.location) < 0.4 && Math.abs(trail[0].at.y - body.location.y) < 0.8) trail.shift();
+      const next = trail[0];
+      if (!next || (next.ground && flat(next.at, mate.location) < FOLLOW_GAP)) {
+        botStop(play, who);
+        return;
+      }
+      const pace = flat(mate.location, body.location) > SLACK - 1 ? BOT_RUN : BOT_WALK;
+      if (next.ground) {
+        // Far off the way (pushed, pulled by the rope): back onto it by a route.
+        if (flat(next.at, body.location) > 3) botParkour(play, who, next.at, pace, 0.4);
+        else if (stepToward(body, next.at, pace, 0.3)) trail.shift();
+        return;
+      }
+      // A jump: from here (where they took off) to where they came down.
+      const land = trail.findIndex((point) => point.ground);
+      if (land < 0 || !standing(body)) {
+        botStop(play, who);
+        return;
+      }
+      if (botLeap(play, who, trail[land].at)) trail.splice(0, land);
+      else botParkour(play, who, trail[land].at, pace, 0.4);
+    };
     const restart = (s: number, tick: number) => {
+      trails[s].length = 0;
       restarting[s] = tick + 3;
       wrong[s] = [0, 0];
       hung[s] = 0;
@@ -129,6 +176,10 @@ export const PARKOUR: MinigameDef = {
         if (pair && tick % 2 === 0) ropeTick(play, a, b, hanging, reachedAhead(course, a.location, b.location) ? 0 : 1);
         side.forEach((who, i) => {
           const body = bodies[i];
+          if (body && who.player && !hanging[i]) keepTrail(trails[s], body);
+        });
+        side.forEach((who, i) => {
+          const body = bodies[i];
           if (!body) return;
           if (finish && inside(finish, body.location, 0.5)) {
             if (!done[s].has(who.key)) who.player?.playSound(sfx("random.levelup"), { volume: 0.8 });
@@ -147,9 +198,7 @@ export const PARKOUR: MinigameDef = {
           // Paired with a player, it follows their lead: after them, a little behind, by their own jumps (the user, 2026-12-17).
           const mateWho = side[1 - i];
           if (mate && mateWho?.player && !(finish && inside(finish, mate.location, 0.5))) {
-            const gap = flat(mate.location, body.location);
-            if (gap > FOLLOW_GAP) botParkour(play, who, mate.location, gap > SLACK - 1 ? BOT_RUN : BOT_WALK, FOLLOW_GAP);
-            else botStop(play, who);
+            followTrail(who, body, trails[s], mate);
             return;
           }
           const behind = mate !== undefined && flat(mate.location, body.location) > 2 && reachedAhead(course, mate.location, body.location);

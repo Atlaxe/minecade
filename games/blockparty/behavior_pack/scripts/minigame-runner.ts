@@ -437,6 +437,10 @@ export class MinigameRunner {
         // Behind the stars, high over the rules camera, or on the camera path's first marker; it moves as they go.
         if (shots[0]) for (const one of watching) setFree(one.player, { location: { x: shots[0].x, y: shots[0].y, z: shots[0].z }, rotation: { x: shots[0].pitch, y: shots[0].yaw } });
         else this.rulesCamera(watching, field, "above");
+        // The music from here, every time, where the camera ends up (the path's last marker or the rules camera): it fades in as the camera comes to it (the user, 2026-12-17).
+        const last = shots[shots.length - 1];
+        stopMusic();
+        playMusic("music.minigame", this.host.random, last ? { x: last.x, y: last.y, z: last.z } : rulesCameraOf(field).location);
         await this.host.scope.wait(BOTS_AFTER);
         sides.forEach((side, s) =>
           side.forEach((who, m) => {
@@ -460,9 +464,6 @@ export class MinigameRunner {
         if (shots[0]) this.followPath(watching, shots);
         else this.rulesCamera(watching, field, "ease");
         playCue(eventCue("minigame.zoom-in"));
-        // From the controls screen, every time (the user, 2026-12-17: it wasn't heard reliably), till the podium.
-        stopMusic();
-        playMusic("music.minigame");
       });
       // The tutorial and its Ready strip through the ready vote (the countdown comes after).
       await this.readyVote(everyone, current, def, sides);
@@ -489,6 +490,9 @@ export class MinigameRunner {
         // Go is the countdown's subtitle, never the dialogue box (the user, 2026-12-17); a minigame whose own start says so has none.
         if (!def.quietStart) this.host.headline(def.name, `§a${line("minigame.go")}`, NOTICE.count + 10);
         playCue(eventCue("minigame.go"));
+        // From Go the music is wherever each player hears from (their eyes or the minigame's camera), all over the arena: it starts again there.
+        stopMusic();
+        playMusic("music.minigame", this.host.random);
         for (const who of everyone) if (who.player) setMoving(who.player, true);
         for (const who of everyone) this.playing.add(who.key);
         // Vanilla's hotbar from Go: empty, for what the minigame hands out.
@@ -874,7 +878,18 @@ export class MinigameRunner {
               if (!permutation || !FRAGILE.test(permutation.type.id)) continue;
               const [u, w] = turn(x + 0.5, z + 0.5);
               const at = { x: min.x + Math.floor(u), y: min.y + y, z: min.z + Math.floor(w) };
-              if (permutation.type.id.includes("dripleaf")) plants.push({ at, permutation });
+              if (permutation.type.id.includes("dripleaf")) {
+                plants.push({ at, permutation });
+                // A dripleaf only lives on soil: the map's stand on stone and tuff, so every update broke them (the user, 2026-12-17). The block under the stalk becomes clay.
+                if (y === 0 || !structure.getBlockPermutation({ x, y: y - 1, z })?.type.id.includes("dripleaf")) {
+                  try {
+                    const under = dimension.getBlock({ x: at.x, y: at.y - 1, z: at.z });
+                    if (under && !DRIPLEAF_SOIL.test(under.typeId)) under.setType("minecraft:clay");
+                  } catch {
+                    // unloaded or below the world
+                  }
+                }
+              }
               try {
                 const block = dimension.getBlock(at);
                 if (block && block.typeId !== permutation.type.id) block.setPermutation(permutation);
@@ -1284,6 +1299,9 @@ const CLEAR_AROUND = 5;
 
 /** Plants a placed structure can break as it goes down (restorePlants): never crops, which minigames harvest. */
 const FRAGILE = /dripleaf|flower|tulip|dandelion|poppy|orchid|allium|bluet|daisy|lily_of_the_valley|sapling|_grass$|fern|deadbush|azalea|mushroom|lily_pad|sea_pickle|torch|lantern|carpet|rail/;
+
+/** What a dripleaf can stand on. */
+const DRIPLEAF_SOIL = /dirt|grass_block|podzol|mycelium|moss_block|clay|farmland|mud/;
 
 /** Ticks between a minigame's end and the fade to its podium. */
 const OVER_HOLD = 40;

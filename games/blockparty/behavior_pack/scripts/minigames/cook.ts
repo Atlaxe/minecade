@@ -163,6 +163,26 @@ const CHOPS = 3;
 const CHOPPED = "Chopped ";
 /** A dish this server has no item for (a kitchen food the blocks pack's cut left out) is this, named after it. */
 const STAND_IN = "minecraft:pumpkin_pie";
+/**
+ * The game's own items for the dishes and a chopped pumpkin, drawn with Farmer's Delight's pictures
+ * (the private icons pack: workshop block-party-icons), not renamed vanilla items (the user, 2026-12-17).
+ * The pumpkin pie is vanilla's own. Carrots, apples and melon have no chopped picture in any mod, so
+ * those stay named vanilla items.
+ */
+const OWN_DISHES: Readonly<Record<string, string>> = {
+  "minecade:pumpkin_pie": "minecraft:pumpkin_pie",
+  "minecade:apple_pie": "blockparty:cook_apple_pie",
+  "minecade:chocolate_pie": "blockparty:cook_chocolate_pie",
+  "minecade:sweet_berry_cheesecake": "blockparty:cook_sweet_berry_cheesecake",
+  "minecade:gleaming_salad_block": "blockparty:cook_gleaming_salad",
+  "minecade:honey_glazed_ham_block": "blockparty:cook_honey_glazed_ham",
+  "minecade:roast_chicken_block": "blockparty:cook_roast_chicken",
+  "minecade:shepherds_pie_block": "blockparty:cook_shepherds_pie",
+  "minecade:stuffed_pumpkin_block": "blockparty:cook_stuffed_pumpkin",
+  "minecade:rice_roll_medley_block": "blockparty:cook_rice_roll_medley",
+};
+const OWN_CHOPPED: Readonly<Record<string, string>> = { "minecraft:pumpkin": "blockparty:cook_chopped_pumpkin" };
+const CHOPPED_FROM: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(OWN_CHOPPED).map(([raw, own]) => [own, raw]));
 /** How close (blocks, flat) to the villager a player carrying the dish hands it over. */
 const SERVE_REACH = 2.5;
 /** How far a punch reaches a block: a player's own reach. */
@@ -344,7 +364,7 @@ function fillerItem(): ItemStack {
 /** A dish's item, or the stand-in named after it. */
 function dishStack(dish: Dish): ItemStack {
   try {
-    return new ItemStack(dish.id, 1);
+    return new ItemStack(OWN_DISHES[dish.id] ?? dish.id, 1);
   } catch {
     const stack = new ItemStack(STAND_IN, 1);
     stack.nameTag = dish.name;
@@ -353,7 +373,7 @@ function dishStack(dish: Dish): ItemStack {
 }
 
 function isDish(stack: ItemStack, dish: Dish): boolean {
-  return stack.typeId === dish.id || (stack.typeId === STAND_IN && stack.nameTag === dish.name);
+  return stack.typeId === (OWN_DISHES[dish.id] ?? dish.id) || (stack.typeId === STAND_IN && stack.nameTag === dish.name);
 }
 
 function containerOf(player: Player) {
@@ -408,8 +428,9 @@ function giveStack(player: Player, stack: ItemStack): void {
 
 function giveItem(player: Player, id: string, chopped = false): void {
   try {
-    const stack = new ItemStack(id, 1);
-    if (chopped) stack.nameTag = `${CHOPPED}${nameOf(id)}`;
+    const own = chopped ? OWN_CHOPPED[id] : undefined;
+    const stack = new ItemStack(own ?? id, 1);
+    if (chopped && !own) stack.nameTag = `${CHOPPED}${nameOf(id)}`;
     giveStack(player, stack);
   } catch {
     // an item this server doesn't know
@@ -420,6 +441,12 @@ function giveKey(player: Player, key: string): void {
   giveItem(player, key.endsWith("*") ? key.slice(0, -1) : key, key.endsWith("*"));
 }
 
+/** A held stack's ingredient key: a chopped one by its own item or its name. */
+function keyOfStack(stack: ItemStack): string {
+  const raw = CHOPPED_FROM[stack.typeId];
+  return raw ? keyFor(raw, true) : keyFor(stack.typeId, stack.nameTag?.startsWith(CHOPPED) === true);
+}
+
 /** What a player's hotbar holds, by ingredient key (chopped ones starred), with how many. */
 function hotbarOf(player: Player): Map<string, number> {
   const counts = new Map<string, number>();
@@ -428,7 +455,7 @@ function hotbarOf(player: Player): Map<string, number> {
   for (let slot = 0; slot < HOTBAR; slot++) {
     const stack = container.getItem(slot);
     if (!stack) continue;
-    const key = keyFor(stack.typeId, stack.nameTag?.startsWith(CHOPPED) === true);
+    const key = keyOfStack(stack);
     counts.set(key, (counts.get(key) ?? 0) + stack.amount);
   }
   return counts;
@@ -722,7 +749,7 @@ export const COOK: MinigameDef = {
         return play.tell(who, "You took everything back out of your pot.", 40);
       }
       if (pot.items.length >= 9) return play.tell(who, "Your pot is full. An empty hand takes it all out.", 40);
-      pot.items.push(keyFor(held.free.typeId, held.free.nameTag?.startsWith(CHOPPED) === true));
+      pot.items.push(keyOfStack(held.free));
       held.take();
       sound("random.pop", station.at);
       const match = dishFor(tally(pot.items));
@@ -1477,7 +1504,7 @@ export const COOK: MinigameDef = {
       for (const [side, at] of botAt) {
         if (at < 0 || tick < at || delivered.includes(side)) continue;
         for (const who of sides[side]) {
-          botHold(play, who, dish.id);
+          botHold(play, who, OWN_DISHES[dish.id] ?? dish.id);
           if (villagerSpot) botLook(play, who, villagerSpot);
           botArm(play, who);
         }

@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:item": {
+    "description": {
+      "identifier": "blockparty:cook_gleaming_salad",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "blockparty_cook_gleaming_salad"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Gleaming Salad"
+      },
+      "minecraft:max_stack_size": 64
+    }
+  }
+}

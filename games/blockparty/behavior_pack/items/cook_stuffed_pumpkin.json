@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:item": {
+    "description": {
+      "identifier": "blockparty:cook_stuffed_pumpkin",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "blockparty_cook_stuffed_pumpkin"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Stuffed Pumpkin"
+      },
+      "minecraft:max_stack_size": 64
+    }
+  }
+}

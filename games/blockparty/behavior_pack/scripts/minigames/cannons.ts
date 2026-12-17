@@ -4,7 +4,10 @@
 // floats over it; one at a time), right click a cannon with it to load it (up to 3, shown in its bay
 // and as a tiny TNT on the wick), even while a teammate sits in it; right click a loaded cannon to
 // climb in, aim by looking (it turns to face where you look and the barrel tilts), and fire with a
-// left click (no flint and steel: the user, 2026-12-17), at most once every cooldown. Firing an empty cannon puts you back out (no sneaking needed). The shot is a lit TNT
+// left click (no flint and steel: the user, 2026-12-17), at most once every cooldown. The rider sits
+// on the game's free-look seat (blockparty:seat), kept behind the barrel as it turns: riding the
+// cannon itself locked their look to its body, so it could never turn (the user, 2026-12-17). The
+// hotbar line says what to do next: load, climb in, punch to shoot. Firing an empty cannon puts you back out (no sneaking needed). The shot is a lit TNT
 // flown by script on a snowball's arc; where it lands it blows up for real, breaking every block
 // round it but barriers and water, and in the other team's Target it sets the blocks on fire too.
 // The score is how many blocks each team blew off the other's ship (its Target), counted after
@@ -44,6 +47,12 @@ const PITCH = "blockparty:pitch";
 const YAW = "blockparty:yaw";
 const MUZZLE = 1.7;
 const MUZZLE_UP = 0.75;
+/** The rider's seat: behind the pivot and up, where the cannon's own seat was. */
+const SEAT = "blockparty:seat";
+const SEAT_BACK = 1.0;
+const SEAT_UP = 0.55;
+/** How near a cannon its hotbar line shows. */
+const HINT_NEAR = 3;
 /** Blocks that don't count as ship. */
 const NOT_SHIP = new Set(["", "minecraft:air", "minecraft:water", "minecraft:flowing_water", "minecraft:fire", "minecraft:barrier"]);
 
@@ -72,8 +81,9 @@ interface Cannon {
   /** TNT in it, 0 to MAX_AMMO. */
   ammo: number;
   readyAt: number;
-  /** The player in it, if any. */
+  /** The player in it, if any, and the seat they ride. */
   rider?: Player;
+  seat?: Entity;
 }
 
 interface Shot {
@@ -189,14 +199,30 @@ export const CANNONS: MinigameDef = {
       dimension.spawnParticle("minecraft:large_explosion", muzzle);
       return true;
     };
+    /** Where a cannon's seat goes with the barrel facing `yaw`: behind it. */
+    const seatSpot = (cannon: Cannon, yaw: number): Vector3 => {
+      const at = cannon.body.location;
+      const turned = (yaw * Math.PI) / 180;
+      return { x: at.x + Math.sin(turned) * SEAT_BACK, y: at.y + SEAT_UP, z: at.z - Math.cos(turned) * SEAT_BACK };
+    };
+    const climbIn = (cannon: Cannon, player: Player) => {
+      const yaw = cannon.body.getRotation().y;
+      const seat = spawnIn(play, SEAT, seatSpot(cannon, yaw), yaw);
+      if (!seat) return;
+      if (seat.getComponent(EntityComponentTypes.Rideable)?.addRider(player)) {
+        cannon.rider = player;
+        cannon.seat = seat;
+      } else removeEntity(seat);
+    };
     const climbOut = (cannon: Cannon) => {
-      if (!cannon.rider) return;
       try {
-        cannon.body.getComponent(EntityComponentTypes.Rideable)?.ejectRider(cannon.rider);
+        if (cannon.rider) cannon.seat?.getComponent(EntityComponentTypes.Rideable)?.ejectRider(cannon.rider);
       } catch {
         // gone
       }
+      removeEntity(cannon.seat);
       cannon.rider = undefined;
+      cannon.seat = undefined;
     };
     const cannonOf = (entity: Entity) => cannons.find((cannon) => cannon.body.id === entity.id);
     const riddenBy = (player: Player) => cannons.find((cannon) => cannon.rider?.id === player.id);
@@ -219,7 +245,7 @@ export const CANNONS: MinigameDef = {
           return;
         }
         if (cannon.rider || riddenBy(who.player)) return;
-        if (cannon.body.getComponent(EntityComponentTypes.Rideable)?.addRider(who.player)) cannon.rider = who.player;
+        climbIn(cannon, who.player);
       });
     });
     const fireAlongView = (who: Who) => {
@@ -294,14 +320,16 @@ export const CANNONS: MinigameDef = {
       for (const cannon of cannons) {
         const rider = cannon.rider;
         if (!rider) continue;
-        if (!rider.isValid || !cannon.body.getComponent(EntityComponentTypes.Rideable)?.getRiders().some((one) => one.id === rider.id)) {
-          cannon.rider = undefined;
+        const seat = cannon.seat;
+        if (!rider.isValid || !seat?.getComponent(EntityComponentTypes.Rideable)?.getRiders().some((one) => one.id === rider.id)) {
+          climbOut(cannon);
           continue;
         }
         const look = rider.getRotation();
         try {
           turn(cannon, look.y);
           cannon.body.setProperty(PITCH, Math.round(Math.max(-60, Math.min(60, look.x))));
+          seat.teleport(seatSpot(cannon, look.y));
         } catch {
           // gone
         }
@@ -328,7 +356,23 @@ export const CANNONS: MinigameDef = {
             botHold(play, who, AMMO_ITEM);
           }
         }
-        if (isPlayer(body)) continue;
+        if (isPlayer(body)) {
+          if (tick % 10 === 0) {
+            const near = cannons.filter((cannon) => cannon.side === s && flat(cannon.body.location, body.location) < HINT_NEAR);
+            const riding = riddenBy(body);
+            const line = riding
+              ? riding.ammo > 0
+                ? "Punch to shoot"
+                : "Punch to climb out"
+              : carrying.has(who.key) && near.some((cannon) => cannon.ammo < MAX_AMMO)
+                ? "Right click cannon to load"
+                : near.some((cannon) => cannon.ammo > 0 && !cannon.rider)
+                  ? "Right click to enter cannon"
+                  : undefined;
+            if (line) play.hint(who, line, 15);
+          }
+          continue;
+        }
         // A bot: fires a loaded cannon of its team's from beside it, loading it first when it carries TNT, else loads the nearest with room, else fetches TNT.
         const goal = middleOf(targets[s]);
         const ready = nearestCannon(s, body.location, true);
@@ -363,13 +407,7 @@ export const CANNONS: MinigameDef = {
       if (tick % 5 === 0) play.clock(total - tick);
       return winner !== undefined || (left[0] === 0 && left[1] === 0);
     });
-    for (const cannon of cannons) {
-      try {
-        cannon.body.getComponent(EntityComponentTypes.Rideable)?.ejectRiders();
-      } catch {
-        // gone
-      }
-    }
+    for (const cannon of cannons) climbOut(cannon);
     return { winner: winner ?? winnerBy(broken) };
   },
 };

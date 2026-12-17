@@ -52,6 +52,10 @@ const SKULL_HIT = 1;
 const HEALING = "blockparty:healing";
 const SKULL = "blockparty:wither_skull";
 const BLUE_SKULL = "blockparty:wither_skull_blue";
+/** A bot's arrow: its speed (blocks a tick), how much of the Wither's move over the flight it leads by, and a Medium bot's spread (blocks; it was 1). */
+const ARROW_SPEED = 2;
+const ARROW_LEAD = 0.8;
+const ARROW_ERROR = 0.6;
 /** What a bot's arrow that strikes the Wither takes off its health. */
 const BOT_ARROW = 6;
 /** The Wither's aura: the trio within this many blocks of it lose this many half hearts every AURA_EVERY ticks. */
@@ -516,11 +520,16 @@ export const BOSS_FIGHT: MinigameDef = {
           if (hearts.botSwing(who, [boss], 0, trioDown)) hurtBoss(5);
         } else if (tick - (lastArrow.get(who.key) ?? -99) >= botWait(play, BOT_ARROW_EVERY)) {
           lastArrow.set(who.key, tick);
+          // Aimed a little ahead of a moving Wither, where it'll be most of the arrow's flight on (the user, 2026-12-17: they missed a lot; not an aimbot).
           const at = () => {
             const now = play.bodyOf(boss);
-            return now ? { x: now.location.x, y: now.location.y + 1.2, z: now.location.z } : undefined;
+            if (!now) return undefined;
+            const from = play.bodyOf(who)?.location ?? now.location;
+            const ticks = (flat(from, now.location) / ARROW_SPEED) * ARROW_LEAD;
+            const v = now.getVelocity();
+            return { x: now.location.x + v.x * ticks, y: now.location.y + 1.2 + v.y * ticks, z: now.location.z + v.z * ticks };
           };
-          if (botShoot(play, who, at, { speed: 2, error: botAim(play, 1) })) continue;
+          if (botShoot(play, who, at, { speed: ARROW_SPEED, error: botAim(play, ARROW_ERROR) })) continue;
         }
         botStep(play, who, bossBody.location, 0.2, gap < 8 ? 7 : 2);
       }

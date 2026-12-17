@@ -150,7 +150,9 @@ export const SCRAMBLE: MinigameDef = {
       const listed = shuffled([...new Set([...CALLS, ...FILL])], play.random);
       const more = shuffled(vanillaItems().filter((id) => !listed.includes(id)), play.random);
       const items = shuffled([...listed, ...more].slice(0, TOTAL_ITEMS), play.random);
-      const call = items.find((id) => !called.has(id)) ?? items[0];
+      // Any of them, not the first: the first always sat in the first chest's first slot (the user, 2026-12-17).
+      const fresh = items.filter((id) => !called.has(id));
+      const call = fresh[Math.floor(play.random() * fresh.length)] ?? items[0];
       called.add(call);
       const callChest = items.indexOf(call) % RING.length;
       empty();

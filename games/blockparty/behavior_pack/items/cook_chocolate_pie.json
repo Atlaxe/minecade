@@ -1,0 +1,22 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:item": {
+    "description": {
+      "identifier": "blockparty:cook_chocolate_pie",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "textures": {
+          "default": "blockparty_cook_chocolate_pie"
+        }
+      },
+      "minecraft:display_name": {
+        "value": "Chocolate Pie"
+      },
+      "minecraft:max_stack_size": 64
+    }
+  }
+}

@@ -14,6 +14,14 @@ const PREFIX = "blockparty.sfx.";
 const MUSIC = "blockparty.record.";
 /** Music discs' copies are heard at full volume this far from where they started. */
 const MUSIC_DISTANCE = 1000;
+/**
+ * A minigame's music starts at its rules camera as the camera flies in from about 23 blocks off
+ * (minigame-runner.ts EASE_IN_BACK and EASE_IN_RISE), so it fades in (the user, 2026-12-17): these
+ * copies are full within NEAR_FULL blocks and silent past NEAR_SILENT.
+ */
+const NEAR = "blockparty.record_near.";
+const NEAR_FULL = 3;
+const NEAR_SILENT = 26;
 
 interface Def { category?: string; sounds?: unknown[]; [key: string]: unknown }
 
@@ -52,7 +60,7 @@ for (const pack of ["vanilla", ...packs]) {
 }
 
 const file = JSON.parse(readFileSync(OUT, "utf8"));
-const defs: Record<string, Def> = Object.fromEntries(Object.entries(file.sound_definitions as Record<string, Def>).filter(([id]) => !id.startsWith(PREFIX) && !id.startsWith(MUSIC)));
+const defs: Record<string, Def> = Object.fromEntries(Object.entries(file.sound_definitions as Record<string, Def>).filter(([id]) => !id.startsWith(PREFIX) && !id.startsWith(MUSIC) && !id.startsWith(NEAR)));
 let count = 0;
 for (const [id, def] of Object.entries(vanilla)) {
   // Music discs: vanilla's stop 64 blocks from where they started, so the board camera lost the music
@@ -61,6 +69,7 @@ for (const [id, def] of Object.entries(vanilla)) {
   if (def.category === "record" && id.startsWith("record.")) {
     const sounds = (def.sounds ?? []).map((s) => (typeof s === "string" ? s : { ...(s as object), volume: 1 }));
     defs[MUSIC + id.slice("record.".length)] = { ...def, sounds, min_distance: MUSIC_DISTANCE, max_distance: MUSIC_DISTANCE * 2 };
+    defs[NEAR + id.slice("record.".length)] = { ...def, sounds, min_distance: NEAR_FULL, max_distance: NEAR_SILENT };
     continue;
   }
   if (def.category === "music") continue;

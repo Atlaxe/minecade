@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "blockparty:rope_flag",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/blocks/emerald_block"
+      },
+      "geometry": {
+        "default": "geometry.blockparty.cube"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ]
+    }
+  }
+}

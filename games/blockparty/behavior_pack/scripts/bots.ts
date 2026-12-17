@@ -135,14 +135,13 @@ export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
     // Nothing under it: it falls, even when the engine still reads it on the ground (the block under it was broken).
     if (y <= 0.01 && y > -BOT_GRAVITY && sinceJump(body) > RISE_TICKS && !flying && !ground) y = -BOT_GRAVITY;
     // In water a bot swims as a player holding jump does (the user, 2026-12-17: bots stuck in water):
-    // up to the surface, slower along, and a jump out onto a bank in front of it.
+    // in deep water it bobs with its head at the surface, not floating on it (the user, 2026-12-17:
+    // they walked over water); a block deep it walks the bottom; a bank in front of it it climbs out onto.
     if (!flying && waterAt(body, 0.3)) {
       const along = Math.hypot(x, z);
-      if (along > 0.01 && bankAhead(body, x / along, z / along) && canJump(body)) {
-        y = 0.42;
-        jumped.set(body.id, system.currentTick);
-      } else if (sinceJump(body) > RISE_TICKS) {
-        y = waterAt(body, 1.5) ? SWIM_UP : waterAt(body, 0.8) ? SWIM_UP / 2 : y;
+      if (along > 0.01 && bankAhead(body, x / along, z / along)) y = BANK_UP;
+      else if (sinceJump(body) > RISE_TICKS) {
+        y = waterAt(body, SWIM_HEAD) ? SWIM_UP : Math.max(y, -SWIM_SINK);
         x *= SWIM_ALONG;
         z *= SWIM_ALONG;
       }
@@ -182,6 +181,10 @@ function ladderAhead(body: Entity, ux: number, uz: number): boolean {
 /** A swimming bot's rise a tick (a player holding jump in water), and its speed along, a share of a walk's. */
 const SWIM_UP = 0.1;
 const SWIM_ALONG = 0.7;
+/** How high over its feet a swimming bot keeps the surface (its head out), how fast it sinks to it, and how fast it climbs a bank. */
+const SWIM_HEAD = 1.4;
+const SWIM_SINK = 0.04;
+const BANK_UP = 0.3;
 
 function idAt(body: Entity, x: number, y: number, z: number): string {
   try {
@@ -206,13 +209,13 @@ function blocks(id: string): boolean {
   return id !== "" && id !== "minecraft:air" && !/water|seagrass|kelp|_grass$|fern|flower|lily_pad/.test(id);
 }
 
-/** A bank a swimming bot can climb out onto, the way (`ux`, `uz`): ground a block or two up just ahead, with room over it. */
+/** A bank a swimming bot can climb out onto, the way (`ux`, `uz`): ground just ahead from its feet to its head, with room over it. */
 function bankAhead(body: Entity, ux: number, uz: number): boolean {
   const { x, y, z } = body.location;
   const ax = x + ux * 0.7;
   const az = z + uz * 0.7;
-  for (const step of [0, 1]) {
-    if (blocks(idAt(body, ax, y + 0.5 + step, az)) && !blocks(idAt(body, ax, y + 1.5 + step, az)) && !blocks(idAt(body, ax, y + 2.5 + step, az))) return true;
+  for (const up of [0.1, 0.6, 1.1, 1.6]) {
+    if (blocks(idAt(body, ax, y + up, az)) && !blocks(idAt(body, ax, y + up + 1, az)) && !blocks(idAt(body, ax, y + up + 2, az))) return true;
   }
   return false;
 }
