@@ -10,9 +10,12 @@
 // won't spawn), with the time top left and each trio player's own lives. Every hit shows (the
 // user, 2026-11-27: they couldn't tell): the Wither takes one with a hurt sound and a burst of
 // sparks, a bot with a hurt sound and red dust (players have vanilla's own hurt). The skulls are
-// vanilla's wither skull entities, flown by the script in a straight line (their own flight and
-// blast are vanilla's to cancel), blasting where they hit and hurting the trio round them; a server
-// that won't spawn them gets a thrown ball trailing smoke (blue flame for a blue one) in their place.
+// the game's own entities drawn as vanilla's wither skulls (blockparty:wither_skull and
+// wither_skull_blue: vanilla's won't spawn on the server), flown by the script in a straight line,
+// blasting where they hit and hurting the trio round them; if even those won't spawn, a thrown ball
+// trailing smoke (blue flame for a blue one) flies in their place. The Wither hurts the trio within
+// 2 blocks of it every second, and a Wither player hits hard (Strength); a bot's arrow that strikes
+// the Wither counts by the script (the user, 2026-12-17: they did nothing).
 // The Wither is the player as they are, made invisible, with a Wither following it
 // (blockparty:wither_boss: vanilla's Wither model, carrying vanilla's boss bar, its health the
 // Wither's share). The model hides from a camera inside it (wither_boss.render_controllers.json),
@@ -47,8 +50,16 @@ const SKULL_LIFE = 60;
 const SKULL_HIT = 1;
 /** The shell's property that flashes it blue, healing (wither_boss.json). */
 const HEALING = "blockparty:healing";
-const SKULL = "minecraft:wither_skull";
-const BLUE_SKULL = "minecraft:wither_skull_dangerous";
+const SKULL = "blockparty:wither_skull";
+const BLUE_SKULL = "blockparty:wither_skull_blue";
+/** What a bot's arrow that strikes the Wither takes off its health. */
+const BOT_ARROW = 6;
+/** The Wither's aura: the trio within this many blocks of it lose this many half hearts every AURA_EVERY ticks. */
+const AURA_REACH = 2;
+const AURA = 3;
+const AURA_EVERY = 20;
+/** A Wither player's Strength level (0 is Strength I): its hits do the trio real harm. */
+const BOSS_STRENGTH = 2;
 /** What a stand-in skull is: a thrown ball (a vanilla skull won't spawn on every server). */
 const STAND_IN = "minecraft:snowball";
 /** A stand-in skull's blast: half hearts on a direct hit and round it (blue, black), how far round, and a black one's withering (ticks). */
@@ -188,10 +199,22 @@ export const BOSS_FIGHT: MinigameDef = {
     };
     const hearts = new Hearts(play, (who) => (who === boss ? undefined : trioDown(who)));
     // Hits on the Wither go into its own health; its vanilla hearts stay whole.
-    play.onHurt((victim, damage) => {
+    play.onHurt((victim, damage, cause, attacker) => {
       if (victim !== boss) return undefined;
+      // A bot's arrow is counted where it strikes (below), never twice.
+      if (cause === "projectile" && attacker === undefined) return 0;
       hurtBoss(damage);
       return 0;
+    });
+    // A bot's arrow on the Wither (or its shell): the script's own hit, as vanilla's arrow from a bot isn't dependable.
+    scope.subscribe(world.afterEvents.projectileHitEntity, (event) => {
+      const hit = event.getEntityHit()?.entity;
+      const source = event.source;
+      if (!hit || !source || isPlayer(source) || event.projectile.typeId !== "minecraft:arrow") return;
+      if (!trio.some((who) => play.bodyOf(who)?.id === source.id)) return;
+      if (hit.id !== play.bodyOf(boss)?.id && hit.id !== shell?.id) return;
+      hurtBoss(BOT_ARROW);
+      removeEntity(event.projectile);
     });
     // A bot Wither takes hits through its script hearts: mirror them into its health.
     if (!boss.player) hearts.setMax(boss, 1000);
@@ -219,6 +242,18 @@ export const BOSS_FIGHT: MinigameDef = {
       } catch {
         // gone
       }
+    }
+    try {
+      boss.player?.addEffect("strength", total + 200, { amplifier: BOSS_STRENGTH, showParticles: false });
+      scope.add(() => {
+        try {
+          boss.player?.removeEffect("strength");
+        } catch {
+          // gone
+        }
+      });
+    } catch {
+      // gone
     }
     showStatus();
     const share = () => health / maxHealth;
@@ -285,7 +320,7 @@ export const BOSS_FIGHT: MinigameDef = {
       }
       shot.age++;
       try {
-        shot.skull.teleport(shot.at);
+        shot.skull.teleport(shot.at, { rotation: { x: (-Math.atan2(shot.step.y, Math.hypot(shot.step.x, shot.step.z)) * 180) / Math.PI, y: (Math.atan2(-shot.step.x, shot.step.z) * 180) / Math.PI } });
         shot.skull.clearVelocity();
         dimension.spawnParticle(shot.blue ? "minecraft:blue_flame_particle" : "minecraft:basic_smoke_particle", shot.at);
       } catch {
@@ -422,6 +457,14 @@ export const BOSS_FIGHT: MinigameDef = {
         botHealth.set(key, nowHealth);
       }
       const bossBody = play.bodyOf(boss);
+      // The Wither's aura: anyone of the trio right beside it is hurt.
+      if (bossBody && !bossDown && tick % AURA_EVERY === 0) {
+        for (const who of trio) {
+          const body = play.bodyOf(who);
+          if (!body || play.isOut(who) || resting.has(who.key)) continue;
+          if (Math.hypot(body.location.x - bossBody.location.x, body.location.y - bossBody.location.y, body.location.z - bossBody.location.z) <= AURA_REACH) hearts.hurt(who, AURA, bossBody, "entityAttack", trioDown);
+        }
+      }
       if (bossBody && shell?.isValid) {
         try {
           shell.teleport(bossBody.location, { rotation: bossBody.getRotation() });

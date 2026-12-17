@@ -25,8 +25,11 @@ const SPACING = 1.6;
 const FIRST = 3;
 /** How close teammates bunch up at the ledge. */
 const BUNCHED = 0.7;
-/** The steps a ledge is looked for in, along the rope. */
+/** The steps a ledge is looked for in, along the rope, and how far out from the middle. */
 const LEDGE_STEP = 0.25;
+const LEDGE_LOOK = 30;
+/** How far back from its ledge each team's first player starts, so every tug moves them (the user, 2026-12-17: they stood at the ledges). */
+const START_BACK = 2;
 /** Ticks of the players' presses the bots' pace is read from. */
 const PACE_WINDOW = 40;
 
@@ -81,19 +84,22 @@ export const TUG_OF_WAR: MinigameDef = {
     let flag = 0;
     let target = 0;
     const lastTug = new Map<string, number>();
-    // Each team's ledge: how far from the middle its ground under the rope ends (undefined: ground all the way).
+    // Each team's ledge: how far from the middle its ground under the rope starts, looking out from the
+    // middle (undefined: ground all the way). A ledge any distance out counts (the user's are 7 blocks).
     const ledge = sides.map((_, s) => {
       const sign = s === 0 ? redSign : -redSign;
       const feet = field.teamSpawns(PAINTER_TEAMS[s]?.id ?? "")[0]?.y ?? middle.y;
-      let last: number | undefined;
-      for (let u = FIRST + SPACING * 2; u >= 0; u -= LEDGE_STEP) {
+      const ground = (u: number) => {
         const at = pointAt(sign * u);
         const below = blockId(dimension, { x: at.x, y: feet - 1, z: at.z });
-        if (below === "" || below === "minecraft:air" || below.includes("water")) return last;
-        last = u;
-      }
+        return below !== "" && below !== "minecraft:air" && !below.includes("water");
+      };
+      if (ground(0)) return undefined;
+      for (let u = LEDGE_STEP; u <= LEDGE_LOOK; u += LEDGE_STEP) if (ground(u)) return u;
       return undefined;
     });
+    /** Where each team's first player stands with the flag in the middle: a little back from its ledge. */
+    const base = ledge.map((edge) => (edge === undefined ? FIRST : edge + START_BACK));
     /** Whether all of a team stand at their ledge, pulled past it. */
     const over = [false, false];
     const marker = spawnIn(play, "blockparty:coin", pointAt(0), undefined, "");
@@ -116,7 +122,7 @@ export const TUG_OF_WAR: MinigameDef = {
           // Red stands toward its end (redSign), Blue the other way, the flag between them.
           const sign = s === 0 ? redSign : -redSign;
           // How far from the middle, toward the team's end: never past the ledge before the team is all there.
-          const wanted = flag * redSign * sign + FIRST + i * SPACING;
+          const wanted = flag * redSign * sign + base[s] + i * SPACING;
           const edge = ledge[s];
           const u = edge === undefined ? wanted : Math.max(wanted, edge + i * BUNCHED);
           // Only once the rope has been pulled their way at least a block: a ledge near where they start never drops them at Go (the user, 2026-12-17: bots won at once).
@@ -168,6 +174,8 @@ export const TUG_OF_WAR: MinigameDef = {
     // A moment before the bots start: a reaction to Go, as a player's (the user, 2026-12-17).
     const nextBot = new Map(sides.flat().filter((who) => !who.player).map((who) => [who.key, botWait(play, 12) + Math.floor(play.random() * 10)]));
     let winner: number | undefined;
+    // What to do stays above the hotbar the whole game (the user, 2026-12-17).
+    for (const who of sides.flat()) play.hint(who, "Jump to Tug", total + 20);
     await everyTick(play, total, (tick) => {
       for (const who of sides.flat()) {
         if (who.player || tick < (nextBot.get(who.key) ?? 0)) continue;
@@ -184,7 +192,8 @@ export const TUG_OF_WAR: MinigameDef = {
       flag += (target - flag) * SLIDE;
       place();
       if (tick % 3 === 0) {
-        for (let d = -pullToWin - FIRST - 2; d <= pullToWin + FIRST + 2; d += 0.7) {
+        const reach = Math.max(...base) + SPACING + pullToWin + 2;
+        for (let d = -reach; d <= reach; d += 0.7) {
           try {
             const at = pointAt(d);
             dimension.spawnParticle("minecraft:villager_happy", { x: at.x, y: at.y + 1, z: at.z });

@@ -8,7 +8,9 @@
 // them. The time left shows top left (the time to blend in, then the time to find them), and the
 // farmer sees their guesses left top right. The farmer is blind till the barn opens, and the herd
 // shies away from the disguised players, so they stand out a little. Every hider's disguise calls out
-// as its animal every couple of seconds (the user, 2026-12-17).
+// as its animal every couple of seconds, at its own pitch, well off a real animal's, and in the second
+// half of the hunt twice as often and louder (the user, 2026-12-17). A hider can hit the farmer: no
+// harm, just a spook (a shove and the animal's call), a taunt; bot hiders do it now and then too.
 // Bots: hiders wander and stop like the animals. A bot farmer holds the sword and hunts as a player would:
 // out of the barn and through the herd by the walkable way (common.ts, walkPath), up to an animal
 // (now and then, a hider's disguise: a hunch), a look over it, then a swing at it or on to another;
@@ -30,8 +32,14 @@ const ANIMALS = [
 ] as const;
 /** A bot farmer's hunch (the odds the animal it goes to look at is a hider), how long it looks one over, and the odds it hits a hider it's looking at (a Medium bot's: botOdds and botWait). */
 const BOT_FINDS = 0.4;
-/** Ticks between a disguise's calls, give or take half. */
+/** Ticks between a disguise's calls, give or take half (half that in the second half of the hunt). */
 const CALL_EVERY = 50;
+/** A disguise's call pitches, one per hider at random: noticeably off a real animal's (about 1). */
+const HIDER_PITCHES = [0.65, 0.75, 1.4, 1.55];
+/** A hider's spook of the farmer: its shove, the ticks before that hider can spook again, and a bot hider's odds a tick when close. */
+const SPOOK_PUSH = 0.8;
+const SPOOK_EVERY = 30;
+const BOT_SPOOK = 0.03;
 const BOT_LOOK = 30;
 const BOT_SURE = 0.75;
 /** Animals within this many blocks of a disguised player are nudged away from them, this hard, every half second. */
@@ -95,15 +103,17 @@ export const BARNYARD: MinigameDef = {
     const disguise = new Map<string, Entity>();
     /** Each hider's animal call, and when it calls next. */
     const sounds = new Map<string, string>();
+    const pitches = new Map(hiders.map((who) => [who.key, pick(HIDER_PITCHES, play.random)]));
     const nextCall = new Map<string, number>();
-    const call = (tick: number) => {
+    /** Each hider's calls; `late` (the hunt's second half): twice as often, and louder (layered: a sound's volume tops out at 1). */
+    const call = (tick: number, late = false) => {
       for (const who of hiders) {
         const animal = disguise.get(who.key);
         const sound = sounds.get(who.key);
         if (!animal || !sound || found.has(who.key) || tick < (nextCall.get(who.key) ?? CALL_EVERY * play.random())) continue;
-        nextCall.set(who.key, tick + CALL_EVERY * (0.5 + play.random()));
+        nextCall.set(who.key, tick + CALL_EVERY * (late ? 0.5 : 1) * (0.5 + play.random()));
         try {
-          play.dimension.playSound(sfx(sound), animal.location, { volume: 1, pitch: 0.9 + play.random() * 0.2 });
+          for (let layer = 0; layer < (late ? 2 : 1); layer++) play.dimension.playSound(sfx(sound), animal.location, { volume: late ? 2 : 1, pitch: (pitches.get(who.key) ?? 1) + (play.random() - 0.5) * 0.06 });
         } catch {
           // gone
         }
@@ -162,7 +172,27 @@ export const BARNYARD: MinigameDef = {
       }
       play.score(farmer, `Guesses ${guesses}`);
     };
+    /** A hider spooks the farmer: a shove away from them and their animal's call, nothing more (the user, 2026-12-17: a taunt). */
+    const spooked = new Map<string, number>();
+    const spook = (who: Who, tick: number) => {
+      const from = play.bodyOf(who)?.location;
+      const farmerAt = play.bodyOf(farmer)?.location;
+      if (!open || !from || !farmerAt || found.has(who.key) || tick < (spooked.get(who.key) ?? -999)) return;
+      spooked.set(who.key, tick + SPOOK_EVERY);
+      play.push(farmer, from, SPOOK_PUSH);
+      try {
+        play.dimension.playSound(sfx(sounds.get(who.key) ?? "mob.cow.say"), farmerAt, { volume: 1.5, pitch: pitches.get(who.key) ?? 1 });
+      } catch {
+        // gone
+      }
+    };
+    let now = 0;
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
+      const hider = hiders.find((who) => play.bodyOf(who)?.id === damagingEntity.id);
+      if (hider && hitEntity.id === play.bodyOf(farmer)?.id) {
+        spook(hider, now);
+        return;
+      }
       if (!isPlayer(damagingEntity) || play.bodyOf(farmer)?.id !== damagingEntity.id) return;
       // Only the sword counts (the user, 2026-12-17): a punch is a warning, no guess spent.
       const held = damagingEntity.getComponent(EntityComponentTypes.Inventory)?.container?.getItem(damagingEntity.selectedSlotIndex)?.typeId;
@@ -196,6 +226,13 @@ export const BARNYARD: MinigameDef = {
         }
         if (plan.still) botStop(play, who);
         else if (botStep(play, who, plan.to, BOT_WALK * 0.4, 0.4)) plan.still = true;
+        // Now and then a bot hider spooks a farmer right beside it.
+        const farmerAt = play.bodyOf(farmer)?.location;
+        if (open && farmerAt && flat(farmerAt, body.location) < 2.5 && play.random() < botOdds(play, BOT_SPOOK)) {
+          botLook(play, who, farmerAt);
+          botArm(play, who);
+          spook(who, tick);
+        }
       }
       // Animals out of the herd step back in at its nearest edge (a random spot in it was a teleport across the map).
       if (tick % 20 === 0) {
@@ -304,8 +341,9 @@ export const BARNYARD: MinigameDef = {
       suspect = undefined;
     };
     await everyTick(play, total, (tick) => {
-      follow(tick + hideTime);
-      call(tick + hideTime);
+      now = tick + hideTime;
+      follow(now);
+      call(now, tick >= total / 2);
       const farmerBody = play.bodyOf(farmer);
       if (farmerBody && !isPlayer(farmerBody) && guesses > 0) hunt(farmerBody, tick);
       if (tick % 5 === 0) play.clock(total - tick);

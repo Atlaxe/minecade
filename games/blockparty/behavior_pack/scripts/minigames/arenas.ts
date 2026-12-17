@@ -741,7 +741,8 @@ export const ARENAS: ArenaConfig[] = [
     regions: { [MARKUP.maze]: region("Maze area (at least 56 x 36, standing level at its bottom)") },
     settings: {
       playTime: playTime(60, 30, 120, "Time"),
-      headStart: setting("Hunter waits", 3, 0, 10, SECONDS),
+      // The hunter moves from Go (the user, 2026-12-17: held still a couple of seconds); a map can still give the runners a start.
+      headStart: setting("Hunter waits", 0, 0, 10, SECONDS),
       cameraHeight: setting("Hunter's camera height", 18, 4, 40, BLOCKS),
       wallHeight: setting("Wall height", 3, 2, 6, BLOCKS),
       shortcuts: setting("Shortcuts (walls knocked out)", 12, 0, 40, PERCENT),

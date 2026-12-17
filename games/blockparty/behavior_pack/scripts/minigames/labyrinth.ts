@@ -11,8 +11,9 @@
 // (a crying obsidian pad, in the left and the right part of the maze) take whoever steps on one to
 // the other (the real nether portal block would send them to the Nether). The whole maze is built
 // inside the "Maze area" box before the rules show, random each time. The hunter catches by touch.
-// Bots: runners walk the maze's cell graph by a route of their own (random taste per bot, now and
-// then a portal); the hunter wanders, heads for where it last saw a runner, a random junction or a
+// Bots: runners don't know the maze: they guess their way cell by cell (labyrinth-maze.ts, guessStep:
+// the ways they've tried least, leaning toward the exit, each its own course, the user, 2026-12-17),
+// and a portal only when they step on one; the hunter wanders, heads for where it last saw a runner, a random junction or a
 // portal, and chases straight only when it sees one (a clear line within SIGHT blocks).
 import { InputPermissionCategory, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
@@ -20,7 +21,7 @@ import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, botArm, botLook, botPace, everyTick, flat, isPlayer, onPlan, setBlock, stepToward } from "./common.ts";
 import { over, viewToward, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
-import { cellCenter, cellOf, clearLine, generateMaze, layoutFor, pickPortals, route, solidAt, wanderGoal, type Layout, type Maze } from "./labyrinth-maze.ts";
+import { cellCenter, cellIndex, cellOf, clearLine, generateMaze, guessStep, layoutFor, pickPortals, route, solidAt, wanderGoal, type Layout, type Maze } from "./labyrinth-maze.ts";
 
 const WALL = "minecraft:birch_leaves";
 const PAD = "minecraft:crying_obsidian";
@@ -191,6 +192,8 @@ export const LABYRINTH: MinigameDef = {
     const here = (at: Vector3): Cell => cellOf(layout, at.x - g.fx, at.z - g.fz);
     const plans = new Map<string, { path: Cell[]; at: number; seen?: Cell }>();
     const tastes = new Map<string, Map<number, number>>();
+    /** Each runner bot's visits to each cell (cellIndex), for its guesses. */
+    const guesses = new Map<string, Map<number, number>>();
     /** A bot's own taste in routes: each way between two cells costs a little more or less to it. */
     const costFor = (key: string, spread: number) => {
       let taste = tastes.get(key);
@@ -311,9 +314,16 @@ export const LABYRINTH: MinigameDef = {
           continue;
         }
         if (isPlayer(body)) continue;
-        // Its own route to the exit, now and then through a portal; worked out again only when it's off it.
-        if (stale(who, body.location, 600)) plans.set(who.key, { path: route(maze, here(body.location), exitCell, costFor(who.key, 1.5), [portals[0], portals[1]], 1 + play.random() * 6), at: tick });
-        if (walk(who, BOT_WALK * 0.95)) stepToward(body, goal, botPace(play, BOT_WALK), 0.4);
+        // A guess at each cell it comes to: on to a neighbor, the least tried first.
+        if (stale(who, body.location, 200)) {
+          const cell = here(body.location);
+          let visits = guesses.get(who.key);
+          if (!visits) guesses.set(who.key, (visits = new Map()));
+          const index = cellIndex(maze, cell[0], cell[1]);
+          visits.set(index, (visits.get(index) ?? 0) + 1);
+          plans.set(who.key, { path: [cell, guessStep(maze, cell, exitCell, visits, play.random)], at: tick });
+        }
+        if (walk(who, BOT_WALK * 0.95) && sameCell(here(body.location), exitCell)) stepToward(body, goal, botPace(play, BOT_WALK), 0.4);
       }
       if (hunterBody && !isPlayer(hunterBody) && tick >= headStart) {
         const prey = runners

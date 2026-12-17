@@ -53,38 +53,9 @@
             "Texture.developer_alex",
             "Texture.developer_steve"
           ]
-        },
-        "geometries": {
-          "Array.models": [
-            "Geometry.default",
-            "Geometry.slim",
-            "Geometry.default",
-            "Geometry.slim",
-            "Geometry.default",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.default",
-            "Geometry.default",
-            "Geometry.default",
-            "Geometry.default",
-            "Geometry.default",
-            "Geometry.default",
-            "Geometry.default",
-            "Geometry.default",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.slim",
-            "Geometry.default"
-          ]
         }
       },
-      "geometry": "Array.models[v.skin]",
+      "geometry": "Geometry.default",
       "materials": [
         {
           "*": "v.fade < 1.0 ? Material.fade : Material.default"
@@ -102,6 +73,30 @@
       "part_visibility": [
         {
           "*": "v.fade > 0.0"
+        },
+        {
+          "leftArmWide": "v.fade > 0.0 && !v.slim"
+        },
+        {
+          "leftArmSlim": "v.fade > 0.0 && v.slim"
+        },
+        {
+          "leftSleeveWide": "v.fade > 0.0 && !v.slim"
+        },
+        {
+          "leftSleeveSlim": "v.fade > 0.0 && v.slim"
+        },
+        {
+          "rightArmWide": "v.fade > 0.0 && !v.slim"
+        },
+        {
+          "rightArmSlim": "v.fade > 0.0 && v.slim"
+        },
+        {
+          "rightSleeveWide": "v.fade > 0.0 && !v.slim"
+        },
+        {
+          "rightSleeveSlim": "v.fade > 0.0 && v.slim"
         }
       ]
     },
@@ -474,11 +469,33 @@
         "geometries": {
           "Array.shapes": [
             "Geometry.default",
-            "Geometry.plate"
+            "Geometry.carrot",
+            "Geometry.apple",
+            "Geometry.pumpkin",
+            "Geometry.melon_slice",
+            "Geometry.beef",
+            "Geometry.cooked_beef",
+            "Geometry.porkchop",
+            "Geometry.cooked_porkchop",
+            "Geometry.chicken",
+            "Geometry.cooked_chicken",
+            "Geometry.mutton",
+            "Geometry.cooked_mutton",
+            "Geometry.rabbit",
+            "Geometry.cooked_rabbit",
+            "Geometry.salmon",
+            "Geometry.cooked_salmon",
+            "Geometry.cod",
+            "Geometry.cooked_cod",
+            "Geometry.potato",
+            "Geometry.baked_potato",
+            "Geometry.kelp",
+            "Geometry.dried_kelp",
+            "Geometry.charcoal"
           ]
         }
       },
-      "geometry": "Array.shapes[q.property('blockparty:shows') > 0]",
+      "geometry": "Array.shapes[q.property('blockparty:shows')]",
       "materials": [
         {
           "*": "Material.default"

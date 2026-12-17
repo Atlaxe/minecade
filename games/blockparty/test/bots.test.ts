@@ -29,13 +29,15 @@ describe("bot skins", () => {
     expect(BOT_SKINS.every((skin) => !skin.pack || skin.pack === SKINS_PACK)).toBe(true);
   });
 
-  it("has the bot's client entity list every texture, and its render controller pick texture and model in the same order", () => {
+  it("has the bot's client entity list every texture, and its render controller pick texture and arms in the same order", () => {
     expect(Object.entries(description.textures)).toEqual(BOT_SKINS.map((skin) => [skin.id, botSkinTexture(skin)]));
-    expect(description.geometry).toEqual({ default: "geometry.blockparty.bot", slim: "geometry.blockparty.bot_slim" });
+    // One fixed model with both arm shapes (a model picked per skin drew held items at the face, the user, 2026-12-17).
+    expect(description.geometry).toEqual({ default: "geometry.blockparty.bot" });
     expect(controller.arrays?.textures?.["Array.skins"]).toEqual(BOT_SKINS.map((skin) => `Texture.${skin.id}`));
-    expect(controller.arrays?.geometries?.["Array.models"]).toEqual(BOT_SKINS.map((skin) => (skin.slim ? "Geometry.slim" : "Geometry.default")));
     expect(controller.textures).toEqual(["Array.skins[v.skin]"]);
-    expect(controller.geometry).toBe("Array.models[v.skin]");
+    expect(controller.geometry).toBe("Geometry.default");
+    const slim = `v.slim = ${BOT_SKINS.flatMap((skin, i) => (skin.slim ? [`v.skin == ${i}`] : [])).join(" || ")};`;
+    expect(description.scripts.pre_animation).toContain(slim);
     expect(description.scripts.pre_animation).toContain("v.skin = q.property('blockparty:skin');");
   });
 

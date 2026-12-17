@@ -201,6 +201,28 @@ export function route(maze: Maze, from: [number, number], to: [number, number], 
   return path.reverse();
 }
 
+/** The odds a guessing runner takes the way nearest the exit's direction (else any of the least tried, at random). */
+const GUESS_TOWARD = 0.6;
+
+/**
+ * A runner who doesn't know the maze (the user, 2026-12-17: bots must guess the way): its next cell
+ * from `at`, with `visits` the times it has been in each cell (cellIndex). The ways it has tried least
+ * come first, so it explores and backs out of dead ends; among those it leans toward `goal`, at
+ * random, so no two runners take the same course. A way into `goal` is always taken.
+ */
+export function guessStep(maze: Maze, at: [number, number], goal: [number, number], visits: ReadonlyMap<number, number>, random: () => number): [number, number] {
+  const ways = neighbors(maze, at[0], at[1]);
+  const into = ways.find(([c, r]) => c === goal[0] && r === goal[1]);
+  if (into) return into;
+  if (ways.length === 0) return at;
+  const tried = (cell: [number, number]) => visits.get(cellIndex(maze, cell[0], cell[1])) ?? 0;
+  const least = Math.min(...ways.map(tried));
+  const fresh = shuffle(ways.filter((cell) => tried(cell) === least), random);
+  if (random() >= GUESS_TOWARD) return fresh[0];
+  const gap = ([c, r]: [number, number]) => Math.hypot(goal[0] - c, goal[1] - r);
+  return fresh.reduce((best, cell) => (gap(cell) < gap(best) ? cell : best));
+}
+
 /** A hunter bot's next place to head for when it has seen no one: a recent sighting, a portal now and then, or a random junction. */
 export function wanderGoal(maze: Maze, random: () => number, lastSeen: [number, number] | undefined, portals: [[number, number], [number, number]], from: [number, number]): [number, number] {
   if (lastSeen) return lastSeen;

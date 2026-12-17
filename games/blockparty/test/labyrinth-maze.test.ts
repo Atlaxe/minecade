@@ -1,12 +1,34 @@
 // Labyrinth's maze generator (behavior_pack/scripts/minigames/labyrinth-maze.ts): a 56 x 36 footprint
 // of 2 wide corridors and 1 thick walls, every cell reachable, loops once shortcuts are knocked out.
 import { describe, expect, it } from "vitest";
-import { cellCenter, cellOf, generateMaze, layoutFor, neighbors, pickPortals, route, solidAt } from "../behavior_pack/scripts/minigames/labyrinth-maze.ts";
+import { cellCenter, cellIndex, cellOf, generateMaze, guessStep, layoutFor, neighbors, pickPortals, route, solidAt } from "../behavior_pack/scripts/minigames/labyrinth-maze.ts";
 
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
 describe("Labyrinth maze", () => {
   const layout = layoutFor(60, 40)!;
+
+  it("lets a guessing runner find the exit, each by its own course", () => {
+    const maze = generateMaze(layout.cols, layout.rows, seeded(3), 0.12);
+    const goal: [number, number] = [layout.cols - 1, layout.rows - 1];
+    const courses = [7, 8, 9].map((seed) => {
+      const random = seeded(seed);
+      const visits = new Map<number, number>();
+      let at: [number, number] = [0, 0];
+      const course: string[] = [];
+      for (let step = 0; step < 5000 && !(at[0] === goal[0] && at[1] === goal[1]); step++) {
+        const index = cellIndex(maze, at[0], at[1]);
+        visits.set(index, (visits.get(index) ?? 0) + 1);
+        const next = guessStep(maze, at, goal, visits, random);
+        expect(neighbors(maze, at[0], at[1])).toContainEqual(next);
+        at = next;
+        course.push(at.join(","));
+      }
+      expect(at).toEqual(goal);
+      return course.join(" ");
+    });
+    expect(new Set(courses).size).toBe(3);
+  });
 
   it("fits 56 x 36 either way around and nothing smaller", () => {
     expect([layout.fw, layout.fd]).toEqual([56, 36]);

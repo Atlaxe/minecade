@@ -36,7 +36,7 @@ import type { Who } from "../bots.ts";
 import file from "../../../minigames/cook.json";
 import { MARKUP } from "./arenas.ts";
 import { blockAt, blockId, blocksOfTypes, botArm, botHold, botLook, botWait, botWalkTo, everyTick, flat, inside, item, onPlan, pick, openGates, placesBy, removeEntity, setBlock, sideMap, spawnIn } from "./common.ts";
-import { inOrder, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
+import { inOrder, NOTICE, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 interface Ingredient {
@@ -165,6 +165,8 @@ const CHOPPED = "Chopped ";
 const STAND_IN = "minecraft:pumpkin_pie";
 /** How close (blocks, flat) to the villager a player carrying the dish hands it over. */
 const SERVE_REACH = 2.5;
+/** How far a punch reaches a block: a player's own reach. */
+const PUNCH_REACH = 6;
 /** A player's uses closer together than this (ticks) count once: a held button repeats. */
 const USE_GAP = 4;
 /** Punches a harvest takes (a crop or an animal, bare handed or not), each a note higher (the user, 2026-12-17); a pause this long starts over. */
@@ -1141,14 +1143,16 @@ export const COOK: MinigameDef = {
         if (who && player.isValid && punched(player, keyOf(at), at)) harvest(at, crop, who, player);
       });
     });
-    // A punch on a crop harvests it; on a cutting board, cuts. Read from the swing and what it looks at:
-    // Adventure mode sends no hit on a block the hand can't break (the user, 2026-12-17: punches did nothing).
+    // A punch on a crop harvests it; on an apple or cocoa crate, takes one (a single punch); on a cutting
+    // board, cuts. Read from the swing and what it looks at: Adventure mode sends no hit on a block the
+    // hand can't break (the user, 2026-12-17: punches did nothing). Crops are passable blocks, so the
+    // ray takes those too: any crop a player can punch counts, however far (the user, 2026-12-17).
     scope.subscribe(world.afterEvents.playerSwingStart, ({ player, swingSource }) => {
       if (swingSource !== EntitySwingSource.Attack || !open) return;
       const who = whoIs(player);
       if (!who) return;
       try {
-        const hit = player.getBlockFromViewDirection({ maxDistance: 5 });
+        const hit = player.getBlockFromViewDirection({ maxDistance: PUNCH_REACH, includePassableBlocks: true, includeLiquidBlocks: false });
         if (!hit) return;
         // An animal or a station in front of the block takes the punch instead (entityHitEntity).
         const eye = player.getHeadLocation();
@@ -1159,6 +1163,8 @@ export const COOK: MinigameDef = {
           if (punched(player, keyOf(hit.block.location), hit.block.location)) harvest(hit.block.location, crop, who, player);
           return;
         }
+        const mark = byMark.get(keyOf(hit.block.location));
+        if (mark === "appleCrates" || mark === "cocoaCrates") return useMarked(who, player, { ...hit.block.location }, mark);
         const station = stations.get(keyOf(hit.block.location));
         if (station?.kind === "board") chop(who, player, station);
       } catch {
@@ -1404,7 +1410,8 @@ export const COOK: MinigameDef = {
           if (job.until !== undefined) continue;
           // By the walkable way round the walls, opening fence gates (the user, 2026-12-17).
           openGates(play, body);
-          const standY = Math.floor(body.location.y + 0.01);
+          // Rounded: on farmland or a path block (15/16 high) the floor's level is the block over it (the user, 2026-12-17: bots stuck on walls and fences).
+          const standY = Math.floor(body.location.y + 0.5);
           const floor = { min: { ...box.min, y: standY }, max: { ...box.max, y: standY } };
           const there = botWalkTo(play, who, floor, standY, { x: job.to.x + 0.5, y: standY, z: job.to.z + 0.5 }, paths);
           if (!there && flat(body.location, { x: job.to.x + 0.5, y: 0, z: job.to.z + 0.5 }) > 1.8) continue;
@@ -1431,6 +1438,14 @@ export const COOK: MinigameDef = {
     // An all-bot side's delivery time: a Medium bot's (botWait), so a slower level can miss it.
     const botAt = new Map(sides.map((side, s) => [s, side.every((who) => !who.player) ? botWait(play, Math.floor(requestTime * (0.35 + play.random() * 0.45))) : -1]));
     for (const who of everyone) if (!who.player) botHold(play, who, SWORD);
+    // The step a player is on stays above their hotbar (the user, 2026-12-17: the green one is what to get
+    // next), except while one of the game's own words to them is up there.
+    const toldUntil = new Map<string, number>();
+    const tell = play.tell;
+    play.tell = (who, text, ticks) => {
+      toldUntil.set(who.key, system.currentTick + (ticks ?? NOTICE.show));
+      tell(who, text, ticks);
+    };
     await everyTick(play, requestTime, (tick) => {
       const now = system.currentTick;
       work(tick, botAt);
@@ -1454,6 +1469,7 @@ export const COOK: MinigameDef = {
           if (!player?.isValid) continue;
           const step = papers(who, player);
           sparkle(player, step.now, step.have);
+          if (steps[step.now] && now >= (toldUntil.get(who.key) ?? 0)) play.hint(who, `§a${step.now + 1}. ${steps[step.now].title}`, 20);
         }
       }
       if (tick % 20 === 0) bite(now);

@@ -6,8 +6,9 @@
 // that as a turn from the way they face (Left, Right, Straight or Back) in a title, with a sound
 // (the user, 2026-12-17). First team to the
 // Finish wins; at time, the team nearer the Finish wins. The rider rides the walker with the players
-// pack (private_packs/players) when both are players and it's installed; otherwise the game keeps
-// the rider over the walker's head itself. A player only ever walks under another player: a player
+// pack (private_packs/players) when both are players and it's installed; otherwise a player rides an
+// invisible seat (blockparty:seat) the game keeps over the walker's head, so they look about freely
+// (the user, 2026-12-17: teleporting them held their look), and a bot rider is kept there itself. A player only ever walks under another player: a player
 // teamed with a bot rides it (the user, 2026-12-17). The time left shows top left. Bots: a walker
 // with a player riding it does what they call (turns that way and walks on till the next call);
 // one with a bot rider takes the maze's shortest way, but unsure of it (slow, stopping to look about,
@@ -15,13 +16,15 @@
 import { world, type Entity, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botArm, botSlip, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, item, moveTo, now, onPlan, stepBot, walkPath, yawToward } from "./common.ts";
+import { BOT_WALK, botArm, botSlip, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, item, moveTo, now, onPlan, spawnIn, stepBot, walkPath, yawToward } from "./common.ts";
 import { middleOf, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 const CALLS = ["Left", "Right", "Straight", "Back"] as const;
 /** The rider's one item: a use calls the way they look, as the walker's turn (the user, 2026-12-17). */
 const POINTER = "minecraft:carrot_on_a_stick";
+/** The game's invisible seat a player rider rides when the players pack can't seat them. */
+const SEAT = "blockparty:seat";
 /** How high over the walker's feet the rider is kept. */
 const RIDE = 1.67;
 /** Ticks between a bot rider's calls (a Medium bot's: botWait). */
@@ -102,6 +105,19 @@ export const CARRY_RACE: MinigameDef = {
       if (swapped[s] && spawn) moveTo(walkers[s], play.bodyOf(walkers[s]), spawn);
     });
     const riding = sides.map((_, s) => (riders[s] ? mount(riders[s]!, walkers[s]) : false));
+    // A player rider the pack can't seat rides the game's invisible seat over the walker's head.
+    const seats = sides.map((_, s) => {
+      const rider = riders[s];
+      const under = play.bodyOf(walkers[s]);
+      if (riding[s] || !rider?.player || !under) return undefined;
+      const seat = spawnIn(play, SEAT, { x: under.location.x, y: under.location.y + RIDE, z: under.location.z });
+      try {
+        if (seat?.getComponent("minecraft:rideable")?.addRider(rider.player)) return seat;
+      } catch {
+        // gone
+      }
+      return undefined;
+    });
     scope.add(() => riders.forEach((rider) => rider && dismount(rider)));
     // The walkers see nothing: blindness until the end.
     const blackOut = () => {
@@ -175,7 +191,14 @@ export const CARRY_RACE: MinigameDef = {
         // The rider kept over the walker's head when the pack isn't riding them.
         const rider = riders[s];
         const riderBody = rider && play.bodyOf(rider);
-        if (rider && riderBody && !riding[s]) {
+        const seat = seats[s];
+        if (seat?.isValid) {
+          try {
+            seat.teleport({ x: body.location.x, y: body.location.y + RIDE, z: body.location.z });
+          } catch {
+            // gone
+          }
+        } else if (rider && riderBody && !riding[s]) {
           try {
             // Its own look kept: the rider looks about freely (the user, 2026-12-17).
             riderBody.teleport({ x: body.location.x, y: body.location.y + RIDE, z: body.location.z }, { keepVelocity: false, rotation: riderBody.getRotation() });

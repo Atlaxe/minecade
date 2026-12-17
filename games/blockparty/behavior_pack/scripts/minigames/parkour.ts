@@ -10,14 +10,15 @@
 // Both teammates inside the Finish (the igloo) wins; at time the team nearer it wins, and equal is a
 // draw. The rope is drawn in particles. The time left shows top left. Bots run the course to the
 // Finish as players do (common.ts,
-// botParkour: jumping its gaps), sprinting to catch up when their teammate is ahead, waiting while the
+// botParkour: jumping its gaps, landing only on the safe blocks: botsStandOnly); paired with a player, a
+// bot follows them a couple of blocks behind instead, and into the Finish once they're in (the user, 2026-12-17); sprinting to catch up when their teammate is ahead, waiting while the
 // rope is taut and their teammate hangs, and drawn up by the rope when they hang themselves.
 // The pull is applyKnockback every other tick for a player (a bot's push is an impulse up as well as
 // along, and with it every tick a bot rose into the sky; a bot gets moveBot only for being drawn up).
 import type { Entity, Player, Vector3 } from "@minecraft/server";
 import { moveBot } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, blockId, botFlying, botParkour, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, standing, tilesOf, walkThrough } from "./common.ts";
+import { BOT_RUN, BOT_WALK, blockId, botFlying, botParkour, botsStandOnly, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, standing, tilesOf, walkThrough } from "./common.ts";
 import { middleOf, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -27,6 +28,8 @@ const SLACK = 5;
 const HANG_TICKS = 25;
 /** Ticks standing on a block that isn't safe before both go back (one more than a landing's misread). */
 const WRONG_TICKS = 1;
+/** How close behind its player teammate a bot keeps (blocks). */
+const FOLLOW_GAP = 2;
 /** How far below its teammate a hanging player can get before the rope is taken to have failed. */
 const ROPE_FAIL = 12;
 /** The blocks a player may stand on (the igloo's floor is white wool). */
@@ -74,6 +77,8 @@ export const PARKOUR: MinigameDef = {
     const { scope, sides, field } = play;
     const courses: Field[] = sides.map((_, i) => courseOf(field, i));
     const total = play.setting("playTime") * 20;
+    // Bots land only where players may.
+    botsStandOnly(play, SAFE);
     /** Who's over the Finish. */
     const done = sides.map(() => new Set<string>());
     /** Ticks each teammate has stood on a wrong block, and each team has had neither on a block. */
@@ -137,6 +142,14 @@ export const PARKOUR: MinigameDef = {
           if (hanging[i]) return;
           if (hanging[1 - i] || (mate && flat(mate.location, body.location) > SLACK - 1 && reachedAhead(course, body.location, mate.location))) {
             botStop(play, who);
+            return;
+          }
+          // Paired with a player, it follows their lead: after them, a little behind, by their own jumps (the user, 2026-12-17).
+          const mateWho = side[1 - i];
+          if (mate && mateWho?.player && !(finish && inside(finish, mate.location, 0.5))) {
+            const gap = flat(mate.location, body.location);
+            if (gap > FOLLOW_GAP) botParkour(play, who, mate.location, gap > SLACK - 1 ? BOT_RUN : BOT_WALK, FOLLOW_GAP);
+            else botStop(play, who);
             return;
           }
           const behind = mate !== undefined && flat(mate.location, body.location) > 2 && reachedAhead(course, mate.location, body.location);

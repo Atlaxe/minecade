@@ -840,16 +840,29 @@ export function botLeap(play: Play, who: Who, to: Vector3, maxSpeed = BOT_RUN): 
  * The ground at a column, by where a body's feet are: 1 a block up (with room over it), 0 level, -1
  * and -2 down; undefined for a gap (nothing, or water or lava, within 2 down), null for a wall.
  */
+/** The blocks the bot routing now may stand on (botsStandOnly), set while botChase runs: any other ground is a gap to it. */
+let standOn: RegExp | undefined;
+/** Games whose bots may stand only on some blocks (botsStandOnly). */
+const standOnly = new WeakMap<Play, RegExp>();
+
+/**
+ * This game's bots stand only on blocks matching `blocks` (the user, 2026-12-17, Paired Parkour: bots
+ * pathed onto blacklisted blocks): their routes and straight walks treat any other ground as a gap.
+ */
+export function botsStandOnly(play: Play, blocks: RegExp): void {
+  standOnly.set(play, blocks);
+}
+
 function groundLevel(dimension: Dimension, x: number, z: number, feet: number): number | null | undefined {
   const id = (dy: number) => blockId(dimension, { x, y: feet + dy, z });
   const level = id(0.5);
   // Barriers are walls a bot never climbs or stands on: the arena's edge, which players can't see.
-  if (!walkThrough(level)) return !/fence|_wall$|border_block|barrier/.test(level) && walkThrough(id(1.5)) && walkThrough(id(2.5)) ? 1 : null;
+  if (!walkThrough(level)) return !/fence|_wall$|border_block|barrier/.test(level) && walkThrough(id(1.5)) && walkThrough(id(2.5)) && (!standOn || standOn.test(level)) ? 1 : null;
   if (LIQUID.test(level)) return undefined;
   for (const down of [0, 1, 2]) {
     const under = id(-0.5 - down);
     if (under === "minecraft:barrier") return undefined;
-    if (!walkThrough(under)) return -down;
+    if (!walkThrough(under)) return standOn && !standOn.test(under) ? undefined : -down;
     if (LIQUID.test(under)) return undefined;
   }
   return undefined;
@@ -972,12 +985,16 @@ function learnLeaps(play: Play): Leap[] {
 const routes = new Map<string, { stops: Stop[]; stamp: number }>();
 const lastSearch = new Map<string, number>();
 
+/** How much a bot's route may stray from the shortest: each step costs up to this share more, at random (so bots don't all take one course). */
+const ROUTE_JITTER = 0.35;
+
 /**
  * A route from `from` toward `goal` over the ground (A*): steps up a block, drops of up to 2, and
  * jumps over gaps onto the ground past them (landingAlong). When the goal can't be reached it goes as
- * near as the search got. Empty when it can't get any nearer.
+ * near as the search got. Empty when it can't get any nearer. With `random`, each step costs a little
+ * more at random, so bots after one spot each take a course of their own (the user, 2026-12-17).
  */
-export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, leaps: readonly Leap[] = []): Stop[] {
+export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, leaps: readonly Leap[] = [], random?: () => number): Stop[] {
   interface Node {
     x: number;
     z: number;
@@ -1021,7 +1038,7 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, le
     }
     const add = (x: number, z: number, y: number, step: number, jump?: Vector3, copy?: boolean) => {
       if (Math.hypot(x - start.x, z - start.z) > ROUTE_RADIUS) return;
-      const next: Node = { x, z, y, g: n.g + step, f: 0, via: n, jump, copy };
+      const next: Node = { x, z, y, g: n.g + step * (random ? 1 + random() * ROUTE_JITTER : 1), f: 0, via: n, jump, copy };
       const k = key(next);
       if (closed.has(k) || (cost.get(k) ?? Infinity) <= next.g) return;
       cost.set(k, next.g);
@@ -1091,6 +1108,15 @@ function waterOnWay(dimension: Dimension, at: Vector3, target: Vector3): boolean
  * `near` of `target`.
  */
 export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK, near = 0.3): boolean {
+  standOn = standOnly.get(play);
+  try {
+    return chase(play, who, target, speed, near);
+  } finally {
+    standOn = undefined;
+  }
+}
+
+function chase(play: Play, who: Who, target: Vector3, speed: number, near: number): boolean {
   learnLeaps(play);
   const body = play.bodyOf(who);
   if (!body || isPlayer(body) || play.pushed(who) || botFlying(play, who)) return false;
@@ -1128,7 +1154,7 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
     if (front === undefined && (LIQUID.test(blockId(play.dimension, { x: at.x + ux * 0.55, y: at.y + 0.5, z: at.z + uz * 0.55 })) || LIQUID.test(blockId(play.dimension, { x: at.x, y: at.y + 0.5, z: at.z })))) return walkStraight(play, who, target, speed, near);
     if (tick - (lastSearch.get(body.id) ?? -999) >= ROUTE_EVERY) {
       lastSearch.set(body.id, tick);
-      const stops = planRoute(play.dimension, at, target, learnLeaps(play));
+      const stops = planRoute(play.dimension, at, target, learnLeaps(play), play.random);
       if (stops.length) routes.set(body.id, (route = { stops, stamp: tick }));
     }
     if (!route) {
@@ -1570,6 +1596,14 @@ export function openGates(play: Play, body: Entity): void {
   }
 }
 
+/** The four ways out of a floor cell. */
+const SIDES: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
 /**
  * The shortest walk over a flat floor (a maze's): from `from` to `to`, through cells whose two
  * blocks a player stands in (at `standY` and over it) are free (air, water, carpet, a fence gate a bot
@@ -1577,7 +1611,7 @@ export function openGates(play: Play, body: Entity): void {
  * that's a block (a cabinet, a crop's crate) is reached at its side. The cell middles to walk
  * through, the first after `from`, or [] when there's no way.
  */
-export function walkPath(dimension: Dimension, box: WorldBox, standY: number, from: Vector3, to: Vector3): Vector3[] {
+export function walkPath(dimension: Dimension, box: WorldBox, standY: number, from: Vector3, to: Vector3, random?: () => number): Vector3[] {
   const x0 = box.min.x;
   const z0 = box.min.z;
   const w = box.max.x - x0 + 1;
@@ -1608,12 +1642,8 @@ export function walkPath(dimension: Dimension, box: WorldBox, standY: number, fr
       end = at;
       break;
     }
-    for (const [dx, dz] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
+    // In a random order with `random`: one of the shortest ways, a different one for each bot (the user, 2026-12-17).
+    for (const [dx, dz] of random ? shuffled(SIDES, random) : SIDES) {
       const nx = x + dx;
       const nz = z + dz;
       if (nx < 0 || nz < 0 || nx >= w || nz >= d) continue;
@@ -1638,12 +1668,13 @@ export function botWalkTo(play: Play, who: Who, box: WorldBox, standY: number, t
   if (!body || isPlayer(body) || play.pushed(who)) return false;
   let plan = paths.get(who.key);
   if (!plan || system.currentTick - plan.at > 40 || plan.path.length === 0) {
-    plan = { path: walkPath(play.dimension, box, standY, body.location, to), at: system.currentTick };
+    plan = { path: walkPath(play.dimension, box, standY, body.location, to, play.random), at: system.currentTick };
     paths.set(who.key, plan);
   }
   const next = plan.path[0];
   const step = walkPace(play, speed, flat(body.location, to));
-  if (!next) return stepToward(body, to, step, 0.4);
+  // No way over the floor: round what's in the way as a player would (botChase), not straight into it.
+  if (!next) return botChase(play, who, to, speed, 0.4);
   if (stepToward(body, next, step, 0.25)) plan.path.shift();
   return plan.path.length === 0 && flat(body.location, to) < 0.6;
 }

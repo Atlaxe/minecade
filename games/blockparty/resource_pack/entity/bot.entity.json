@@ -35,8 +35,7 @@
         "developer_steve": "textures/blockparty/skins/developer_steve"
       },
       "geometry": {
-        "default": "geometry.blockparty.bot",
-        "slim": "geometry.blockparty.bot_slim"
+        "default": "geometry.blockparty.bot"
       },
       "render_controllers": [
         "controller.render.blockparty.bot"
@@ -60,7 +59,8 @@
           "v.is_holding_right = 0.0;",
           "v.attack_time = 0.0;",
           "v.swing_start = -1.0;",
-          "v.swing_seen = q.property('blockparty:swing');"
+          "v.swing_seen = q.property('blockparty:swing');",
+          "v.slim = v.skin == 1 || v.skin == 3 || v.skin == 5 || v.skin == 6 || v.skin == 7 || v.skin == 16 || v.skin == 17 || v.skin == 18 || v.skin == 19 || v.skin == 20 || v.skin == 21 || v.skin == 22 || v.skin == 23;"
         ],
         "pre_animation": [
           "v.tcos0 = (math.cos(q.modified_distance_moved * 38.17) * q.modified_move_speed / v.gliding_speed_value) * 57.3;",
@@ -70,7 +70,8 @@
           "v.swing_start = q.property('blockparty:swing') != v.swing_seen ? q.life_time : v.swing_start;",
           "v.swing_seen = q.property('blockparty:swing');",
           "v.attack_time = q.life_time - v.swing_start < 0.3 ? (q.life_time - v.swing_start) / 0.3 : 0.0;",
-          "v.attack_body_rot_y = math.sin(360 * math.sqrt(v.attack_time)) * 5.0;"
+          "v.attack_body_rot_y = math.sin(360 * math.sqrt(v.attack_time)) * 5.0;",
+          "v.slim = v.skin == 1 || v.skin == 3 || v.skin == 5 || v.skin == 6 || v.skin == 7 || v.skin == 16 || v.skin == 17 || v.skin == 18 || v.skin == 19 || v.skin == 20 || v.skin == 21 || v.skin == 22 || v.skin == 23;"
         ],
         "animate": [
           "humanoid_base_pose",

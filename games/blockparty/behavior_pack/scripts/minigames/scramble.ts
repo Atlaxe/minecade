@@ -6,7 +6,8 @@
 // Every chest is full, all 27 slots (the user, 2026-12-16), each a different vanilla item, one of each
 // (the user, 2026-12-17, in place of 2026-11-27's full stacks). The
 // items are games/blockparty/minigames/scramble.json's first, then any other vanilla item (not
-// Towers of Fortune's blacklist). Players are kept inside their own ring.
+// Towers of Fortune's blacklist). The item called is any one of a round's items, at random, never the
+// same twice in a game (the user, 2026-12-17: it was always one of a few). Players are kept inside their own ring.
 // Each round starts the same for everyone (the user): back on their start spot, their inventory
 // empty, and the item to find shown as a title, its name over "Find it in your chests" (no dialogue
 // box, no line above the hotbar). The time left shows top left, the round in its own bubble top
@@ -16,7 +17,7 @@
 import { EntityComponentTypes, ItemStack, ItemTypes, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/scramble.json";
-import { blockAt, botArm, botHold, botLook, botStep, botWait, everyTick, flat, moveTo, onPlan, pick, placesBy, setBlock, shuffled } from "./common.ts";
+import { blockAt, botArm, botHold, botLook, botStep, botWait, everyTick, flat, moveTo, onPlan, placesBy, setBlock, shuffled } from "./common.ts";
 import { TOWER_BLACKLIST } from "./towers.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { sfx } from "../sounds.ts";
@@ -42,7 +43,7 @@ let extras: string[] | undefined;
 function vanillaItems(): string[] {
   extras ??= ItemTypes.getAll()
     .map((type) => type.id)
-    .filter((id) => id.startsWith("minecraft:") && !id.includes(".") && !TOWER_BLACKLIST.some((word) => id.includes(word)) && !CALLS.includes(id));
+    .filter((id) => id.startsWith("minecraft:") && !id.includes(".") && !TOWER_BLACKLIST.some((word) => id.includes(word)));
   return extras;
 }
 
@@ -140,15 +141,17 @@ export const SCRAMBLE: MinigameDef = {
         }
       }
     };
+    /** What's been called this game: never called again. */
+    const called = new Set<string>();
     for (let round = 1; round <= rounds && !scope.disposed; round++) {
-      const call = pick(CALLS, play.random);
       play.rounds(round, rounds);
-      // Everyone's chests the same: the call plus 107 different items, dealt out across the 4 chests so
-      // every slot is full: scramble.json's fill first, then other vanilla items.
-      const listed = shuffled([...new Set(FILL)].filter((id) => id !== call), play.random);
-      const more = shuffled(vanillaItems().filter((id) => id !== call && !listed.includes(id)), play.random);
-      const fillItems = [...listed, ...more].slice(0, TOTAL_ITEMS - 1);
-      const items = shuffled([call, ...fillItems], play.random);
+      // Everyone's chests the same: 108 different items dealt out across the 4 chests so every slot is
+      // full (scramble.json's first, then other vanilla items), and the call any one of them.
+      const listed = shuffled([...new Set([...CALLS, ...FILL])], play.random);
+      const more = shuffled(vanillaItems().filter((id) => !listed.includes(id)), play.random);
+      const items = shuffled([...listed, ...more].slice(0, TOTAL_ITEMS), play.random);
+      const call = items.find((id) => !called.has(id)) ?? items[0];
+      called.add(call);
       const callChest = items.indexOf(call) % RING.length;
       empty();
       // Everyone starts the round alike: on their start spot, empty handed.

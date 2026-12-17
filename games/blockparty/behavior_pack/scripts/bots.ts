@@ -147,6 +147,9 @@ export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
         z *= SWIM_ALONG;
       }
     }
+    // Walking into a ladder at its feet or head (one a block off the ground too), a bot climbs it as a player does (the user, 2026-12-17: Trap Master).
+    const going = Math.hypot(x, z);
+    if (!flying && going > 0.01 && ladderAhead(body, x / going, z / going)) y = LADDER_UP;
     body.clearVelocity();
     body.applyImpulse({ x, y, z });
     if (Math.hypot(x, z) > 0.01) {
@@ -157,6 +160,19 @@ export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
   } catch {
     // gone
   }
+}
+
+/** A climbing bot's rise a tick on a ladder (a player's), and what it climbs. */
+const LADDER_UP = 0.2;
+const CLIMBABLE = /ladder|vine/;
+
+/** Whether a ladder (or vines) is where a bot stands or just ahead of it the way it goes, at its feet or its head. */
+function ladderAhead(body: Entity, ux: number, uz: number): boolean {
+  const { x, y, z } = body.location;
+  for (const reach of [0, 0.45]) {
+    for (const up of [0.1, 1.1]) if (CLIMBABLE.test(idAt(body, x + ux * reach, y + up, z + uz * reach))) return true;
+  }
+  return false;
 }
 
 /** A swimming bot's rise a tick (a player holding jump in water), and its speed along, a share of a walk's. */
