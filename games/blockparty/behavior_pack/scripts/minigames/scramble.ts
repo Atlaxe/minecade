@@ -3,13 +3,14 @@
 // having it in your inventory is a find. Finds score by order, 3 for the first, then 2 and 1. A new
 // item each round, the chests refilled. Most points after the rounds wins.
 // Every player's chests hold the same items, shuffled; the called item is in exactly one of them.
-// Every chest is full, all 27 slots (the user, 2026-12-16), each a different vanilla item, and every
-// item a full stack, as many as it stacks to (the user, 2026-11-27: "every item should be full"). The
+// Every chest is full, all 27 slots (the user, 2026-12-16), each a different vanilla item, one of each
+// (the user, 2026-12-17, in place of 2026-11-27's full stacks). The
 // items are games/blockparty/minigames/scramble.json's first, then any other vanilla item (not
 // Towers of Fortune's blacklist). Players are kept inside their own ring.
 // Each round starts the same for everyone (the user): back on their start spot, their inventory
 // empty, and the item to find shown as a title, its name over "Find it in your chests" (no dialogue
-// box, no line above the hotbar). The time left shows top left; a find shows to its player alone.
+// box, no line above the hotbar). The time left shows top left. A find plays a pling for its player
+// and shows as a title for everyone ("You found it!" for them, their name for the rest).
 // Bots open a chest every 2 to 3 seconds, finding the item when they open its chest: each one looked
 // at, opened with a swing of the arm and the chest's sound, the item held up once it's found.
 import { EntityComponentTypes, ItemStack, ItemTypes, type Vector3 } from "@minecraft/server";
@@ -45,11 +46,9 @@ function vanillaItems(): string[] {
   return extras;
 }
 
-/** An item as a full stack. */
-function fullStack(id: string): ItemStack {
-  const stack = new ItemStack(id, 1);
-  stack.amount = stack.maxAmount;
-  return stack;
+/** One of an item. */
+function oneOf(id: string): ItemStack {
+  return new ItemStack(id, 1);
 }
 
 function itemName(id: string): string {
@@ -165,7 +164,7 @@ export const SCRAMBLE: MinigameDef = {
       for (const chests of chestsOf.values()) {
         for (const { chest, slot, id } of layout) {
           try {
-            blockAt(dimension, chests[chest])?.getComponent("minecraft:inventory")?.container?.setItem(slot, fullStack(id));
+            blockAt(dimension, chests[chest])?.getComponent("minecraft:inventory")?.container?.setItem(slot, oneOf(id));
           } catch {
             // unloaded, or an item this server doesn't know
           }
@@ -182,6 +181,12 @@ export const SCRAMBLE: MinigameDef = {
       const score = (who: Who) => {
         found.push(who.key);
         points.set(who.key, (points.get(who.key) ?? 0) + (FIND_POINTS[found.length - 1] ?? 0));
+        try {
+          who.player?.playSound(sfx("note.pling"), { pitch: 1.5 });
+        } catch {
+          // gone
+        }
+        for (const one of everyone) if (one.player) play.title(one === who ? "You found it!" : `${who.name} found it!`, "", 30, one);
       };
       await everyTick(play, roundTime, (tick) => {
         for (const who of play.inPlay()) {
@@ -194,7 +199,6 @@ export const SCRAMBLE: MinigameDef = {
           if (who.player) {
             if (tick % 5 === 0 && holds(who, call)) {
               score(who);
-              play.tell(who, "Found it!", 40);
             }
             continue;
           }

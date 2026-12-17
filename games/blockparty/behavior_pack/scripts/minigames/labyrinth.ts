@@ -1,8 +1,10 @@
 // Labyrinth (1v3; docs/plans/block-party-minigames.md): a maze, 56 x 36 blocks, walls of birch leaves
 // 1 block thick and 3 tall, corridors 2 blocks wide, with loops and shortcuts (labyrinth-maze.ts). The
 // trio start in one corner and must reach the Exit, the opposite corner; the hunter starts in the
-// middle and chases them with a camera high over their own head that sees over every wall, and
-// catches a runner with a hit (out). A runner who gets out watches the rest (play.finish). The trio
+// middle and chases them with a camera high over their own head that sees over every wall (about half
+// the maze at the default height), and catches a runner with a hit (out). A hunter player's walking
+// is the camera's way, as a top-down game's (W is up the screen, D is right), and they face where
+// they go (the user, 2026-12-17): their own walking is held and the script moves them. A runner who gets out watches the rest (play.finish). The trio
 // win once every runner still free has got out, at least one of them (the user, 2026-11-27: so a
 // caught runner, a bot's too, doesn't lose it for the others); the hunter wins by catching them all,
 // or when time runs out with a runner still inside. The time left shows top left. Two portal rooms
@@ -30,6 +32,9 @@ const SIGHT = 12;
 /** How close to a portal pad's middle takes you through, and how long before the next trip. */
 const PAD_REACH = 1.1;
 const PAD_COOLDOWN = 80;
+/** A hunter player's speed, blocks a tick (a sprint's), and the smallest push that moves them. */
+const HUNTER_SPEED = 0.28;
+const PUSHED = 0.2;
 
 type Cell = [number, number];
 
@@ -192,6 +197,21 @@ export const LABYRINTH: MinigameDef = {
       tickNow = tick;
       // The hunter's camera, high over their head.
       const hunterBody = play.bodyOf(hunter);
+      // Past the head start the hunter player's walking is the script's: the camera looks south (+z), so W is +z and D is -x.
+      if (hunter.player && tick === headStart + 1) play.freeze(hunter, total);
+      if (hunter.player && tick > headStart) {
+        try {
+          const vector = hunter.player.inputInfo.getMovementVector();
+          if (Math.hypot(vector.x, vector.y) >= PUSHED) {
+            const length = Math.hypot(vector.x, vector.y);
+            const way = { x: vector.x / length, z: vector.y / length };
+            hunter.player.applyKnockback({ x: way.x * HUNTER_SPEED, z: way.z * HUNTER_SPEED }, hunter.player.getVelocity().y);
+            hunter.player.setRotation({ x: 0, y: (Math.atan2(-way.x, way.z) * 180) / Math.PI });
+          }
+        } catch {
+          // gone
+        }
+      }
       if (hunterBody && hunter.player && tick % 2 === 0) {
         try {
           const at = hunterBody.location;

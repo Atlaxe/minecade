@@ -1,28 +1,32 @@
 // Boss Fight (1v3; docs/plans/block-party-minigames.md): the solo is the Wither: flying (jump to rise,
-// falling slowly), firing skulls (a use of the Wither skull item) and dropping TNT (a use of the TNT
-// item, a blast where it lands); its health is its own (the Wither's
-// health setting). The trio each have hearts and lives, with bows and swords. As its health falls the
-// Wither loses its powers in turn, each said in the dialogue box: below the first mark no more blue
-// (dangerous) skulls, below the second no more black ones, below the third it can't fly. The trio win
-// by bringing its health to nothing; the Wither wins when the trio are all out or time runs out.
-// Real damage; skull blasts break no blocks. The Wither's health is the one number everyone sees, top
-// right (the boss bar's stand-in), with the time top left and each trio player's own lives. Every hit
-// shows (the user, 2026-11-27: they couldn't tell): the Wither takes one with a hurt sound and a
-// burst of sparks, a bot with a hurt sound and red dust (players have vanilla's own hurt). The skulls
-// are vanilla's when this server will spawn them; when it won't (it said so in the log), a stand-in
-// flies in their place, a thrown ball trailing smoke (blue flame for a blue one) that blasts where it
-// lands and hurts the trio round it, a black one withering too. The Wither is the player as they
-// are, made invisible, with a Wither following it (blockparty:wither_boss: vanilla's Wither model,
-// carrying vanilla's boss bar, its health the Wither's share). The boss's two items are the game's
-// own (blockparty:boss_skull and boss_tnt), shown as vanilla's skull and TNT in the hotbar and drawn
-// in nobody's hand (their attachables draw nothing), so the invisible Wither gives nothing away.
-// Bots: the Wither hovers, fires at the nearest player and drops TNT on anyone under it; the trio
-// shoot from range and close in to hit.
+// falling slowly) and firing skulls: the wither rose item fires a black skull that withers, the TNT
+// item a blue (explosive) one, a bigger blast (the user, 2026-12-17: no more TNT drops). Its health
+// is its own (the Wither's health setting). The trio each have hearts and lives, with bows and swords.
+// As its health falls the Wither loses its powers in turn, each said in the dialogue box: below the
+// first mark no more blue skulls, below the second no more black ones, below the third it can't fly,
+// and from then it flashes blue as vanilla's Wither does while it heals. The trio win by bringing its
+// health to nothing; the Wither wins when the trio are all out or time runs out. Real damage; skull
+// blasts break no blocks. The Wither's health is the one number everyone sees, top right (the boss
+// bar's stand-in), with the time top left and each trio player's own lives. Every hit shows (the
+// user, 2026-11-27: they couldn't tell): the Wither takes one with a hurt sound and a burst of
+// sparks, a bot with a hurt sound and red dust (players have vanilla's own hurt). The skulls are
+// vanilla's wither skull entities, flown by the script in a straight line (their own flight and
+// blast are vanilla's to cancel), blasting where they hit and hurting the trio round them; a server
+// that won't spawn them gets a thrown ball trailing smoke (blue flame for a blue one) in their place.
+// The Wither is the player as they are, made invisible, with a Wither following it
+// (blockparty:wither_boss: vanilla's Wither model, carrying vanilla's boss bar, its health the
+// Wither's share). The model hides from a camera inside it (wither_boss.render_controllers.json),
+// so the boss player's own view is clear in first person and they see themself as the Wither in
+// third. The boss's two items are the game's own (blockparty:boss_skull and boss_tnt), shown as
+// vanilla's wither rose and TNT in the hotbar and drawn in nobody's hand (their attachables draw
+// nothing), so the invisible Wither gives nothing away.
+// Bots: the Wither hovers and fires at the nearest player, a blue skull now and then; the trio shoot
+// from range and close in to hit.
 import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, type Vector3 } from "@minecraft/server";
 import { log } from "@minecade/minigame-core";
 import { letFly, type Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botAim, botArm, botDrawing, botLook, botShoot, botStep, botWait, everyTick, fellOut, flat, floorOf, grounded, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, removeEntity, spawnIn, throwFrom, wear } from "./common.ts";
+import { blockId, botAim, botArm, botDrawing, botLook, botShoot, botStep, botWait, everyTick, fellOut, flat, floorOf, grounded, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, removeEntity, spawnIn, throwFrom, wear } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -35,22 +39,23 @@ const RISE = 0.55;
 const HOVER = 4;
 /** Ticks a trio member who went down waits before coming back. */
 const BACK_AFTER = 40;
-/** The boss's items: a skull to fire, TNT to drop. */
+/** The boss's items: a wither rose fires a black skull, TNT a blue one. */
 const SKULL_ITEM = "blockparty:boss_skull";
 const TNT_ITEM = "blockparty:boss_tnt";
-/** Ticks between TNT drops (a bot's a Medium bot's: botWait), a dropped TNT's fuse, and its blast: how far round, half hearts. */
-const TNT_EVERY = 60;
-const TNT_FUSE = 30;
-const TNT_BLAST = 3;
-const TNT_HURT = 6;
+/** A flown skull's speed (blocks a tick), how long it flies, and how close to a body is a hit. */
+const SKULL_SPEED = 1.2;
+const SKULL_LIFE = 60;
+const SKULL_HIT = 1;
+/** The shell's property that flashes it blue, healing (wither_boss.json). */
+const HEALING = "blockparty:healing";
 const SKULL = "minecraft:wither_skull";
 const BLUE_SKULL = "minecraft:wither_skull_dangerous";
 /** What a stand-in skull is: a thrown ball (a vanilla skull won't spawn on every server). */
 const STAND_IN = "minecraft:snowball";
 /** A stand-in skull's blast: half hearts on a direct hit and round it (blue, black), how far round, and a black one's withering (ticks). */
 const DIRECT = { blue: 8, black: 6 };
-const SPLASH = { blue: 4, black: 3 };
-const BLAST = { blue: 3, black: 2 };
+const SPLASH = { blue: 5, black: 3 };
+const BLAST = { blue: 3.5, black: 2 };
 const WITHER_TICKS = 60;
 
 /** Whether a thrown entity is a projectile the script could shoot (one with no projectile component stays where it spawned). */
@@ -69,7 +74,7 @@ export const BOSS_FIGHT: MinigameDef = {
   rules: "Wither: fly, fire skulls and take the trio down. Trio: bring the Wither's health to nothing.",
   tutorial: [
     {
-      objective: "You're the Wither: jump to rise, fire skulls and take the trio down before time. As your health falls you lose your blue skulls, then your black ones, then flight.",
+      objective: "You're the Wither: jump to rise, fire skulls and take the trio down before time. The wither rose fires a black skull that withers, the TNT a blue one that blasts. As your health falls you lose your blue skulls, then your black ones, then flight.",
       controls: [
         { input: "use", what: "Fire a skull" },
         { input: "jump", what: "Rise" },
@@ -225,43 +230,73 @@ export const BOSS_FIGHT: MinigameDef = {
     };
     /** Stand-in skulls in the air, by entity id: whether it's a blue one, and the ball. */
     const standIns = new Map<string, { blue: boolean; ball: Entity }>();
+    /** Vanilla skulls the script flies: where each is, its step a tick, its age. */
+    const flown: { skull: Entity; blue: boolean; at: Vector3; step: Vector3; age: number }[] = [];
     /** Skull types this server wouldn't spawn (said in the log once): stand-ins fly in their place. */
     const wontSpawn = new Set<string>();
     let lastSkull = 0;
-    const fireSkull = (at: Vector3) => {
+    const fireSkull = (at: Vector3, blue: boolean) => {
       if (now() - lastSkull < SKULL_EVERY) return;
       const body = play.bodyOf(boss);
       if (!body) return;
-      // Blue (dangerous) while it has them, then black, then none.
-      const type = share() >= marks.blue && Math.floor(now() / SKULL_EVERY) % 3 === 0 ? BLUE_SKULL : share() >= marks.black ? SKULL : undefined;
-      if (!type) return;
+      // Blue only while it has them, black only while it has those.
+      if (blue ? share() < marks.blue : share() < marks.black) {
+        play.tell(boss, blue ? "No more blue skulls." : "No more black skulls.", 30);
+        return;
+      }
+      const type = blue ? BLUE_SKULL : SKULL;
       lastSkull = now();
       try {
         dimension.playSound(sfx("mob.wither.shoot"), body.location);
       } catch {
         // unloaded
       }
-      const skull = wontSpawn.has(type) ? undefined : throwFrom(play, body, at, { type, speed: 1.2, lift: 0 });
-      if (skull?.isValid && flies(skull)) return;
-      // Vanilla's skull didn't spawn, or can't be shot by script: it goes, and a stand-in flies.
-      removeEntity(skull);
+      const eye = { x: body.location.x, y: body.location.y + 1.5, z: body.location.z };
+      const skull = wontSpawn.has(type) ? undefined : spawnIn(play, type, eye);
+      if (skull) {
+        const aim = { x: at.x - eye.x, y: at.y - eye.y, z: at.z - eye.z };
+        const length = Math.hypot(aim.x, aim.y, aim.z) || 1;
+        flown.push({ skull, blue, at: eye, step: { x: (aim.x / length) * SKULL_SPEED, y: (aim.y / length) * SKULL_SPEED, z: (aim.z / length) * SKULL_SPEED }, age: 0 });
+        return;
+      }
       if (!wontSpawn.has(type)) {
         wontSpawn.add(type);
-        log.warn(`blockparty: Boss Fight: ${type} won't spawn or fly on this server, so a stand-in skull flies in its place`);
+        log.warn(`blockparty: Boss Fight: ${type} won't spawn on this server, so a stand-in skull flies in its place`);
       }
-      const ball = throwFrom(play, body, at, { type: STAND_IN, speed: 1.2, lift: 0 });
-      if (ball) standIns.set(ball.id, { blue: type === BLUE_SKULL, ball });
+      const ball = throwFrom(play, body, at, { type: STAND_IN, speed: SKULL_SPEED, lift: 0 });
+      if (ball) standIns.set(ball.id, { blue, ball });
     };
-    // A stand-in's blast where it lands: the trio round it hurt (a direct hit on a bot is Hearts' own), a black one withering.
-    const blast = (id: string, at: Vector3, direct: Entity | undefined) => {
-      const skull = standIns.get(id);
-      if (!skull) return;
-      standIns.delete(id);
-      const kind = skull.blue ? "blue" : "black";
+    /** One tick of a flown skull, in short steps: it blasts on a block, a trio body or old age. */
+    const flySkull = (shot: (typeof flown)[number]) => {
+      const steps = 3;
+      for (let i = 0; i < steps; i++) {
+        shot.at = { x: shot.at.x + shot.step.x / steps, y: shot.at.y + shot.step.y / steps, z: shot.at.z + shot.step.z / steps };
+        const block = blockId(dimension, shot.at);
+        const hit = trio.map((who) => play.bodyOf(who)).find((one) => one && Math.hypot(one.location.x - shot.at.x, one.location.y + 1 - shot.at.y, one.location.z - shot.at.z) < SKULL_HIT);
+        if (hit || (shot.age >= 1 && block !== "minecraft:air" && block !== "") || shot.age >= SKULL_LIFE) {
+          flown.splice(flown.indexOf(shot), 1);
+          removeEntity(shot.skull);
+          blast(shot.blue, shot.at, hit);
+          return;
+        }
+      }
+      shot.age++;
+      try {
+        shot.skull.teleport(shot.at);
+        shot.skull.clearVelocity();
+        dimension.spawnParticle(shot.blue ? "minecraft:blue_flame_particle" : "minecraft:basic_smoke_particle", shot.at);
+      } catch {
+        // gone
+      }
+    };
+    // A skull's blast where it lands: the trio round it hurt, a black one withering.
+    const blast = (blue: boolean, at: Vector3, direct: Entity | undefined) => {
+      const kind = blue ? "blue" : "black";
       const from = play.bodyOf(boss);
       try {
         dimension.spawnParticle("minecraft:large_explosion", at);
-        dimension.playSound(sfx("random.explode"), at, { volume: skull.blue ? 1 : 0.6 });
+        dimension.spawnParticle(blue ? "minecraft:huge_explosion_emitter" : "minecraft:large_explosion", at);
+        dimension.playSound(sfx("random.explode"), at, { volume: blue ? 1 : 0.6 });
       } catch {
         // unloaded
       }
@@ -269,10 +304,9 @@ export const BOSS_FIGHT: MinigameDef = {
         const body = play.bodyOf(who);
         if (!body || play.isOut(who) || resting.has(who.key)) continue;
         const hit = direct?.id === body.id;
-        if (hit && !who.player) continue;
         if (!hit && Math.hypot(body.location.x - at.x, body.location.y + 1 - at.y, body.location.z - at.z) > BLAST[kind]) continue;
         hearts.hurt(who, hit ? DIRECT[kind] : SPLASH[kind], from, "entityAttack", trioDown);
-        if (!skull.blue) {
+        if (!blue) {
           try {
             who.player?.addEffect("wither", WITHER_TICKS, { amplifier: 1 });
           } catch {
@@ -281,62 +315,27 @@ export const BOSS_FIGHT: MinigameDef = {
         }
       }
     };
-    scope.subscribe(world.afterEvents.projectileHitEntity, (event) => {
-      if (standIns.has(event.projectile.id)) blast(event.projectile.id, event.location, event.getEntityHit()?.entity);
-    });
-    scope.subscribe(world.afterEvents.projectileHitBlock, (event) => {
-      if (standIns.has(event.projectile.id)) blast(event.projectile.id, event.location, undefined);
+    // A stand-in's hit: a direct one on a bot is Hearts' own already.
+    const standInHit = (id: string, at: Vector3, direct: Entity | undefined) => {
+      const skull = standIns.get(id);
+      if (!skull) return;
+      standIns.delete(id);
+      blast(skull.blue, at, direct && !isPlayer(direct) ? undefined : direct);
+    };
+    scope.subscribe(world.afterEvents.projectileHitEntity, (event) => standInHit(event.projectile.id, event.location, event.getEntityHit()?.entity));
+    scope.subscribe(world.afterEvents.projectileHitBlock, (event) => standInHit(event.projectile.id, event.location, undefined));
+    // A flown skull's own vanilla blast never goes off (the script's is the blast).
+    scope.subscribeBefore(world.beforeEvents.explosion, (event) => {
+      const id = event.source?.id;
+      if (id && flown.some((shot) => shot.skull.id === id)) event.cancel = true;
     });
     const griefing = world.gameRules.mobGriefing;
     world.gameRules.mobGriefing = false;
     scope.add(() => (world.gameRules.mobGriefing = griefing));
-    /** Dropped TNT falling, and the tick each goes off. */
-    const drops: { tnt: Entity; at: number }[] = [];
-    let lastTnt = -TNT_EVERY;
-    const dropTnt = () => {
-      const body = play.bodyOf(boss);
-      if (!body || now() - lastTnt < TNT_EVERY) return;
-      lastTnt = now();
-      const tnt = spawnIn(play, "minecraft:tnt", { x: body.location.x, y: body.location.y - 0.5, z: body.location.z });
-      if (tnt) drops.push({ tnt, at: now() + TNT_FUSE });
-      try {
-        dimension.playSound(sfx("random.fuse"), body.location);
-      } catch {
-        // unloaded
-      }
-    };
-    // Its blast is the script's (no blocks broken, the Wither unhurt): the trio round it hurt.
-    scope.subscribeBefore(world.beforeEvents.explosion, (event) => {
-      const id = event.source?.id;
-      if (id && drops.some((drop) => drop.tnt.id === id)) event.cancel = true;
-    });
-    const blowTnt = (drop: { tnt: Entity; at: number }) => {
-      drops.splice(drops.indexOf(drop), 1);
-      let at: Vector3;
-      try {
-        at = drop.tnt.location;
-      } catch {
-        return;
-      }
-      removeEntity(drop.tnt);
-      try {
-        dimension.spawnParticle("minecraft:huge_explosion_emitter", at);
-        dimension.playSound(sfx("random.explode"), at);
-      } catch {
-        // unloaded
-      }
-      for (const who of trio) {
-        const body = play.bodyOf(who);
-        if (!body || play.isOut(who) || resting.has(who.key)) continue;
-        if (Math.hypot(body.location.x - at.x, body.location.y - at.y, body.location.z - at.z) <= TNT_BLAST) hearts.hurt(who, TNT_HURT, play.bodyOf(boss), "entityAttack", trioDown);
-      }
-    };
     scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
-      if (boss.player?.id !== source.id) return;
-      if (itemStack.typeId === TNT_ITEM) return dropTnt();
-      if (itemStack.typeId !== SKULL_ITEM) return;
+      if (boss.player?.id !== source.id || (itemStack.typeId !== TNT_ITEM && itemStack.typeId !== SKULL_ITEM)) return;
       const view = source.getViewDirection();
-      fireSkull({ x: source.location.x + view.x * 20, y: source.location.y + 1.5 + view.y * 20, z: source.location.z + view.z * 20 });
+      fireSkull({ x: source.location.x + view.x * 20, y: source.location.y + 1.5 + view.y * 20, z: source.location.z + view.z * 20 }, itemStack.typeId === TNT_ITEM);
     });
     scope.subscribe(world.afterEvents.playerButtonInput, ({ player, button, newButtonState }) => {
       if (button !== InputButton.Jump || newButtonState !== ButtonState.Pressed || boss.player?.id !== player.id || !flying()) return;
@@ -352,7 +351,16 @@ export const BOSS_FIGHT: MinigameDef = {
     let lastBotSkull = 0;
     await everyTick(play, total, (tick) => {
       if (tick % 20 === 0) effects();
-      for (const drop of [...drops]) if (now() >= drop.at) blowTnt(drop);
+      for (const shot of [...flown]) flySkull(shot);
+      // Grounded, it flashes blue as vanilla's Wither does while it heals.
+      if (tick % 10 === 0 && shell?.isValid) {
+        try {
+          const healing = !flying() && !bossDown;
+          if (shell.getProperty(HEALING) !== healing) shell.setProperty(HEALING, healing);
+        } catch {
+          // gone
+        }
+      }
       // The stand-in skulls trail smoke (blue flame for a blue one) as they fly.
       for (const [id, skull] of standIns) {
         try {
@@ -409,13 +417,9 @@ export const BOSS_FIGHT: MinigameDef = {
             // Aimed and fired with a swing, as a player does.
             botLook(play, boss, prey.body.location, true);
             botArm(play, boss);
-            fireSkull({ x: prey.body.location.x, y: prey.body.location.y + 1, z: prey.body.location.z });
-          }
-          // TNT on anyone close under it.
-          if (prey.gap < 2.5 && prey.body.location.y < bossBody.location.y - 1 && now() - lastTnt >= botWait(play, TNT_EVERY)) {
-            lastTnt = 0;
-            botArm(play, boss);
-            dropTnt();
+            // A blue one about every third shot while it has them.
+            const blue = share() >= marks.blue && play.random() < 1 / 3;
+            fireSkull({ x: prey.body.location.x, y: prey.body.location.y + 1, z: prey.body.location.z }, blue);
           }
           if (!flying() || prey.gap < 2.4) hearts.botSwing(boss, [prey.who], 6, trioDown);
         }

@@ -9,13 +9,13 @@
     },
     "components": {
       "minecraft:block_placer": {
-        "block": "minecraft:wither_skeleton_skull",
+        "block": "minecraft:wither_rose",
         "use_on": [
-          "minecraft:wither_skeleton_skull"
+          "minecraft:wither_rose"
         ]
       },
       "minecraft:display_name": {
-        "value": "Wither skull"
+        "value": "Wither rose"
       },
       "minecraft:max_stack_size": 1,
       "minecraft:use_modifiers": {

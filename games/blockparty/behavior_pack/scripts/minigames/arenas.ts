@@ -742,7 +742,7 @@ export const ARENAS: ArenaConfig[] = [
     settings: {
       playTime: playTime(60, 30, 120, "Time"),
       headStart: setting("Hunter waits", 3, 0, 10, SECONDS),
-      cameraHeight: setting("Hunter's camera height", 8, 4, 20, BLOCKS),
+      cameraHeight: setting("Hunter's camera height", 18, 4, 40, BLOCKS),
       wallHeight: setting("Wall height", 3, 2, 6, BLOCKS),
       shortcuts: setting("Shortcuts (walls knocked out)", 12, 0, 40, PERCENT),
     },

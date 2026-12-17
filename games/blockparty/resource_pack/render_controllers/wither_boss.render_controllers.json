@@ -1,0 +1,29 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.blockparty.wither_boss": {
+      "arrays": {
+        "textures": {
+          "Array.skins": [
+            "Texture.default",
+            "Texture.healing"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.skins[q.property('blockparty:healing') && math.mod(math.floor(q.life_time * 4), 2) == 0]"
+      ],
+      "part_visibility": [
+        {
+          "*": "q.distance_from_camera > 2.2"
+        }
+      ]
+    }
+  }
+}

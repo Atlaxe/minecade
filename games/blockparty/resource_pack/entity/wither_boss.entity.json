@@ -7,13 +7,14 @@
         "default": "wither_boss"
       },
       "textures": {
-        "default": "textures/entity/wither_boss/wither"
+        "default": "textures/entity/wither_boss/wither",
+        "healing": "textures/entity/wither_boss/wither_invulnerable"
       },
       "geometry": {
         "default": "geometry.witherBoss"
       },
       "render_controllers": [
-        "controller.render.default"
+        "controller.render.blockparty.wither_boss"
       ]
     }
   }
