@@ -661,7 +661,8 @@ export const ARENAS: ArenaConfig[] = [
       // A team wins when the other's two have fallen in the water (the user, 2026-12-16): no hits to win.
       settings: {
         playTime: playTime(60, 30, 120, "Time"),
-        reload: setting("Reload", 2, 0, 10, SECONDS),
+        // Between shots of one cannon (the user, 2026-12-17: 2.5 s); a new key so an old saved "reload" in seconds isn't read as tenths.
+        cooldown: setting("Cooldown", 25, 0, 100, TENTHS),
       },
     },
     { teams: true },

@@ -1,9 +1,10 @@
 // Cannon Duel (2v2; docs/plans/block-party-minigames.md): each team has one or more cannons (the
 // game's own model, a barrel on a wooden carriage, one at every Cannon mark of the team), and either
 // teammate works them (the user, 2026-12-17): pick up one TNT at the team's Ammo point (its name tag
-// floats over it; one at a time), right click a cannon with it to load it (the TNT shows in its
-// mouth), right click the loaded cannon again to climb in, aim by looking (the barrel follows), and
-// fire with the flint and steel. Firing puts you back out (no sneaking needed). The shot is a lit TNT
+// floats over it; one at a time), right click a cannon with it to load it (up to 3, shown in its bay
+// and as a tiny TNT on the wick), even while a teammate sits in it; right click a loaded cannon to
+// climb in, aim by looking (it turns and the barrel tilts), and fire with the flint and steel, at
+// most once every cooldown. Firing an empty cannon puts you back out (no sneaking needed). The shot is a lit TNT
 // flown by script on a snowball's arc; where it lands it blows up for real, breaking every block
 // round it but barriers and water, and in the other team's Target it sets the blocks on fire too.
 // The score is how many blocks each team blew off the other's ship (its Target), counted after
@@ -37,7 +38,9 @@ const FIRE_ITEM = "minecraft:flint_and_steel";
 const AMMO_ITEM = "minecraft:tnt";
 /** The cannon entity, its properties (cannon.json), and its barrel's reach in front of the mark. */
 const CANNON = "blockparty:cannon";
-const LOADED = "blockparty:loaded";
+const AMMO = "blockparty:ammo";
+/** The most TNT a cannon holds (the user, 2026-12-17). */
+const MAX_AMMO = 3;
 const PITCH = "blockparty:pitch";
 const MUZZLE = 1.4;
 const MUZZLE_UP = 0.9;
@@ -66,7 +69,8 @@ function shipBlocks(play: Play, box: WorldBox | undefined): number {
 interface Cannon {
   body: Entity;
   side: number;
-  loaded: boolean;
+  /** TNT in it, 0 to MAX_AMMO. */
+  ammo: number;
   readyAt: number;
   /** The player in it, if any. */
   rider?: Player;
@@ -84,10 +88,10 @@ export const CANNONS: MinigameDef = {
   id: "cannons",
   name: "Cannon Duel",
   kind: "2v2",
-  rules: "Take TNT from your Ammo to a cannon, load it, climb in, aim and fire with the flint and steel. Blow more of their ship away than they do of yours.",
+  rules: "Take TNT from your Ammo to a cannon, load up to 3, climb in, aim and fire with the flint and steel. Blow more of their ship away than they do of yours.",
   tutorial: [
     {
-      objective: "Pick up one TNT at your Ammo and right click a cannon with it to load it. Right click it again to climb in, aim by looking, and fire with the flint and steel. The team that breaks the most of the other ship wins. Water is out.",
+      objective: "Pick up one TNT at your Ammo and right click a cannon with it to load it. It holds 3, and teammates can load it while you sit in it. Right click it to climb in, aim by looking, and fire with the flint and steel. Fire an empty cannon to climb out. The team that breaks the most of the other ship wins. Water is out.",
       controls: [
         { input: "use", what: "Load, climb in" },
         { input: "use", what: "Fire (flint and steel)" },
@@ -112,7 +116,7 @@ export const CANNONS: MinigameDef = {
     /** What each team shoots at: the other team's ship. */
     const targets = teams.map((team) => field.regions(`${MARKUP.target}.${team.id}`)[0]);
     const total = play.setting("playTime") * 20;
-    const reload = play.setting("reload") * 20;
+    const cooldown = play.setting("cooldown") * 2;
     const sideOf = sideMap(sides);
     const everyone = sides.flat();
     /** Who carries a TNT now (one each at most), by key. */
@@ -122,7 +126,7 @@ export const CANNONS: MinigameDef = {
     teams.forEach((team, side) => {
       for (const mark of field.points(`${MARKUP.cannon}.${team.id}`)) {
         const body = spawnIn(play, CANNON, mark, mark.yaw ?? 0);
-        if (body) cannons.push({ body, side, loaded: false, readyAt: 0 });
+        if (body) cannons.push({ body, side, ammo: 0, readyAt: 0 });
       }
     });
     ammo.forEach((pile) => pile && buildPile(play, pile));
@@ -145,28 +149,28 @@ export const CANNONS: MinigameDef = {
       if (id && shots.some((shot) => shot.tnt.id === id)) event.cancel = true;
     });
     const sideIndex = (who: Who) => sideOf.get(who.key) ?? 0;
-    const setLoaded = (cannon: Cannon, loaded: boolean) => {
-      cannon.loaded = loaded;
+    const setAmmo = (cannon: Cannon, ammo: number) => {
+      cannon.ammo = ammo;
       try {
-        cannon.body.setProperty(LOADED, loaded);
+        cannon.body.setProperty(AMMO, ammo);
       } catch {
         // gone
       }
     };
-    /** Puts `who`'s TNT into `cannon`, when they carry one and it's empty. */
+    /** Puts `who`'s TNT into `cannon`, when they carry one and it has room (a rider in it or not). */
     const load = (who: Who, cannon: Cannon): boolean => {
-      if (cannon.loaded || !carrying.has(who.key)) return false;
+      if (cannon.ammo >= MAX_AMMO || !carrying.has(who.key)) return false;
       carrying.delete(who.key);
       if (who.player) who.player.getComponent(EntityComponentTypes.Inventory)?.container?.setItem(1, undefined);
-      setLoaded(cannon, true);
+      setAmmo(cannon, cannon.ammo + 1);
       dimension.playSound(sfx("random.click"), cannon.body.location, { volume: 1, pitch: 0.8 });
       return true;
     };
-    /** Fires `cannon` along `direction` (unit), when it's loaded and reloaded; its rider climbs out. */
+    /** Fires `cannon` along `direction` (unit), when it's loaded and cooled down. */
     const fire = (cannon: Cannon, direction: Vector3): boolean => {
-      if (!cannon.loaded || now() < cannon.readyAt) return false;
-      setLoaded(cannon, false);
-      cannon.readyAt = now() + reload;
+      if (cannon.ammo <= 0 || now() < cannon.readyAt) return false;
+      setAmmo(cannon, cannon.ammo - 1);
+      cannon.readyAt = now() + cooldown;
       const at = cannon.body.location;
       const flatLength = Math.hypot(direction.x, direction.z) || 1;
       const muzzle = { x: at.x + (direction.x / flatLength) * MUZZLE, y: at.y + MUZZLE_UP, z: at.z + (direction.z / flatLength) * MUZZLE };
@@ -174,19 +178,20 @@ export const CANNONS: MinigameDef = {
       if (tnt) shots.push({ tnt, side: cannon.side, at: muzzle, speed: { x: direction.x * SHOT, y: direction.y * SHOT + LIFT, z: direction.z * SHOT }, age: 0 });
       dimension.playSound(sfx("random.explode"), at, { volume: 0.6, pitch: 1.6 });
       dimension.spawnParticle("minecraft:large_explosion", muzzle);
-      if (cannon.rider) {
-        try {
-          cannon.body.getComponent(EntityComponentTypes.Rideable)?.ejectRider(cannon.rider);
-        } catch {
-          // gone
-        }
-        cannon.rider = undefined;
-      }
       return true;
+    };
+    const climbOut = (cannon: Cannon) => {
+      if (!cannon.rider) return;
+      try {
+        cannon.body.getComponent(EntityComponentTypes.Rideable)?.ejectRider(cannon.rider);
+      } catch {
+        // gone
+      }
+      cannon.rider = undefined;
     };
     const cannonOf = (entity: Entity) => cannons.find((cannon) => cannon.body.id === entity.id);
     const riddenBy = (player: Player) => cannons.find((cannon) => cannon.rider?.id === player.id);
-    // Right click a cannon: load it with your TNT, or climb into a loaded one of your team's.
+    // Right click a cannon: load it with your TNT (a teammate may be in it), or climb into a loaded one of your team's.
     scope.subscribeBefore(world.beforeEvents.playerInteractWithEntity, (event) => {
       const cannon = cannonOf(event.target);
       if (!cannon) return;
@@ -196,8 +201,12 @@ export const CANNONS: MinigameDef = {
       system.run(() => {
         if (play.isOut(who) || !who.player) return;
         if (load(who, cannon)) return;
-        if (!cannon.loaded) {
-          play.tell(who, carrying.has(who.key) ? "It's loaded." : "Get TNT from your Ammo first.", 30);
+        if (carrying.has(who.key)) {
+          play.tell(who, "It's full.", 30);
+          return;
+        }
+        if (cannon.ammo <= 0) {
+          play.tell(who, "Get TNT from your Ammo first.", 30);
           return;
         }
         if (cannon.rider || riddenBy(who.player)) return;
@@ -212,7 +221,8 @@ export const CANNONS: MinigameDef = {
         play.tell(who, "Load a cannon, then right click it to climb in.", 30);
         return;
       }
-      if (!fire(cannon, player.getViewDirection())) play.tell(who, "Reloading...", 20);
+      if (cannon.ammo <= 0) climbOut(cannon);
+      else if (!fire(cannon, player.getViewDirection())) play.tell(who, "Cooling down...", 20);
     };
     // The flint and steel's use: in the air, or on a block (never lighting it).
     scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
@@ -271,9 +281,9 @@ export const CANNONS: MinigameDef = {
       return false;
     };
     const standing = () => sides.map((side) => side.filter((who) => !play.isOut(who)).length);
-    /** The nearest of a team's cannons to `at`, loaded or not as `loaded` says. */
+    /** The nearest of a team's cannons to `at` with TNT in it (`loaded`), or with room for more. */
     const nearestCannon = (side: number, at: Vector3, loaded: boolean) =>
-      cannons.filter((cannon) => cannon.side === side && cannon.loaded === loaded).sort((a, b) => flat(a.body.location, at) - flat(b.body.location, at))[0];
+      cannons.filter((cannon) => cannon.side === side && (loaded ? cannon.ammo > 0 : cannon.ammo < MAX_AMMO)).sort((a, b) => flat(a.body.location, at) - flat(b.body.location, at))[0];
     let winner: number | undefined;
     await everyTick(play, total, (tick) => {
       for (const shot of [...shots]) fly(shot);
@@ -316,12 +326,13 @@ export const CANNONS: MinigameDef = {
           }
         }
         if (isPlayer(body)) continue;
-        // A bot: fires a loaded cannon of its team's from beside it, else loads the nearest empty one, else fetches TNT.
+        // A bot: fires a loaded cannon of its team's from beside it, loading it first when it carries TNT, else loads the nearest with room, else fetches TNT.
         const goal = middleOf(targets[s]);
         const ready = nearestCannon(s, body.location, true);
         const empty = nearestCannon(s, body.location, false);
         if (ready && !ready.rider && (!carrying.has(who.key) || !empty || flat(body.location, ready.body.location) <= flat(body.location, empty.body.location))) {
           if (flat(body.location, ready.body.location) > NEAR) botStep(play, who, ready.body.location, BOT_WALK, 1);
+          else if (load(who, ready)) botHold(play, who, FIRE_ITEM);
           else if (now() >= ready.readyAt) {
             // A Medium bot's shot lands about 4 blocks off (botAim); the arc lifts with the distance.
             const spread = botAim(play, 4);

@@ -16,7 +16,16 @@
           "*": true
         },
         {
-          "tnt": "q.property('blockparty:loaded')"
+          "tnt1": "q.property('blockparty:ammo') >= 1"
+        },
+        {
+          "tnt2": "q.property('blockparty:ammo') >= 2"
+        },
+        {
+          "tnt3": "q.property('blockparty:ammo') >= 3"
+        },
+        {
+          "wick_tnt": "q.property('blockparty:ammo') >= 1"
         }
       ]
     }

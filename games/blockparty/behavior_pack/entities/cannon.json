@@ -6,9 +6,13 @@
       "is_spawnable": false,
       "is_summonable": true,
       "properties": {
-        "blockparty:loaded": {
-          "type": "bool",
-          "default": false,
+        "blockparty:ammo": {
+          "type": "int",
+          "range": [
+            0,
+            3
+          ],
+          "default": 0,
           "client_sync": true
         },
         "blockparty:pitch": {
@@ -74,7 +78,8 @@
             "lock_rider_rotation": 0
           }
         ]
-      }
+      },
+      "minecraft:body_rotation_always_follows_head": {}
     }
   }
 }
