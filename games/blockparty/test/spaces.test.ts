@@ -55,10 +55,16 @@ function modelOf(cubes: Cube[], extra: GeometryFile["minecraft:geometry"][number
 }
 
 describe("the block texture on the model", () => {
-  it("stretches the whole texture once over every face, a big top and a thin side alike", () => {
+  it("stretches the whole texture over the top and bottom, and only its top rows over a side at the top's scale", () => {
     const fitted = fitCube({ origin: [-20, 2, -20], size: [40, 6, 40] });
     expect(Object.values(fitted.uv!)).toHaveLength(6);
-    for (const face of Object.values(fitted.uv!)) expect(face).toEqual(WHOLE);
+    const uv = fitted.uv as Record<string, unknown>;
+    expect(uv.up).toEqual(WHOLE);
+    expect(uv.down).toEqual(WHOLE);
+    for (const side of ["north", "east", "south", "west"]) expect(uv[side]).toEqual({ uv: [0, 0], uv_size: [16, 2.4] });
+    const long = fitCube({ origin: [0, 0, 0], size: [32, 8, 16] }).uv as Record<string, unknown>;
+    expect(long.north).toEqual({ uv: [0, 0], uv_size: [16, 4] });
+    expect(long.east).toEqual({ uv: [0, 0], uv_size: [16, 8] });
     expect(fitted.origin).toEqual([-20, 2, -20]);
     expect(fitted.size).toEqual([40, 6, 40]);
   });

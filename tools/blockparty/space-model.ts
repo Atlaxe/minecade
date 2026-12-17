@@ -4,9 +4,9 @@
 //
 // The model is a Blockbench file, games/blockparty/resource_pack/models/entity/space.geo.json
 // (geometry.blockparty.space). It wears its space type's block texture from
-// games/blockparty/spaces.json, a 16 x 16 picture, stretched once over each face of each cube (the
-// user: one block's texture over the whole top, and over each side, rather than a block's worth every
-// 16 pixels). The tool sets every face's mapping so; the faces a cube has stay as Blockbench has them
+// games/blockparty/spaces.json, a 16 x 16 picture, stretched once over the top of each cube (the
+// user: one block's texture over the whole top, rather than a block's worth every 16 pixels); each side
+// shows only the texture's top rows, at the top's scale (the user, 2026-12-17). The tool sets every face's mapping so; the faces a cube has stay as Blockbench has them
 // (a face taken off there stays off), and a new cube's bottom on the ground (y 0) is left off, since
 // nothing sees it.
 //
@@ -115,9 +115,21 @@ function facesOf(cube: Cube): FaceName[] {
   return FACES.filter((face) => !(face === "down" && Math.abs(cube.origin[1]) < EPSILON));
 }
 
-/** A cube with the block texture stretched once over each of its faces. */
+/**
+ * A face's mapping: the whole texture on the top and bottom; on a side, the texture's top strip at the
+ * top's scale (the side's width takes the texture's width, its height as many texture rows as that
+ * scale gives), so a low side shows the block's top edge rather than the whole block squashed.
+ */
+function faceUv(cube: Cube, face: FaceName): FaceUv {
+  if (face === "up" || face === "down") return { ...WHOLE };
+  const [w, h, d] = cube.size;
+  const width = face === "north" || face === "south" ? w : d;
+  return { uv: [0, 0], uv_size: [BLOCK, width > 0 ? round(Math.min(BLOCK, (BLOCK * h) / width)) : BLOCK] };
+}
+
+/** A cube with the block texture stretched over each of its faces (faceUv). */
 export function fitCube(cube: Cube): Cube {
-  return { ...cube, uv: Object.fromEntries(facesOf(cube).map((face) => [face, { ...WHOLE }])) };
+  return { ...cube, uv: Object.fromEntries(facesOf(cube).map((face) => [face, faceUv(cube, face)])) };
 }
 
 /** The marker's geometry in the model file, if it's there. */
