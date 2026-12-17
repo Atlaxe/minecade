@@ -50,7 +50,16 @@
     "layer": 1,
     "alpha": 1.0,
     "propagate_alpha": false,
-    "controls": [ { "bp_title_plain@hud.bp_title_plain": {} } ]
+    // A full-screen panel centers the title like vanilla; straight in the stack it sat at the top.
+    "controls": [
+      {
+        "bp_title_layer": {
+          "type": "panel",
+          "size": [ "100%", "100%" ],
+          "controls": [ { "bp_title_plain@hud.bp_title_plain": {} } ]
+        }
+      }
+    ]
   },
 
   "bp_title_plain": {
