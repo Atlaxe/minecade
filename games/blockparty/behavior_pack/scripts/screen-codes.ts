@@ -443,16 +443,22 @@ export const TUTORIAL_GOAL_TWO: Layout = {
     { kind: "rest", name: "text" },
   ],
 };
+/** Bytes a control's item picture path gets ("textures/blocks/flower_wither_rose" is 34). */
+export const ITEM_PATH_BYTES = 40;
 /**
- * A control: which (each row its own), the input (its place in TUTORIAL_INPUTS) and what it does.
- * The component draws the input as the player's own device does: key caps on a keyboard, the
- * controller's own glyph (Xbox, PlayStation or Switch), vanilla's touch buttons on a touch screen.
+ * A control: which (each row its own), the input (its place in TUTORIAL_INPUTS), whether it has an
+ * item, the item's picture (a texture path), and what it does. The component draws the input as the
+ * player's own device does: key caps or the mouse on a keyboard, the controller's own button (Xbox,
+ * PlayStation or Switch), the touch button on a touch screen (the game's input emoji, from the
+ * private icons pack's textures/blockparty/inputs/), with the item's picture before it.
  */
 export const TUTORIAL_CONTROL: Layout = {
   parts: [
     { kind: "code", word: "kx" },
     { kind: "pick", name: "index", letter: "x" },
     { kind: "pick", name: "input", letter: "i" },
+    { kind: "flag", name: "hasItem", letter: "m" },
+    { kind: "field", name: "item", length: ITEM_PATH_BYTES, align: "left" },
     { kind: "rest", name: "what" },
   ],
 };
@@ -461,6 +467,8 @@ export const TUTORIAL_CONTROL_TWO: Layout = {
     { kind: "code", word: "kq" },
     { kind: "pick", name: "index", letter: "x" },
     { kind: "pick", name: "input", letter: "i" },
+    { kind: "flag", name: "hasItem", letter: "m" },
+    { kind: "field", name: "item", length: ITEM_PATH_BYTES, align: "left" },
     { kind: "rest", name: "what" },
   ],
 };
@@ -468,9 +476,10 @@ export const TUTORIAL_CONTROL_TWO: Layout = {
  * The inputs a tutorial can name, in the order of their row codes (§i0 is move). How each one shows
  * (the blockparty_tutorial component; keys as Minecraft's defaults, since the game can't read a
  * player's own bindings): move is W A S D, the left stick or the touch joystick; jump is Space, A
- * (cross) or the jump button; attack is Left Click, RT (R2) or the attack button; use is Right
- * Click, LT (L2) or the interact button; sneak is Shift, B (circle) or the sneak button; sprint is
- * Ctrl, the left stick's press or the sprint button.
+ * (cross) or the jump button; attack is the left mouse button, RT (R2) or the attack button; use is
+ * the right mouse button, LT (L2) or the place button; sneak is Shift, B (circle) or the sneak
+ * button; sprint is Ctrl, the left stick's press or the sprint button. Tutorials name only the
+ * controls a player wouldn't guess (the user, 2026-12-17: never moving around).
  */
 export const TUTORIAL_INPUTS = ["move", "jump", "attack", "use", "sneak", "sprint"] as const;
 export type TutorialInput = (typeof TUTORIAL_INPUTS)[number];
@@ -482,10 +491,13 @@ export const TUTORIAL_READY: Layout = {
   ],
 };
 
-/** One side's part of a minigame's tutorial: what to do, and its controls (an input and what it does). */
+/**
+ * One side's part of a minigame's tutorial: what to do, and its controls (an input, the item it's
+ * used with as its picture's texture path, and what it does).
+ */
 export interface TutorialSide {
   objective: string;
-  controls?: readonly { input: TutorialInput; what: string }[];
+  controls?: readonly { input: TutorialInput; item?: string; what: string }[];
 }
 
 export interface TutorialScreen {
@@ -504,7 +516,7 @@ export function tutorialRows(screen: TutorialScreen): string[] {
   const rows = [encode(TUTORIAL_NAME, { name: plain(screen.name) })];
   screen.sides.slice(0, 2).forEach((side, index) => {
     rows.push(encode(index === 0 ? TUTORIAL_GOAL : TUTORIAL_GOAL_TWO, { text: plain(side.objective) }));
-    (side.controls ?? []).slice(0, MAX_CONTROLS).forEach((control, i) => rows.push(encode(index === 0 ? TUTORIAL_CONTROL : TUTORIAL_CONTROL_TWO, { index: i, input: TUTORIAL_INPUTS.indexOf(control.input), what: plain(control.what) })));
+    (side.controls ?? []).slice(0, MAX_CONTROLS).forEach((control, i) => rows.push(encode(index === 0 ? TUTORIAL_CONTROL : TUTORIAL_CONTROL_TWO, { index: i, input: TUTORIAL_INPUTS.indexOf(control.input), hasItem: !!control.item, item: control.item, what: plain(control.what) })));
   });
   rows.push(encode(TUTORIAL_READY, { votes: `${Math.min(screen.ready, screen.total)}/${screen.total}` }));
   return rows;

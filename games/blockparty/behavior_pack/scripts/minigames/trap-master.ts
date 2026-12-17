@@ -149,16 +149,13 @@ export const TRAP_MASTER: MinigameDef = {
     {
       objective: "Jump on a green button in your booth to spring its trap on the runners. It cools down once you step off. Stop half of them from reaching the Finish and you win.",
       controls: [
-        { input: "move", what: "Walk to a button" },
         { input: "jump", what: "Jump on a button to spring its trap" },
       ],
     },
     {
       objective: "Cross the gauntlet to the Finish. Water, lava, TNT, dripstone and falls each cost a life and send you back to the start. Half of you through wins it.",
       controls: [
-        { input: "move", what: "Run the course" },
-        { input: "jump", what: "Jump the gaps" },
-        { input: "use", what: "Leap with the feather (once)" },
+        { input: "use", item: "textures/items/feather", what: "Leap with the feather (once)" },
       ],
     },
   ],

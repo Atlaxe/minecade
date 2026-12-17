@@ -45,11 +45,6 @@ export const HILL: MinigameDef = {
   tutorial: [
     {
       objective: "Every second you're on the hill alone scores a point; a shared second scores nobody. Knock the others off. Most points wins.",
-      controls: [
-        { input: "move", what: "Get on the hill" },
-        { input: "attack", what: "Knock them off" },
-        { input: "jump", what: "Climb up" },
-      ],
     },
   ],
   ...onPlan("hill"),

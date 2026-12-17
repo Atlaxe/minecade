@@ -78,10 +78,6 @@ export const SNOWBALL: MinigameDef = {
   tutorial: [
     {
       objective: "Throw snowballs at the blazes and magma cubes sliding across the arena: the further away, the more a hit scores. Most points wins.",
-      controls: [
-        { input: "use", what: "Throw a snowball" },
-        { input: "move", what: "Get a better angle" },
-      ],
     },
   ],
   ...onPlan("snowball"),

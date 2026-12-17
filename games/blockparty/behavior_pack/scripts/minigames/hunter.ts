@@ -41,16 +41,11 @@ export const HUNTER: MinigameDef = {
     {
       objective: "Catch the runners before they reach the goal. Stop half of them and you win.",
       controls: [
-        { input: "move", what: "Chase the runners" },
         { input: "attack", what: "Catch the runner you hit" },
       ],
     },
     {
       objective: "Get to the goal without being hit by the hunter. Half of you home wins it.",
-      controls: [
-        { input: "move", what: "Run past the hunter" },
-        { input: "jump", what: "Hop out of reach" },
-      ],
     },
   ],
   size: [LENGTH + 2, 6, WIDTH + 2],

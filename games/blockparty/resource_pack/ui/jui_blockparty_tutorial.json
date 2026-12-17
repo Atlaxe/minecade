@@ -198,7 +198,7 @@
                         0,
                         6
                       ],
-                      "layer": 96
+                      "layer": 84
                     }
                   },
                   {
@@ -268,7 +268,7 @@
                         }
                       ],
                       "visible": "(not (($atext - '§k§y') = $atext))",
-                      "layer": 97
+                      "layer": 85
                     }
                   }
                 ],
@@ -278,7 +278,7 @@
                   8,
                   8
                 ],
-                "layer": 32
+                "layer": 30
               }
             }
           ],
@@ -342,7 +342,7 @@
             -10
           ],
           "visible": "(not (($atext - '§k§z') = $atext))",
-          "layer": 25
+          "layer": 23
         }
       }
     ]
@@ -466,6 +466,50 @@
           ],
           "controls": [
             {
+              "b_a1b00024i": {
+                "type": "image",
+                "size": [
+                  10,
+                  10
+                ],
+                "keep_ratio": true,
+                "bindings": [
+                  {
+                    "binding_name": "#player_name_sidebar",
+                    "binding_type": "collection",
+                    "binding_collection_name": "scoreboard_players"
+                  },
+                  {
+                    "binding_type": "view",
+                    "source_property_name": "(((('%.64s' * #player_name_sidebar) - ' ') - (('%.24s' * #player_name_sidebar) - ' ')))",
+                    "target_property_name": "#texture"
+                  },
+                  {
+                    "binding_name": "#player_name_sidebar",
+                    "binding_type": "collection",
+                    "binding_collection_name": "scoreboard_players"
+                  },
+                  {
+                    "binding_type": "view",
+                    "source_property_name": "(not ((#player_name_sidebar - '§m§1') = #player_name_sidebar))",
+                    "target_property_name": "#visible"
+                  }
+                ],
+                "visible": false,
+                "layer": 1
+              }
+            },
+            {
+              "b_a1b00024_gap1": {
+                "type": "panel",
+                "size": [
+                  4,
+                  0
+                ],
+                "layer": 2
+              }
+            },
+            {
               "b_a1b00025": {
                 "type": "stack_panel",
                 "orientation": "horizontal",
@@ -553,7 +597,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 65
+                                              "layer": 51
                                             }
                                           }
                                         ],
@@ -637,7 +681,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 63
+                                              "layer": 49
                                             }
                                           }
                                         ],
@@ -721,7 +765,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 61
+                                              "layer": 47
                                             }
                                           }
                                         ],
@@ -805,7 +849,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 59
+                                              "layer": 45
                                             }
                                           }
                                         ],
@@ -838,26 +882,22 @@
                         },
                         {
                           "b_a1b1000a": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/move",
+                            "variables": [
                               {
-                                "b_a1b10009": {
-                                  "type": "label",
-                                  "text": ":_input_key.forward::_input_key.left::_input_key.back::_input_key.right:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/move"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/move"
                               }
                             ],
                             "visible": false,
@@ -872,28 +912,13 @@
                         },
                         {
                           "b_a1b1000d": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b1000b": {
-                                  "type": "label",
-                                  "text": "",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/move",
                             "visible": false,
                             "bindings": [
                               {
@@ -901,7 +926,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 19
+                            "layer": 18
                           }
                         }
                       ],
@@ -1000,7 +1025,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 52
+                                              "layer": 40
                                             }
                                           }
                                         ],
@@ -1033,26 +1058,22 @@
                         },
                         {
                           "b_a1b10013": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/jump",
+                            "variables": [
                               {
-                                "b_a1b10012": {
-                                  "type": "label",
-                                  "text": ":_input_key.jump:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/jump"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/jump"
                               }
                             ],
                             "visible": false,
@@ -1067,28 +1088,13 @@
                         },
                         {
                           "b_a1b10014": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b10014e0": {
-                                  "type": "label",
-                                  "text": ":_input_key.jump:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/jump",
                             "visible": false,
                             "bindings": [
                               {
@@ -1096,7 +1102,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 6
                           }
                         }
                       ],
@@ -1113,7 +1119,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 22
+                      "layer": 20
                     }
                   },
                   {
@@ -1144,28 +1150,13 @@
                                   "controls": [
                                     {
                                       "b_a1b10017": {
-                                        "type": "panel",
+                                        "type": "image",
                                         "size": [
-                                          "100%cm",
-                                          14
+                                          8,
+                                          10
                                         ],
-                                        "controls": [
-                                          {
-                                            "b_a1b10016": {
-                                              "type": "label",
-                                              "text": ":_input_key.attack:",
-                                              "size": [
-                                                "default",
-                                                "default"
-                                              ],
-                                              "color": "$v_text",
-                                              "localize": false,
-                                              "anchor_from": "left_middle",
-                                              "anchor_to": "left_middle",
-                                              "layer": 1
-                                            }
-                                          }
-                                        ],
+                                        "keep_ratio": true,
+                                        "texture": "textures/blockparty/inputs/mouse/attack",
                                         "anchor_from": "left_middle",
                                         "anchor_to": "left_middle",
                                         "layer": 1
@@ -1195,26 +1186,22 @@
                         },
                         {
                           "b_a1b1001a": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/attack",
+                            "variables": [
                               {
-                                "b_a1b10019": {
-                                  "type": "label",
-                                  "text": ":_input_key.attack:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/attack"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/attack"
                               }
                             ],
                             "visible": false,
@@ -1224,33 +1211,18 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 5
+                            "layer": 4
                           }
                         },
                         {
                           "b_a1b1001b": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b1001be1": {
-                                  "type": "label",
-                                  "text": ":_input_key.attack:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/attack",
                             "visible": false,
                             "bindings": [
                               {
@@ -1258,7 +1230,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 5
                           }
                         }
                       ],
@@ -1275,7 +1247,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 31
+                      "layer": 27
                     }
                   },
                   {
@@ -1306,28 +1278,13 @@
                                   "controls": [
                                     {
                                       "b_a1b1001e": {
-                                        "type": "panel",
+                                        "type": "image",
                                         "size": [
-                                          "100%cm",
-                                          14
+                                          8,
+                                          10
                                         ],
-                                        "controls": [
-                                          {
-                                            "b_a1b1001d": {
-                                              "type": "label",
-                                              "text": ":_input_key.use:",
-                                              "size": [
-                                                "default",
-                                                "default"
-                                              ],
-                                              "color": "$v_text",
-                                              "localize": false,
-                                              "anchor_from": "left_middle",
-                                              "anchor_to": "left_middle",
-                                              "layer": 1
-                                            }
-                                          }
-                                        ],
+                                        "keep_ratio": true,
+                                        "texture": "textures/blockparty/inputs/mouse/use",
                                         "anchor_from": "left_middle",
                                         "anchor_to": "left_middle",
                                         "layer": 1
@@ -1357,26 +1314,22 @@
                         },
                         {
                           "b_a1b10021": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/use",
+                            "variables": [
                               {
-                                "b_a1b10020": {
-                                  "type": "label",
-                                  "text": ":_input_key.use:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/use"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/use"
                               }
                             ],
                             "visible": false,
@@ -1386,33 +1339,18 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 5
+                            "layer": 4
                           }
                         },
                         {
                           "b_a1b10022": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b10022e2": {
-                                  "type": "label",
-                                  "text": ":_input_key.use:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/use",
                             "visible": false,
                             "bindings": [
                               {
@@ -1420,7 +1358,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 5
                           }
                         }
                       ],
@@ -1437,7 +1375,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 40
+                      "layer": 33
                     }
                   },
                   {
@@ -1519,7 +1457,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 27
+                                              "layer": 23
                                             }
                                           }
                                         ],
@@ -1552,26 +1490,22 @@
                         },
                         {
                           "b_a1b10028": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/sneak",
+                            "variables": [
                               {
-                                "b_a1b10027": {
-                                  "type": "label",
-                                  "text": ":_input_key.sneak:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/sneak"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/sneak"
                               }
                             ],
                             "visible": false,
@@ -1586,28 +1520,13 @@
                         },
                         {
                           "b_a1b10029": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b10029e3": {
-                                  "type": "label",
-                                  "text": ":_input_key.sneak:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/sneak",
                             "visible": false,
                             "bindings": [
                               {
@@ -1615,7 +1534,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 6
                           }
                         }
                       ],
@@ -1632,7 +1551,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 49
+                      "layer": 39
                     }
                   },
                   {
@@ -1714,7 +1633,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 20
+                                              "layer": 18
                                             }
                                           }
                                         ],
@@ -1747,26 +1666,22 @@
                         },
                         {
                           "b_a1b1002f": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/sprint",
+                            "variables": [
                               {
-                                "b_a1b1002e": {
-                                  "type": "label",
-                                  "text": ":_input_key.sprint:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/sprint"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/sprint"
                               }
                             ],
                             "visible": false,
@@ -1781,28 +1696,13 @@
                         },
                         {
                           "b_a1b10030": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b10030e4": {
-                                  "type": "label",
-                                  "text": ":_input_key.sprint:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/sprint",
                             "visible": false,
                             "bindings": [
                               {
@@ -1810,7 +1710,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 6
                           }
                         }
                       ],
@@ -1827,21 +1727,21 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 58
+                      "layer": 46
                     }
                   }
                 ],
-                "layer": 1
+                "layer": 3
               }
             },
             {
-              "b_a1b00024_gap1": {
+              "b_a1b00024_gap2": {
                 "type": "panel",
                 "size": [
                   4,
                   0
                 ],
-                "layer": 68
+                "layer": 56
               }
             },
             {
@@ -1861,13 +1761,13 @@
                   },
                   {
                     "binding_type": "view",
-                    "source_property_name": "((('§r' + #player_name_sidebar) - ('%.18s' * #player_name_sidebar)))",
+                    "source_property_name": "((('§r' + #player_name_sidebar) - ('%.64s' * #player_name_sidebar)))",
                     "target_property_name": "#jui_text"
                   }
                 ],
                 "shadow": true,
                 "localize": false,
-                "layer": 69
+                "layer": 57
               }
             }
           ],
@@ -1958,6 +1858,50 @@
           ],
           "controls": [
             {
+              "b_a1b00034i": {
+                "type": "image",
+                "size": [
+                  10,
+                  10
+                ],
+                "keep_ratio": true,
+                "bindings": [
+                  {
+                    "binding_name": "#player_name_sidebar",
+                    "binding_type": "collection",
+                    "binding_collection_name": "scoreboard_players"
+                  },
+                  {
+                    "binding_type": "view",
+                    "source_property_name": "(((('%.64s' * #player_name_sidebar) - ' ') - (('%.24s' * #player_name_sidebar) - ' ')))",
+                    "target_property_name": "#texture"
+                  },
+                  {
+                    "binding_name": "#player_name_sidebar",
+                    "binding_type": "collection",
+                    "binding_collection_name": "scoreboard_players"
+                  },
+                  {
+                    "binding_type": "view",
+                    "source_property_name": "(not ((#player_name_sidebar - '§m§1') = #player_name_sidebar))",
+                    "target_property_name": "#visible"
+                  }
+                ],
+                "visible": false,
+                "layer": 1
+              }
+            },
+            {
+              "b_a1b00034_gap1": {
+                "type": "panel",
+                "size": [
+                  4,
+                  0
+                ],
+                "layer": 2
+              }
+            },
+            {
               "b_a1b00035": {
                 "type": "stack_panel",
                 "orientation": "horizontal",
@@ -2045,7 +1989,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 65
+                                              "layer": 51
                                             }
                                           }
                                         ],
@@ -2129,7 +2073,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 63
+                                              "layer": 49
                                             }
                                           }
                                         ],
@@ -2213,7 +2157,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 61
+                                              "layer": 47
                                             }
                                           }
                                         ],
@@ -2297,7 +2241,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 59
+                                              "layer": 45
                                             }
                                           }
                                         ],
@@ -2330,26 +2274,22 @@
                         },
                         {
                           "b_a1b2000a": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/move",
+                            "variables": [
                               {
-                                "b_a1b20009": {
-                                  "type": "label",
-                                  "text": ":_input_key.forward::_input_key.left::_input_key.back::_input_key.right:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/move"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/move"
                               }
                             ],
                             "visible": false,
@@ -2364,28 +2304,13 @@
                         },
                         {
                           "b_a1b2000d": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b2000b": {
-                                  "type": "label",
-                                  "text": "",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/move",
                             "visible": false,
                             "bindings": [
                               {
@@ -2393,7 +2318,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 19
+                            "layer": 18
                           }
                         }
                       ],
@@ -2492,7 +2417,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 52
+                                              "layer": 40
                                             }
                                           }
                                         ],
@@ -2525,26 +2450,22 @@
                         },
                         {
                           "b_a1b20013": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/jump",
+                            "variables": [
                               {
-                                "b_a1b20012": {
-                                  "type": "label",
-                                  "text": ":_input_key.jump:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/jump"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/jump"
                               }
                             ],
                             "visible": false,
@@ -2559,28 +2480,13 @@
                         },
                         {
                           "b_a1b20014": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b20014e5": {
-                                  "type": "label",
-                                  "text": ":_input_key.jump:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/jump",
                             "visible": false,
                             "bindings": [
                               {
@@ -2588,7 +2494,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 6
                           }
                         }
                       ],
@@ -2605,7 +2511,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 22
+                      "layer": 20
                     }
                   },
                   {
@@ -2636,28 +2542,13 @@
                                   "controls": [
                                     {
                                       "b_a1b20017": {
-                                        "type": "panel",
+                                        "type": "image",
                                         "size": [
-                                          "100%cm",
-                                          14
+                                          8,
+                                          10
                                         ],
-                                        "controls": [
-                                          {
-                                            "b_a1b20016": {
-                                              "type": "label",
-                                              "text": ":_input_key.attack:",
-                                              "size": [
-                                                "default",
-                                                "default"
-                                              ],
-                                              "color": "$v_text",
-                                              "localize": false,
-                                              "anchor_from": "left_middle",
-                                              "anchor_to": "left_middle",
-                                              "layer": 1
-                                            }
-                                          }
-                                        ],
+                                        "keep_ratio": true,
+                                        "texture": "textures/blockparty/inputs/mouse/attack",
                                         "anchor_from": "left_middle",
                                         "anchor_to": "left_middle",
                                         "layer": 1
@@ -2687,26 +2578,22 @@
                         },
                         {
                           "b_a1b2001a": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/attack",
+                            "variables": [
                               {
-                                "b_a1b20019": {
-                                  "type": "label",
-                                  "text": ":_input_key.attack:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/attack"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/attack"
                               }
                             ],
                             "visible": false,
@@ -2716,33 +2603,18 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 5
+                            "layer": 4
                           }
                         },
                         {
                           "b_a1b2001b": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b2001be6": {
-                                  "type": "label",
-                                  "text": ":_input_key.attack:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/attack",
                             "visible": false,
                             "bindings": [
                               {
@@ -2750,7 +2622,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 5
                           }
                         }
                       ],
@@ -2767,7 +2639,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 31
+                      "layer": 27
                     }
                   },
                   {
@@ -2798,28 +2670,13 @@
                                   "controls": [
                                     {
                                       "b_a1b2001e": {
-                                        "type": "panel",
+                                        "type": "image",
                                         "size": [
-                                          "100%cm",
-                                          14
+                                          8,
+                                          10
                                         ],
-                                        "controls": [
-                                          {
-                                            "b_a1b2001d": {
-                                              "type": "label",
-                                              "text": ":_input_key.use:",
-                                              "size": [
-                                                "default",
-                                                "default"
-                                              ],
-                                              "color": "$v_text",
-                                              "localize": false,
-                                              "anchor_from": "left_middle",
-                                              "anchor_to": "left_middle",
-                                              "layer": 1
-                                            }
-                                          }
-                                        ],
+                                        "keep_ratio": true,
+                                        "texture": "textures/blockparty/inputs/mouse/use",
                                         "anchor_from": "left_middle",
                                         "anchor_to": "left_middle",
                                         "layer": 1
@@ -2849,26 +2706,22 @@
                         },
                         {
                           "b_a1b20021": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/use",
+                            "variables": [
                               {
-                                "b_a1b20020": {
-                                  "type": "label",
-                                  "text": ":_input_key.use:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/use"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/use"
                               }
                             ],
                             "visible": false,
@@ -2878,33 +2731,18 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 5
+                            "layer": 4
                           }
                         },
                         {
                           "b_a1b20022": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b20022e7": {
-                                  "type": "label",
-                                  "text": ":_input_key.use:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/use",
                             "visible": false,
                             "bindings": [
                               {
@@ -2912,7 +2750,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 5
                           }
                         }
                       ],
@@ -2929,7 +2767,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 40
+                      "layer": 33
                     }
                   },
                   {
@@ -3011,7 +2849,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 27
+                                              "layer": 23
                                             }
                                           }
                                         ],
@@ -3044,26 +2882,22 @@
                         },
                         {
                           "b_a1b20028": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/sneak",
+                            "variables": [
                               {
-                                "b_a1b20027": {
-                                  "type": "label",
-                                  "text": ":_input_key.sneak:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/sneak"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/sneak"
                               }
                             ],
                             "visible": false,
@@ -3078,28 +2912,13 @@
                         },
                         {
                           "b_a1b20029": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b20029e8": {
-                                  "type": "label",
-                                  "text": ":_input_key.sneak:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/sneak",
                             "visible": false,
                             "bindings": [
                               {
@@ -3107,7 +2926,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 6
                           }
                         }
                       ],
@@ -3124,7 +2943,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 49
+                      "layer": 39
                     }
                   },
                   {
@@ -3206,7 +3025,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 20
+                                              "layer": 18
                                             }
                                           }
                                         ],
@@ -3239,26 +3058,22 @@
                         },
                         {
                           "b_a1b2002f": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/sprint",
+                            "variables": [
                               {
-                                "b_a1b2002e": {
-                                  "type": "label",
-                                  "text": ":_input_key.sprint:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/sprint"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/sprint"
                               }
                             ],
                             "visible": false,
@@ -3273,28 +3088,13 @@
                         },
                         {
                           "b_a1b20030": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              14
+                              10,
+                              10
                             ],
-                            "controls": [
-                              {
-                                "b_a1b20030e9": {
-                                  "type": "label",
-                                  "text": ":_input_key.sprint:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/sprint",
                             "visible": false,
                             "bindings": [
                               {
@@ -3302,7 +3102,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 7
+                            "layer": 6
                           }
                         }
                       ],
@@ -3319,21 +3119,21 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 58
+                      "layer": 46
                     }
                   }
                 ],
-                "layer": 1
+                "layer": 3
               }
             },
             {
-              "b_a1b00034_gap1": {
+              "b_a1b00034_gap2": {
                 "type": "panel",
                 "size": [
                   4,
                   0
                 ],
-                "layer": 68
+                "layer": 56
               }
             },
             {
@@ -3353,13 +3153,13 @@
                   },
                   {
                     "binding_type": "view",
-                    "source_property_name": "((('§r' + #player_name_sidebar) - ('%.18s' * #player_name_sidebar)))",
+                    "source_property_name": "((('§r' + #player_name_sidebar) - ('%.64s' * #player_name_sidebar)))",
                     "target_property_name": "#jui_text"
                   }
                 ],
                 "shadow": true,
                 "localize": false,
-                "layer": 69
+                "layer": 57
               }
             }
           ],
@@ -3525,7 +3325,7 @@
                                     3,
                                     0
                                   ],
-                                  "layer": 12
+                                  "layer": 10
                                 }
                               }
                             ],
@@ -3534,26 +3334,22 @@
                         },
                         {
                           "b_a1b30001": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              11
+                              8,
+                              8
                             ],
-                            "controls": [
+                            "keep_ratio": true,
+                            "texture": "$jui_brand_texture",
+                            "$jui_brand_texture|default": "textures/blockparty/inputs/xbox/jump",
+                            "variables": [
                               {
-                                "b_a1b00043": {
-                                  "type": "label",
-                                  "text": ":_input_key.jump:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
+                                "requires": "$is_ps4",
+                                "$jui_brand_texture": "textures/blockparty/inputs/playstation/jump"
+                              },
+                              {
+                                "requires": "$nx_os",
+                                "$jui_brand_texture": "textures/blockparty/inputs/switch/jump"
                               }
                             ],
                             "visible": false,
@@ -3568,28 +3364,13 @@
                         },
                         {
                           "b_a1b00044": {
-                            "type": "panel",
+                            "type": "image",
                             "size": [
-                              "100%cm",
-                              11
+                              8,
+                              8
                             ],
-                            "controls": [
-                              {
-                                "b_a1b00044ea": {
-                                  "type": "label",
-                                  "text": ":_input_key.jump:",
-                                  "size": [
-                                    "default",
-                                    "default"
-                                  ],
-                                  "color": "$v_text",
-                                  "localize": false,
-                                  "anchor_from": "left_middle",
-                                  "anchor_to": "left_middle",
-                                  "layer": 1
-                                }
-                              }
-                            ],
+                            "keep_ratio": true,
+                            "texture": "textures/blockparty/inputs/touch/jump",
                             "visible": false,
                             "bindings": [
                               {
@@ -3597,7 +3378,7 @@
                                 "binding_name_override": "#visible"
                               }
                             ],
-                            "layer": 5
+                            "layer": 4
                           }
                         }
                       ],
@@ -3617,7 +3398,7 @@
                   3,
                   0
                 ],
-                "layer": 12
+                "layer": 10
               }
             },
             {
@@ -3645,7 +3426,7 @@
                     }
                   }
                 ],
-                "layer": 13
+                "layer": 11
               }
             },
             {
@@ -3655,7 +3436,7 @@
                   3,
                   0
                 ],
-                "layer": 15
+                "layer": 13
               }
             },
             {
@@ -3695,7 +3476,7 @@
                     }
                   }
                 ],
-                "layer": 16
+                "layer": 14
               }
             }
           ],

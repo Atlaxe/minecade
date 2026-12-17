@@ -30,11 +30,6 @@ export const SPLEEF: MinigameDef = {
   tutorial: [
     {
       objective: "Break the snow under the others, or knock them into a hole: every block you break gives you a snowball. A fall is out. The last team standing wins.",
-      controls: [
-        { input: "attack", what: "Break the snow" },
-        { input: "use", what: "Throw a snowball" },
-        { input: "move", what: "Keep off the holes" },
-      ],
     },
   ],
   ...onPlan("spleef"),

@@ -76,18 +76,13 @@ export const BOSS_FIGHT: MinigameDef = {
     {
       objective: "You're the Wither: jump to rise, fire skulls and take the trio down before time. The wither rose fires a black skull that withers, the TNT a blue one that blasts. As your health falls you lose your blue skulls, then your black ones, then flight.",
       controls: [
-        { input: "use", what: "Fire a skull" },
+        { input: "use", item: "textures/blocks/flower_wither_rose", what: "Fire a black skull that withers" },
+        { input: "use", item: "textures/blocks/tnt_side", what: "Fire a blue skull that blasts" },
         { input: "jump", what: "Rise" },
-        { input: "attack", what: "Hit" },
       ],
     },
     {
       objective: "Bring the Wither's health to nothing before time: its health shows top right. You have a few lives each.",
-      controls: [
-        { input: "attack", what: "Hit" },
-        { input: "use", what: "Shoot" },
-        { input: "move", what: "Dodge the skulls" },
-      ],
     },
   ],
   ...onPlan("bossfight"),

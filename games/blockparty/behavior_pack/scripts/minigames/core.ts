@@ -25,17 +25,9 @@ export const CORE: MinigameDef = {
   tutorial: [
     {
       objective: "You are big and strong. Break the Core: hit it until it gives. The three small defenders keep coming back, so fight them off when they close in.",
-      controls: [
-        { input: "attack", what: "Hit the core and the defenders" },
-        { input: "move", what: "Get to the core" },
-      ],
     },
     {
       objective: "You are small, the raider is big. Fight the raider off the Core. You come back a moment after going down. Take the raider down, or hold out till time.",
-      controls: [
-        { input: "attack", what: "Hit the raider" },
-        { input: "move", what: "Chase the raider" },
-      ],
     },
   ],
   ...onPlan("core"),

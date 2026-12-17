@@ -84,8 +84,7 @@ export const HOOK_MOB: MinigameDef = {
     {
       objective: "Cast your rod at a mob, then reel it in: it flies into your pit to score. A creeper flies into the pit nearest you, so reel one in beside someone else's pit to cost them.",
       controls: [
-        { input: "use", what: "Cast, then reel in" },
-        { input: "move", what: "Get a mob in reach" },
+        { input: "use", item: "textures/items/fishing_rod_uncast", what: "Cast, then reel in" },
       ],
     },
   ],

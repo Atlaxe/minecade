@@ -60,11 +60,6 @@ export const PARKOUR: MinigameDef = {
   tutorial: [
     {
       objective: "You and your teammate are chained by an elastic rope: go too far ahead and it pulls you back, and if you fall you hang from it while your teammate holds on. Land only on ice, ladders, slime and pale moss: anything else, or both of you falling, sends you both back to the start. Both in the igloo wins.",
-      controls: [
-        { input: "move", what: "Cross together, not too far apart" },
-        { input: "jump", what: "Jump the gaps" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("parkour"),

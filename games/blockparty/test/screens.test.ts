@@ -4,7 +4,7 @@ import { GAME_SIDEBAR_MARK } from "@minecade/minigame-core";
 import { boxRows, boxTitle } from "../behavior_pack/scripts/dialogue-codes.ts";
 import { DICE } from "../behavior_pack/scripts/dice.ts";
 import { ITEMS, holdings } from "../behavior_pack/scripts/dice-items.ts";
-import { ANNOUNCE_HEAD, ANNOUNCE_WHEEL, CARD, EMPTY_ICON, MAX_CONTROLS, MENU, PANEL, PANEL_TEXT, RESULT, ROUND, ROUND_COLORS, SCREEN_LAYOUTS, SCREEN_WORDS, STANDINGS_WORD, TUTORIAL_CONTROL, TUTORIAL_INPUTS, TUTORIAL_READY, announceRows, bytes, cardRows, codesOf, fieldsOf, initialOf, menuRow, panelRows, placeText, resultRows, roundRow, roundText, tutorialRows, wordsOf } from "../behavior_pack/scripts/screen-codes.ts";
+import { ANNOUNCE_HEAD, ANNOUNCE_WHEEL, CARD, EMPTY_ICON, MAX_CONTROLS, MENU, PANEL, PANEL_TEXT, RESULT, ROUND, ROUND_COLORS, SCREEN_LAYOUTS, SCREEN_WORDS, STANDINGS_WORD, ITEM_PATH_BYTES, TUTORIAL_CONTROL, TUTORIAL_INPUTS, TUTORIAL_READY, announceRows, bytes, cardRows, codesOf, fieldsOf, initialOf, menuRow, panelRows, placeText, resultRows, roundRow, roundText, tutorialRows, wordsOf } from "../behavior_pack/scripts/screen-codes.ts";
 import { MAX_ROWS, compose } from "../behavior_pack/scripts/sidebar-rows.ts";
 import { READY_CODE, SIDE_TWO_CODE, STANDINGS_CODE } from "../behavior_pack/scripts/bar-codes.ts";
 import { standingRows } from "../behavior_pack/scripts/results.ts";
@@ -169,17 +169,21 @@ describe("Block Party's screen rows", () => {
       name: "Hunter",
       sides: [
         { objective: "Catch them.", controls: [{ input: "attack", what: "Catch a runner" }] },
-        { objective: "Get home.", controls: [{ input: "move", what: "Run" }, { input: "jump", what: "Hop" }] },
+        { objective: "Get home.", controls: [{ input: "use", item: "textures/items/feather", what: "Leap" }, { input: "jump", what: "Hop" }] },
       ],
       ready: 1,
       total: 4,
     });
-    // Each control names its input by its place in TUTORIAL_INPUTS (§i§2 attack, §i§0 move, §i§1 jump).
-    expect(rows).toEqual(["§k§tHunter", "§k§oCatch them.", "§k§x§x§0§i§2Catch a runner", "§k§pGet home.", "§k§q§x§0§i§0Run", "§k§q§x§1§i§1Hop", "§k§r1/4"]);
+    // Each control names its input by its place in TUTORIAL_INPUTS (§i§2 attack, §i§3 use, §i§1 jump),
+    // then §m§1 and the item's picture when it has one.
+    const blank = " ".repeat(ITEM_PATH_BYTES);
+    expect(rows).toEqual(["§k§tHunter", "§k§oCatch them.", `§k§x§x§0§i§2§m§0${blank}Catch a runner`, "§k§pGet home.", `§k§q§x§0§i§3§m§1${"textures/items/feather".padEnd(ITEM_PATH_BYTES)}Leap`, `§k§q§x§1§i§1§m§0${blank}Hop`, "§k§r1/4"]);
     expect(wordsOf(TUTORIAL_CONTROL).input).toBe("i");
+    expect(wordsOf(TUTORIAL_CONTROL).hasItem).toBe("m1");
     expect(TUTORIAL_INPUTS.map((_, i) => `i${i}`).filter((word) => rows[2].includes(codesOf(word)))).toEqual(["i2"]);
     const control = fieldsOf(TUTORIAL_CONTROL);
     expect(Buffer.from(rows[2], "utf8").subarray(control.what.from).toString("utf8")).toBe("Catch a runner");
+    expect(cut(rows[4], control.item).trim()).toBe("textures/items/feather");
     expect(cut(rows[6], fieldsOf(TUTORIAL_READY).votes)).toBe("1/4");
     // At most MAX_CONTROLS controls a side, and no more than everyone ready.
     const many = tutorialRows({ name: "X", sides: [{ objective: "Go.", controls: Array.from({ length: 5 }, () => ({ input: "move" as const, what: "w" })) }], ready: 5, total: 4 });
@@ -316,16 +320,22 @@ describe("Block Party's screens' JSON UI (the workshop builder's components, ins
       expect(tutorial.split(shows).length - 1, TUTORIAL_INPUTS[i]).toBe(2);
     }
     for (const key of ["W", "A", "S", "D", "Space", "Shift", "Ctrl"]) expect(tutorial).toContain(`"text": "${key}"`);
-    // Clicks, controllers and touch are Bedrock input keys, drawn as the player's own device's emoji
-    // (the user, 2026-12-17); touch move is the joystick emoji, U+E016.
-    for (const key of ["forward", "left", "back", "right", "jump", "attack", "use", "sneak", "sprint"]) expect(tutorial).toContain(`:_input_key.${key}:`);
-    expect(tutorial.split("").length - 1).toBe(2);
-    for (const button of ["joystick_frame", "jump", "attack", "interact", "sneak", "sprint"]) expect(tutorial).not.toContain(`"texture": "textures/ui/${button}"`);
-    expect(tutorial).not.toContain("#controller_");
+    // Clicks, controllers and touch are the game's input emoji as pictures from the private icons
+    // pack (the user, 2026-12-17: input keys showed as plain text); a controller's per console maker.
+    const inputs = "textures/blockparty/inputs";
+    for (const input of TUTORIAL_INPUTS) {
+      expect(tutorial).toContain(`"texture": "${inputs}/touch/${input}"`);
+      for (const brand of ["xbox", "playstation", "switch"]) expect(tutorial).toContain(`${inputs}/${brand}/${input}"`);
+    }
+    for (const click of ["attack", "use"]) expect(tutorial.split(`"texture": "${inputs}/mouse/${click}"`).length - 1).toBe(2);
+    expect(tutorial).toContain('"requires": "$is_ps4"');
+    expect(tutorial).not.toContain(":_input_key.");
     // The Ready strip asks for the jump, a minigame's Ready (25d4d93): Space beside each side's jump
-    // input (three), and an input key jump for controller and touch on each side's jump and the strip.
+    // input (three), and the touch jump on each side's jump and the strip.
     expect(tutorial.split('"text": "Space"').length - 1).toBe(3);
-    expect(tutorial.split('"text": ":_input_key.jump:"').length - 1).toBe(6);
+    expect(tutorial.split(`"texture": "${inputs}/touch/jump"`).length - 1).toBe(3);
+    // A control's item picture shows from its row while it has one.
+    expect(tutorial).toContain(`(not ((#player_name_sidebar - '${codesOf("m1")}') = #player_name_sidebar))`);
   });
 
   it("shows a player their own results screen for the standings word while their line has the standings code, and hides their cards", () => {

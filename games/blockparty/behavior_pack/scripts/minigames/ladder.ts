@@ -22,11 +22,6 @@ export const LADDER: MinigameDef = {
   tutorial: [
     {
       objective: "Climb the ladders to the top. Hit the others to knock them off. First to the top wins.",
-      controls: [
-        { input: "move", what: "Climb" },
-        { input: "jump", what: "Climb on" },
-        { input: "attack", what: "Knock them off" },
-      ],
     },
   ],
   ...onPlan("ladder"),

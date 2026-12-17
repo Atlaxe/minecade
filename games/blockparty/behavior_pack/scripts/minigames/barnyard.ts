@@ -49,12 +49,10 @@ export const BARNYARD: MinigameDef = {
       objective: "Some of the animals are players in disguise. Hit the ones you think they are: each hit uses a guess. Find them all to win.",
       controls: [
         { input: "attack", what: "Hit the animal you think is a player" },
-        { input: "move", what: "Look over the herd" },
       ],
     },
     {
       objective: "You're disguised as a farm animal. Wander, stop, wander: act like one so the farmer can't tell. Still hidden at time, you win.",
-      controls: [{ input: "move", what: "Act like an animal" }],
     },
   ],
   ...onPlan("barnyard"),

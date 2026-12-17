@@ -488,7 +488,6 @@ export const COOK: MinigameDef = {
       controls: [
         { input: "use", what: "Harvest, search cabinets, use the kitchen" },
         { input: "attack", what: "Punch animals and crops, cut with the sword" },
-        { input: "move", what: "Work the farm and the kitchen" },
       ],
     },
   ],

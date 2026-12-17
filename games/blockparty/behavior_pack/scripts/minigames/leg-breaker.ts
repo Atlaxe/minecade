@@ -95,8 +95,6 @@ export const LEG_BREAKER: MinigameDef = {
     {
       objective: "Drop down the shaft through the holes in each layer. Slime bounces, cobweb catches, hay softens a fall, magma burns. Falls hurt: first to the bottom wins.",
       controls: [
-        { input: "move", what: "Find the holes" },
-        { input: "jump", what: "Hop over a gap" },
         { input: "sneak", what: "Stand on magma without burning" },
       ],
     },

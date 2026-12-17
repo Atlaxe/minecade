@@ -42,10 +42,6 @@ export const ANVIL_RAIN: MinigameDef = {
   tutorial: [
     {
       objective: "Anvils fall where the shadows show, faster as time goes. Rings of floor turn red from the edge in: anvils find anyone standing on red. Don't be under one when it lands.",
-      controls: [
-        { input: "move", what: "Dodge the shadows" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("anvilrain"),

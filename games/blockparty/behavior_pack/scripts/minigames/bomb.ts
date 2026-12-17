@@ -80,16 +80,11 @@ export const BOMB_DISPOSAL: MinigameDef = {
       objective: "You are fast. Plant your 2 starting bombs at the bomb sites while the squad waits: jump at a site. Then keep up to 3 bombs down: a new one is ready after a cooldown, and sooner after they defuse one. Fight the squad off the bombs, with your sword and your bow.",
       controls: [
         { input: "jump", what: "Plant a bomb at a free site" },
-        { input: "attack", what: "Fight the squad" },
-        { input: "use", what: "Shoot (an arrow every 5 seconds)" },
+        { input: "use", item: "textures/items/bow_standby", what: "Shoot (an arrow every 5 seconds)" },
       ],
     },
     {
       objective: "Find the bombs by their ticking and stand at each to defuse it, faster with two of you. The Bomber keeps making new ones, so defuse enough of them before time runs out. Fight the Bomber off together.",
-      controls: [
-        { input: "move", what: "Find the bombs, stand at one to defuse it" },
-        { input: "attack", what: "Fight the Bomber" },
-      ],
     },
   ],
   ...onPlan("bomb"),

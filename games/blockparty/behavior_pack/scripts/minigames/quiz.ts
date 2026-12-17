@@ -40,7 +40,6 @@ export const QUIZ: MinigameDef = {
   tutorial: [
     {
       objective: "A question comes with 4 answers, one over each pad (red X, blue +, yellow O, green []). When time is up, the pad you stand on is your answer. Wrong is out.",
-      controls: [{ input: "move", what: "Stand on your answer" }],
     },
   ],
   ...onPlan("quiz"),

@@ -28,9 +28,7 @@ export const HOT_TNT: MinigameDef = {
     {
       objective: "Someone holds a lit TNT: hit a player to pass it on (not straight back). When it blows the holder is out and those near get hurt. With two left, more health wins.",
       controls: [
-        { input: "attack", what: "Pass the TNT with a hit" },
-        { input: "move", what: "Keep away from the holder" },
-        { input: "sprint", what: "Run" },
+        { input: "attack", item: "textures/blocks/tnt_side", what: "Pass the TNT with a hit" },
       ],
     },
   ],

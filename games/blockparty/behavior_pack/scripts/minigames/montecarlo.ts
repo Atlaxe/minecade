@@ -183,10 +183,6 @@ export const MONTECARLO: MinigameDef = {
   tutorial: [
     {
       objective: "Each hallway ends in doors: one leads on, the others hide a creeper or a skeleton that sends you back to the hallway's start. Remember which you tried. Fastest through wins.",
-      controls: [
-        { input: "use", what: "Open a door" },
-        { input: "move", what: "Go through" },
-      ],
     },
   ],
   ...PLAN,

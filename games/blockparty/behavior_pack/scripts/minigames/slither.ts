@@ -40,10 +40,6 @@ export const SLITHER: MinigameDef = {
   tutorial: [
     {
       objective: "Walk to grow your color: a block takes it when it's next to one already yours. Nobody paints over anyone, so cut the others off. Most floor wins.",
-      controls: [
-        { input: "move", what: "Grow your color from its edge" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("slither"),

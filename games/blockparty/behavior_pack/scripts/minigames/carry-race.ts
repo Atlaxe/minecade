@@ -77,7 +77,6 @@ export const CARRY_RACE: MinigameDef = {
     {
       objective: "Walker: you are blind, so carry your rider through the maze by what they say. Rider: you see the whole maze, call the way. First team out wins.",
       controls: [
-        { input: "move", what: "Walker: walk where your rider says" },
         { input: "use", what: "Rider: call a way to your walker" },
       ],
     },

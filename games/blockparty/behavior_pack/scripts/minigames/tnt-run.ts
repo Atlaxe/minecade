@@ -45,11 +45,6 @@ export const TNT_RUN: MinigameDef = {
   tutorial: [
     {
       objective: "Every TNT block you step on lights up and vanishes a moment later. Keep moving: fall through the last floor and you're out. Last one standing wins.",
-      controls: [
-        { input: "move", what: "Keep moving" },
-        { input: "jump", what: "Hop the gaps" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("tntrun"),

@@ -36,10 +36,6 @@ export const MOB_FREEZE: MinigameDef = {
   tutorial: [
     {
       objective: "Creep toward the Warden while it looks away. When it starts turning round (you hear it charge), stop: anyone it sees moving goes back to the start. First over the Finish wins.",
-      controls: [
-        { input: "move", what: "Creep toward the mob while it looks away" },
-        { input: "sprint", what: "Go faster" },
-      ],
     },
   ],
   ...onPlan("mobfreeze"),

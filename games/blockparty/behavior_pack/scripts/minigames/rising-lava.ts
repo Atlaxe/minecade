@@ -24,11 +24,6 @@ export const RISING_LAVA: MinigameDef = {
   tutorial: [
     {
       objective: "The lava rises a layer at a time, faster as it goes. Climb the platforms to stay above it. Last one in wins.",
-      controls: [
-        { input: "move", what: "Climb" },
-        { input: "jump", what: "Up a step" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("risinglava"),

@@ -53,11 +53,6 @@ export const WOOL_GAME: MinigameDef = {
   tutorial: [
     {
       objective: "Walk into the other team's wool to take it, and bring it to your own base. Fight with your sword: anyone who goes down drops the wool and comes back at their base.",
-      controls: [
-        { input: "move", what: "Take the wool home" },
-        { input: "attack", what: "Fight" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("wool"),

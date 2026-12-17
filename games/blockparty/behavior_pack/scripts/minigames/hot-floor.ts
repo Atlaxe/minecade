@@ -85,10 +85,6 @@ export const HOT_FLOOR: MinigameDef = {
   tutorial: [
     {
       objective: "A color is called. Get onto it before the rest of the floor drops away. Last one standing wins.",
-      controls: [
-        { input: "move", what: "Get to the color" },
-        { input: "jump", what: "Hop across a gap" },
-      ],
     },
   ],
   size: [EDGE * 2 + TEST_TILES * TILE, FLOOR_Y + 6, EDGE * 2 + TEST_TILES * TILE],

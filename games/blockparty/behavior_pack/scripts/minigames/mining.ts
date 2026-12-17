@@ -45,10 +45,6 @@ export const MINING: MinigameDef = {
   tutorial: [
     {
       objective: "Dig into your cube of stone and break the ores for points: coal 1, iron 2, gold 3, diamond 5, emerald 8. Most points wins.",
-      controls: [
-        { input: "attack", what: "Mine" },
-        { input: "move", what: "Get in close" },
-      ],
     },
   ],
   ...onPlan("mining"),

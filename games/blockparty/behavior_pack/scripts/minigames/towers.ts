@@ -65,11 +65,6 @@ export const TOWERS: MinigameDef = {
   tutorial: [
     {
       objective: "Everyone gets a random item every few seconds. Build, bridge over and fight: a fall or no hearts is out. Last one standing wins.",
-      controls: [
-        { input: "use", what: "Place, eat, throw" },
-        { input: "attack", what: "Fight, break" },
-        { input: "move", what: "Bridge across" },
-      ],
     },
   ],
   ...onPlan("towers"),

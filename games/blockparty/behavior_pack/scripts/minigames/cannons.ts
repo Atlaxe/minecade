@@ -93,8 +93,8 @@ export const CANNONS: MinigameDef = {
     {
       objective: "Pick up one TNT at your Ammo and right click a cannon with it to load it. It holds 3, and teammates can load it while you sit in it. Right click it to climb in, aim by looking, and fire with the flint and steel. Fire an empty cannon to climb out. The team that breaks the most of the other ship wins. Water is out.",
       controls: [
-        { input: "use", what: "Load, climb in" },
-        { input: "use", what: "Fire (flint and steel)" },
+        { input: "use", item: "textures/blocks/tnt_side", what: "Load, climb in" },
+        { input: "use", item: "textures/items/flint_and_steel", what: "Fire" },
       ],
     },
   ],

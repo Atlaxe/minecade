@@ -50,11 +50,6 @@ export const KIT_BRAWL: MinigameDef = {
   tutorial: [
     {
       objective: "Everyone gets the same kit. Fight for real: lose all your hearts and you're out. Last one in wins.",
-      controls: [
-        { input: "attack", what: "Hit" },
-        { input: "move", what: "Close in, or back off" },
-        { input: "use", what: "Shoot a bow, eat food" },
-      ],
     },
   ],
   ...onPlan("kitbrawl"),

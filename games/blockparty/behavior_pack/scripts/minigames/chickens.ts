@@ -22,9 +22,7 @@ export const CHICKENS: MinigameDef = {
     {
       objective: "Chickens run loose in the pen. Hit one to catch it for a point. Most points wins.",
       controls: [
-        { input: "move", what: "Chase the chickens" },
         { input: "attack", what: "Catch a chicken" },
-        { input: "sprint", what: "Run" },
       ],
     },
   ],

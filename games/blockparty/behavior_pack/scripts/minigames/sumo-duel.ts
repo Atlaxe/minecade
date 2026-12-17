@@ -50,11 +50,6 @@ export const SUMO_DUEL: MinigameDef = {
   tutorial: [
     {
       objective: "Knock everyone else off the platform. Last one on wins.",
-      controls: [
-        { input: "move", what: "Close in" },
-        { input: "attack", what: "Push" },
-        { input: "jump", what: "Dodge" },
-      ],
     },
   ],
   ...onPlan("sumoduel"),

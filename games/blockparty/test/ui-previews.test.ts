@@ -17,7 +17,7 @@ import { ITEMS } from "../behavior_pack/scripts/dice-items.ts";
 import { resultFrames } from "../behavior_pack/scripts/results.ts";
 import { SCREEN_WORDS, announceRows, cardRows, codesOf, menuRow, panelRows, resultRows, tutorialRows, type AnnounceScreen, type CardSeat, type MenuState, type PanelShow, type TutorialScreen } from "../behavior_pack/scripts/screen-codes.ts";
 import { READY_CODE, SIDE_TWO_CODE, starsCode } from "../behavior_pack/scripts/bar-codes.ts";
-import { HOT_FLOOR } from "../behavior_pack/scripts/minigames/hot-floor.ts";
+import { BOSS_FIGHT } from "../behavior_pack/scripts/minigames/boss-fight.ts";
 import { HUNTER } from "../behavior_pack/scripts/minigames/hunter.ts";
 import { compose, type PartId, type SidebarPart } from "../behavior_pack/scripts/sidebar-rows.ts";
 
@@ -150,7 +150,7 @@ const PREVIEWS = {
     }),
     screens("Minigame: the announcement", "Minigame! over the full star field (the frames step in game, not here), the format under it, the wheel's light on its way down.", { cards: cards(), announce: announce({ format: "Free for all", wheel: { names: WHEEL, at: 2, landed: false } }) }, starsCode(8)),
     screens("Minigame: the wheel lands", "The wheel has landed on the pick.", { cards: cards(), announce: announce({ format: "Free for all", wheel: { names: WHEEL, at: 0, landed: true } }) }, starsCode(8)),
-    screens("Minigame: the tutorial", "Over the rules camera: the minigame's name, what to do and its controls on the left, the Ready strip bottom right (one of four ready).", { cards: cards(), tutorial: tutorial({ name: HOT_FLOOR.name, sides: HOT_FLOOR.tutorial ?? [], ready: 1, total: 4 }) }),
+    screens("Minigame: the tutorial", "Over the rules camera: the minigame's name, what to do and its controls on the left, the Ready strip bottom right (one of four ready).", { cards: cards(), tutorial: tutorial({ name: BOSS_FIGHT.name, sides: BOSS_FIGHT.tutorial ?? [], ready: 1, total: 4 }) }),
     screens("Minigame: a 1v3's runner, ready", "Hunter's tutorial as a runner sees it (the second side's objective and controls) once they've jumped: Ready!", { cards: cards(), tutorial: tutorial({ name: HUNTER.name, sides: HUNTER.tutorial ?? [], ready: 3, total: 4 }) }, SIDE_TWO_CODE + READY_CODE),
   ],
 };

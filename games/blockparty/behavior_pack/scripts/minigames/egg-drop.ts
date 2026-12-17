@@ -26,11 +26,6 @@ export const EGG_DROP: MinigameDef = {
   tutorial: [
     {
       objective: "Eggs drift down where the shadows show. Catch them by walking into them before they land: a smoking egg counts 2, a burning one 3. Most points wins.",
-      controls: [
-        { input: "move", what: "Get under the eggs" },
-        { input: "jump", what: "Catch the high ones" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("eggdrop"),

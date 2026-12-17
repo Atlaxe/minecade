@@ -151,7 +151,6 @@ export const SIMON: MinigameDef = {
       objective: "Do what a command says only when it starts with \"Simon says\": hit a color, stand on a color, jump, sneak, spin around, look up or down. Without \"Simon says\", don't do it. A wrong move costs one of your 3 lives.",
       controls: [
         { input: "attack", what: "Hit the color it calls" },
-      { input: "move", what: "Stand on the color it calls" },
         { input: "jump", what: "Jump when Simon says" },
         { input: "sneak", what: "Sneak when Simon says" },
       ],

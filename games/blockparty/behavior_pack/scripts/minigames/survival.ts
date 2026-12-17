@@ -57,11 +57,6 @@ export const SURVIVAL: MinigameDef = {
   tutorial: [
     {
       objective: "Grab gear from the chests, then fight: nobody can be hurt for the first moments. Later the border closes in, and outside it hurts. Last one standing wins.",
-      controls: [
-        { input: "use", what: "Open chests" },
-        { input: "attack", what: "Fight" },
-        { input: "move", what: "Stay inside the border" },
-      ],
     },
   ],
   ...onPlan("survival"),

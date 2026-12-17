@@ -78,16 +78,11 @@ export const LABYRINTH: MinigameDef = {
     {
       objective: "You see the maze from high over your head. Catch the runners with a hit: catch them all, or keep one inside till time, and you win. The purple pads take you from one end to the other.",
       controls: [
-        { input: "move", what: "Chase them; you see over the walls" },
         { input: "attack", what: "Catch" },
       ],
     },
     {
       objective: "Find the way out of the maze before time; the hunter sees over the walls. The exit is the gold corner. Purple pads carry you across the maze. Once everyone not caught is out, you win.",
-      controls: [
-        { input: "move", what: "Find the exit" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("labyrinth"),

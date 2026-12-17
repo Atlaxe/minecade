@@ -38,11 +38,6 @@ export const CACTUS: MinigameDef = {
   tutorial: [
     {
       objective: "Slap the others into the cactus ringing the platform. Touch a cactus yourself and you're out. Last one in wins.",
-      controls: [
-        { input: "attack", what: "Slap" },
-        { input: "move", what: "Keep off the cactus" },
-        { input: "jump", what: "Dodge" },
-      ],
     },
   ],
   ...onPlan("cactus"),

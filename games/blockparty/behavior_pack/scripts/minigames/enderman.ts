@@ -54,7 +54,6 @@ export const ENDERMAN: MinigameDef = {
   tutorial: [
     {
       objective: "Stare at the Enderman to score points, and look away before it snaps: anyone looking then is out. Watch for its particles.",
-      controls: [{ input: "move", what: "You only turn: look away with the mouse or stick" }],
     },
   ],
   ...onPlan("enderman"),

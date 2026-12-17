@@ -95,11 +95,6 @@ export const MINECARTS: MinigameDef = {
   tutorial: [
     {
       objective: "Get across to the Finish. A cart that hits you, or the water, sends you back to the start. Ride the logs across the water. First over wins.",
-      controls: [
-        { input: "move", what: "Cross the lanes" },
-        { input: "jump", what: "Hop onto the logs" },
-        { input: "sprint", what: "Run" },
-      ],
     },
   ],
   ...onPlan("minecarts"),

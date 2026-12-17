@@ -44,10 +44,6 @@ export const HOLE_IN_WALL: MinigameDef = {
   tutorial: [
     {
       objective: "Walls come at you with holes in them. Stand in a hole (jump into the raised ones) as the wall passes, or it pushes you into the water. Last one in wins.",
-      controls: [
-        { input: "move", what: "Get in a hole" },
-        { input: "jump", what: "Jump into the high ones" },
-      ],
     },
   ],
   ...onPlan("holeinwall"),

@@ -105,10 +105,6 @@ export const SCRAMBLE: MinigameDef = {
   tutorial: [
     {
       objective: "An item is called: search your 4 chests for it and take it. The first to find it scores 3, then 2 and 1. A new item each round.",
-      controls: [
-        { input: "use", what: "Open a chest" },
-        { input: "move", what: "Get to your chests" },
-      ],
     },
   ],
   ...onPlan("scramble"),
