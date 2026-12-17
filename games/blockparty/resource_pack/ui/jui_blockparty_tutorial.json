@@ -198,7 +198,7 @@
                         0,
                         6
                       ],
-                      "layer": 92
+                      "layer": 96
                     }
                   },
                   {
@@ -268,7 +268,7 @@
                         }
                       ],
                       "visible": "(not (($atext - '§k§y') = $atext))",
-                      "layer": 93
+                      "layer": 97
                     }
                   }
                 ],
@@ -278,7 +278,7 @@
                   8,
                   8
                 ],
-                "layer": 35
+                "layer": 36
               }
             }
           ],
@@ -342,7 +342,7 @@
             -10
           ],
           "visible": "(not (($atext - '§k§z') = $atext))",
-          "layer": 26
+          "layer": 27
         }
       }
     ]
@@ -553,7 +553,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 61
+                                              "layer": 65
                                             }
                                           }
                                         ],
@@ -637,7 +637,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 59
+                                              "layer": 63
                                             }
                                           }
                                         ],
@@ -721,7 +721,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 57
+                                              "layer": 61
                                             }
                                           }
                                         ],
@@ -805,7 +805,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 55
+                                              "layer": 59
                                             }
                                           }
                                         ],
@@ -840,27 +840,22 @@
                           "b_a1b1000a": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b10009": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.forward::_input_key.left::_input_key.back::_input_key.right:",
                                   "size": [
-                                    18,
-                                    18
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_left_stick_icon",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_left_stick_icon",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -879,36 +874,23 @@
                           "b_a1b1000d": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b1000b": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": "",
                                   "size": [
-                                    14,
-                                    14
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "textures/ui/joystick_frame",
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
-                                }
-                              },
-                              {
-                                "b_a1b1000c": {
-                                  "type": "image",
-                                  "size": [
-                                    7,
-                                    7
-                                  ],
-                                  "keep_ratio": true,
-                                  "texture": "textures/ui/joystick_knob",
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
-                                  "layer": 2
                                 }
                               }
                             ],
@@ -1018,7 +1000,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 47
+                                              "layer": 52
                                             }
                                           }
                                         ],
@@ -1053,27 +1035,22 @@
                           "b_a1b10013": {
                             "type": "panel",
                             "size": [
-                              12,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b10012": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.jump:",
                                   "size": [
-                                    22,
-                                    22
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_face_down_icon",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_face_down_icon",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -1090,13 +1067,28 @@
                         },
                         {
                           "b_a1b10014": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/jump",
+                            "controls": [
+                              {
+                                "b_a1b10014e0": {
+                                  "type": "label",
+                                  "text": ":_input_key.jump:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -1121,7 +1113,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 23
+                      "layer": 22
                     }
                   },
                   {
@@ -1160,15 +1152,16 @@
                                         "controls": [
                                           {
                                             "b_a1b10016": {
-                                              "type": "image",
+                                              "type": "label",
+                                              "text": ":_input_key.attack:",
                                               "size": [
-                                                11,
-                                                14
+                                                "default",
+                                                "default"
                                               ],
-                                              "keep_ratio": true,
-                                              "texture": "textures/jsonui/a_106afdb55f7db221",
-                                              "anchor_from": "center",
-                                              "anchor_to": "center",
+                                              "color": "$v_text",
+                                              "localize": false,
+                                              "anchor_from": "left_middle",
+                                              "anchor_to": "left_middle",
                                               "layer": 1
                                             }
                                           }
@@ -1204,27 +1197,22 @@
                           "b_a1b1001a": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b10019": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.attack:",
                                   "size": [
-                                    16,
-                                    16
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_right_trigger",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_right_trigger",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -1241,13 +1229,28 @@
                         },
                         {
                           "b_a1b1001b": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/attack",
+                            "controls": [
+                              {
+                                "b_a1b1001be1": {
+                                  "type": "label",
+                                  "text": ":_input_key.attack:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -1311,15 +1314,16 @@
                                         "controls": [
                                           {
                                             "b_a1b1001d": {
-                                              "type": "image",
+                                              "type": "label",
+                                              "text": ":_input_key.use:",
                                               "size": [
-                                                11,
-                                                14
+                                                "default",
+                                                "default"
                                               ],
-                                              "keep_ratio": true,
-                                              "texture": "textures/jsonui/a_3137068241931802",
-                                              "anchor_from": "center",
-                                              "anchor_to": "center",
+                                              "color": "$v_text",
+                                              "localize": false,
+                                              "anchor_from": "left_middle",
+                                              "anchor_to": "left_middle",
                                               "layer": 1
                                             }
                                           }
@@ -1355,27 +1359,22 @@
                           "b_a1b10021": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b10020": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.use:",
                                   "size": [
-                                    16,
-                                    16
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_left_trigger",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_left_trigger",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -1392,13 +1391,28 @@
                         },
                         {
                           "b_a1b10022": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/interact",
+                            "controls": [
+                              {
+                                "b_a1b10022e2": {
+                                  "type": "label",
+                                  "text": ":_input_key.use:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -1423,7 +1437,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 39
+                      "layer": 40
                     }
                   },
                   {
@@ -1505,7 +1519,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 25
+                                              "layer": 27
                                             }
                                           }
                                         ],
@@ -1540,27 +1554,22 @@
                           "b_a1b10028": {
                             "type": "panel",
                             "size": [
-                              12,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b10027": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.sneak:",
                                   "size": [
-                                    22,
-                                    22
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_face_right_icon",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_face_right_icon",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -1577,13 +1586,28 @@
                         },
                         {
                           "b_a1b10029": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/sneak",
+                            "controls": [
+                              {
+                                "b_a1b10029e3": {
+                                  "type": "label",
+                                  "text": ":_input_key.sneak:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -1608,7 +1632,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 47
+                      "layer": 49
                     }
                   },
                   {
@@ -1690,7 +1714,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 19
+                                              "layer": 20
                                             }
                                           }
                                         ],
@@ -1725,27 +1749,22 @@
                           "b_a1b1002f": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b1002e": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.sprint:",
                                   "size": [
-                                    18,
-                                    18
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_left_stick_icon",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_left_stick_icon",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -1762,13 +1781,28 @@
                         },
                         {
                           "b_a1b10030": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/sprint",
+                            "controls": [
+                              {
+                                "b_a1b10030e4": {
+                                  "type": "label",
+                                  "text": ":_input_key.sprint:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -1793,7 +1827,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 55
+                      "layer": 58
                     }
                   }
                 ],
@@ -1807,7 +1841,7 @@
                   4,
                   0
                 ],
-                "layer": 64
+                "layer": 68
               }
             },
             {
@@ -1833,7 +1867,7 @@
                 ],
                 "shadow": true,
                 "localize": false,
-                "layer": 65
+                "layer": 69
               }
             }
           ],
@@ -2011,7 +2045,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 61
+                                              "layer": 65
                                             }
                                           }
                                         ],
@@ -2095,7 +2129,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 59
+                                              "layer": 63
                                             }
                                           }
                                         ],
@@ -2179,7 +2213,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 57
+                                              "layer": 61
                                             }
                                           }
                                         ],
@@ -2263,7 +2297,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 55
+                                              "layer": 59
                                             }
                                           }
                                         ],
@@ -2298,27 +2332,22 @@
                           "b_a1b2000a": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b20009": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.forward::_input_key.left::_input_key.back::_input_key.right:",
                                   "size": [
-                                    18,
-                                    18
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_left_stick_icon",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_left_stick_icon",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -2337,36 +2366,23 @@
                           "b_a1b2000d": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b2000b": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": "",
                                   "size": [
-                                    14,
-                                    14
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "textures/ui/joystick_frame",
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
-                                }
-                              },
-                              {
-                                "b_a1b2000c": {
-                                  "type": "image",
-                                  "size": [
-                                    7,
-                                    7
-                                  ],
-                                  "keep_ratio": true,
-                                  "texture": "textures/ui/joystick_knob",
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
-                                  "layer": 2
                                 }
                               }
                             ],
@@ -2476,7 +2492,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 47
+                                              "layer": 52
                                             }
                                           }
                                         ],
@@ -2511,27 +2527,22 @@
                           "b_a1b20013": {
                             "type": "panel",
                             "size": [
-                              12,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b20012": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.jump:",
                                   "size": [
-                                    22,
-                                    22
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_face_down_icon",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_face_down_icon",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -2548,13 +2559,28 @@
                         },
                         {
                           "b_a1b20014": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/jump",
+                            "controls": [
+                              {
+                                "b_a1b20014e5": {
+                                  "type": "label",
+                                  "text": ":_input_key.jump:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -2579,7 +2605,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 23
+                      "layer": 22
                     }
                   },
                   {
@@ -2618,15 +2644,16 @@
                                         "controls": [
                                           {
                                             "b_a1b20016": {
-                                              "type": "image",
+                                              "type": "label",
+                                              "text": ":_input_key.attack:",
                                               "size": [
-                                                11,
-                                                14
+                                                "default",
+                                                "default"
                                               ],
-                                              "keep_ratio": true,
-                                              "texture": "textures/jsonui/a_106afdb55f7db221",
-                                              "anchor_from": "center",
-                                              "anchor_to": "center",
+                                              "color": "$v_text",
+                                              "localize": false,
+                                              "anchor_from": "left_middle",
+                                              "anchor_to": "left_middle",
                                               "layer": 1
                                             }
                                           }
@@ -2662,27 +2689,22 @@
                           "b_a1b2001a": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b20019": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.attack:",
                                   "size": [
-                                    16,
-                                    16
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_right_trigger",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_right_trigger",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -2699,13 +2721,28 @@
                         },
                         {
                           "b_a1b2001b": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/attack",
+                            "controls": [
+                              {
+                                "b_a1b2001be6": {
+                                  "type": "label",
+                                  "text": ":_input_key.attack:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -2769,15 +2806,16 @@
                                         "controls": [
                                           {
                                             "b_a1b2001d": {
-                                              "type": "image",
+                                              "type": "label",
+                                              "text": ":_input_key.use:",
                                               "size": [
-                                                11,
-                                                14
+                                                "default",
+                                                "default"
                                               ],
-                                              "keep_ratio": true,
-                                              "texture": "textures/jsonui/a_3137068241931802",
-                                              "anchor_from": "center",
-                                              "anchor_to": "center",
+                                              "color": "$v_text",
+                                              "localize": false,
+                                              "anchor_from": "left_middle",
+                                              "anchor_to": "left_middle",
                                               "layer": 1
                                             }
                                           }
@@ -2813,27 +2851,22 @@
                           "b_a1b20021": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b20020": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.use:",
                                   "size": [
-                                    16,
-                                    16
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_left_trigger",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_left_trigger",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -2850,13 +2883,28 @@
                         },
                         {
                           "b_a1b20022": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/interact",
+                            "controls": [
+                              {
+                                "b_a1b20022e7": {
+                                  "type": "label",
+                                  "text": ":_input_key.use:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -2881,7 +2929,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 39
+                      "layer": 40
                     }
                   },
                   {
@@ -2963,7 +3011,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 25
+                                              "layer": 27
                                             }
                                           }
                                         ],
@@ -2998,27 +3046,22 @@
                           "b_a1b20028": {
                             "type": "panel",
                             "size": [
-                              12,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b20027": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.sneak:",
                                   "size": [
-                                    22,
-                                    22
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_face_right_icon",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_face_right_icon",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -3035,13 +3078,28 @@
                         },
                         {
                           "b_a1b20029": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/sneak",
+                            "controls": [
+                              {
+                                "b_a1b20029e8": {
+                                  "type": "label",
+                                  "text": ":_input_key.sneak:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -3066,7 +3124,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 47
+                      "layer": 49
                     }
                   },
                   {
@@ -3148,7 +3206,7 @@
                                                 3,
                                                 0
                                               ],
-                                              "layer": 19
+                                              "layer": 20
                                             }
                                           }
                                         ],
@@ -3183,27 +3241,22 @@
                           "b_a1b2002f": {
                             "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
                             "controls": [
                               {
                                 "b_a1b2002e": {
-                                  "type": "image",
+                                  "type": "label",
+                                  "text": ":_input_key.sprint:",
                                   "size": [
-                                    18,
-                                    18
+                                    "default",
+                                    "default"
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "#controller_left_stick_icon",
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#controller_left_stick_icon",
-                                      "binding_name_override": "#texture"
-                                    }
-                                  ],
-                                  "anchor_from": "center",
-                                  "anchor_to": "center",
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
                               }
@@ -3220,13 +3273,28 @@
                         },
                         {
                           "b_a1b20030": {
-                            "type": "image",
+                            "type": "panel",
                             "size": [
-                              14,
+                              "100%cm",
                               14
                             ],
-                            "keep_ratio": true,
-                            "texture": "textures/ui/sprint",
+                            "controls": [
+                              {
+                                "b_a1b20030e9": {
+                                  "type": "label",
+                                  "text": ":_input_key.sprint:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
                             "visible": false,
                             "bindings": [
                               {
@@ -3251,7 +3319,7 @@
                           "target_property_name": "#visible"
                         }
                       ],
-                      "layer": 55
+                      "layer": 58
                     }
                   }
                 ],
@@ -3265,7 +3333,7 @@
                   4,
                   0
                 ],
-                "layer": 64
+                "layer": 68
               }
             },
             {
@@ -3291,7 +3359,7 @@
                 ],
                 "shadow": true,
                 "localize": false,
-                "layer": 65
+                "layer": 69
               }
             }
           ],
@@ -3478,7 +3546,7 @@
                                           3,
                                           0
                                         ],
-                                        "layer": 11
+                                        "layer": 12
                                       }
                                     }
                                   ],
@@ -3489,27 +3557,22 @@
                                 "b_a1b30001": {
                                   "type": "panel",
                                   "size": [
-                                    11,
+                                    "100%cm",
                                     11
                                   ],
                                   "controls": [
                                     {
                                       "b_a1b00043": {
-                                        "type": "image",
+                                        "type": "label",
+                                        "text": ":_input_key.jump:",
                                         "size": [
-                                          20,
-                                          20
+                                          "default",
+                                          "default"
                                         ],
-                                        "keep_ratio": true,
-                                        "texture": "#controller_face_down_icon",
-                                        "bindings": [
-                                          {
-                                            "binding_name": "#controller_face_down_icon",
-                                            "binding_name_override": "#texture"
-                                          }
-                                        ],
-                                        "anchor_from": "center",
-                                        "anchor_to": "center",
+                                        "color": "$v_text",
+                                        "localize": false,
+                                        "anchor_from": "left_middle",
+                                        "anchor_to": "left_middle",
                                         "layer": 1
                                       }
                                     }
@@ -3526,13 +3589,28 @@
                               },
                               {
                                 "b_a1b00044": {
-                                  "type": "image",
+                                  "type": "panel",
                                   "size": [
-                                    11,
+                                    "100%cm",
                                     11
                                   ],
-                                  "keep_ratio": true,
-                                  "texture": "textures/ui/jump",
+                                  "controls": [
+                                    {
+                                      "b_a1b00044ea": {
+                                        "type": "label",
+                                        "text": ":_input_key.jump:",
+                                        "size": [
+                                          "default",
+                                          "default"
+                                        ],
+                                        "color": "$v_text",
+                                        "localize": false,
+                                        "anchor_from": "left_middle",
+                                        "anchor_to": "left_middle",
+                                        "layer": 1
+                                      }
+                                    }
+                                  ],
                                   "visible": false,
                                   "bindings": [
                                     {
@@ -3560,7 +3638,7 @@
                         3,
                         0
                       ],
-                      "layer": 11
+                      "layer": 12
                     }
                   },
                   {
@@ -3588,7 +3666,7 @@
                           }
                         }
                       ],
-                      "layer": 12
+                      "layer": 13
                     }
                   },
                   {
@@ -3598,7 +3676,7 @@
                         3,
                         0
                       ],
-                      "layer": 14
+                      "layer": 15
                     }
                   },
                   {
@@ -3638,7 +3716,7 @@
                           }
                         }
                       ],
-                      "layer": 15
+                      "layer": 16
                     }
                   }
                 ],
