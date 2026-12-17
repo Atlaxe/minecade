@@ -103,6 +103,8 @@ export interface RunnerHost {
   status(text: string | undefined): void;
   /** One player's own words top right for `ticks`, under their score (undefined: theirs go). */
   tell?(key: string, text: string | undefined, ticks: number): void;
+  /** Words above one player's hotbar for `ticks`. */
+  hint?(key: string, text: string, ticks: number): void;
   /** The minigame's clock top left for everyone, in seconds (undefined: none). */
   clock?(secondsLeft: number | undefined): void;
   /** One player's own score top right until it changes (undefined: theirs goes). */
@@ -507,6 +509,7 @@ export class MinigameRunner {
           },
           setting: settings,
           tell: (who, text, ticks) => this.host.tell?.(who.key, text, ticks ?? NOTICE.show),
+          hint: (who, text, ticks) => who.player && this.host.hint?.(who.key, text, ticks),
           hits: (mode, strength = 1) => {
             this.hitMode = mode;
             this.pushStrength = strength;

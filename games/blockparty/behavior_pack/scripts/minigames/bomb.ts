@@ -244,7 +244,7 @@ export const BOMB_DISPOSAL: MinigameDef = {
       if (!player || resting.has(bomber.key)) return;
       const canPlant = planting ? bombs.length < count : ready();
       try {
-        if (canPlant && siteNear(player.location)) player.onScreenDisplay.setActionBar("Jump to plant");
+        if (canPlant && siteNear(player.location)) play.hint(bomber, "Jump to plant", 8);
       } catch {
         // gone
       }

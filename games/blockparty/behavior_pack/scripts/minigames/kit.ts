@@ -177,6 +177,8 @@ export interface Play {
   setting(key: string): number;
   /** Words for one player (piece 19): top right under their score, for `ticks` (NOTICE.show by default). */
   tell(who: Who, text: string, ticks?: number): void;
+  /** Words above one player's hotbar for `ticks` ("Jump to plant"), in place of their top right while it shows. */
+  hint(who: Who, text: string, ticks: number): void;
   /** What a hit does from now on (HitMode); `strength` scales a push (1 is vanilla's). */
   hits(mode: HitMode, strength?: number): void;
   /** A lethal hit with real damage: the player is kept up at full health, and `handler` says what comes of it. */

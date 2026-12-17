@@ -348,6 +348,8 @@ export class BlockPartySpike extends Minigame<Config> {
   private minigameStatus: string | undefined;
   /** A player's own words under their minigame score (Play.tell), by key, until its tick. */
   private readonly ownLines = new Map<string, { text: string; until: number }>();
+  /** A minigame's words above one player's hotbar (play.hint), and the tick they go at. */
+  private readonly hints = new Map<string, { text: string; until: number }>();
   /** A player's own minigame score top right (Play.score), by key. */
   private readonly ownScores = new Map<string, string>();
   /** The minigame's clock top left, in seconds (Play.clock), while a timed one plays. */
@@ -481,6 +483,9 @@ export class BlockPartySpike extends Minigame<Config> {
       tell: (key, text, ticks) => {
         if (text === undefined) this.ownLines.delete(key);
         else this.ownLines.set(key, { text, until: system.currentTick + ticks });
+      },
+      hint: (key, text, ticks) => {
+        this.hints.set(key, { text, until: system.currentTick + ticks });
       },
       clock: (seconds) => (this.minigameClock = seconds),
       score: (key, text) => {
@@ -1467,8 +1472,14 @@ export class BlockPartySpike extends Minigame<Config> {
       (tutorial?.secondSide.has(name) ? SIDE_TWO_CODE : "") +
       (tutorial?.readyKeys.has(name) ? READY_CODE : "");
     const codes = this.stars.codes() + clockCode(this.runner?.active ? this.minigameClock : undefined) + own;
-    const words = !top && this.barWords ? this.barWords.text : "";
-    const line = words ? `${KEEP_UP}${words}§r${codes}` : top ? `${hudText(top)}${codes}` : `${KEEP_UP}${NO_WORDS_CODE}${codes}`;
+    let hint = this.hints.get(name);
+    if (hint && system.currentTick >= hint.until) {
+      this.hints.delete(name);
+      hint = undefined;
+    }
+    // A minigame's hint for this player shows above their hotbar, over the board's words and their top right.
+    const words = hint ? hint.text : !top && this.barWords ? this.barWords.text : "";
+    const line = words && (hint || !top) ? `${KEEP_UP}${words}§r${codes}` : top ? `${hudText(top)}${codes}` : `${KEEP_UP}${NO_WORDS_CODE}${codes}`;
     if (!force && line === tests.sentLine && system.currentTick - (tests.sentAt ?? 0) < BAR_RESEND) return;
     tests.sentLine = line;
     tests.sentAt = system.currentTick;
