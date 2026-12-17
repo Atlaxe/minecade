@@ -93,7 +93,7 @@ export function spawnLists(config: MapConfig, rules: EditorRules): SpawnList[] {
     lists.push({ target: { list: "queueSpawn" }, key: "queueSpawn", label: "Queue spawn", entry: "Queue spawn", color: "§b", single: true, style: queue, tool: "spawn", group: "queueSpawn", groupLabel: "Queue" });
   }
   const named = new Set<string>();
-  const requirements = mapRequirements(requires, { kind: rules.kind, maxPlayers: rules.maxPlayers, teams });
+  const requirements = mapRequirements(requires, { kind: rules.kind, maxPlayers: rules.maxPlayers, teams, map: config });
   for (const requirement of requirements) {
     if (requirement.field !== "points" || requirement.name === undefined) continue;
     named.add(requirement.name);

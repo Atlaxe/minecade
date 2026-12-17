@@ -112,6 +112,8 @@ export interface RequirementOptions {
    * the editors' lists offer).
    */
   choices?: unknown;
+  /** The map, for rows a Game setting turns on (MapEntryRequirement.when): off there, they go. Without it they stay, needing none at least (floor 0). */
+  map?: MapConfig;
 }
 
 /** The requirements in checklist order: spawns, spectator or queue spawn, spectator spawn, queue spawn, bounds, killY, the build limit, points, regions, team spawns. */
@@ -145,6 +147,9 @@ export function mapRequirements(map: MapRequirementsConfig | undefined, options:
   }
   for (const field of ["points", "regions"] as const) {
     for (const [name, entry] of entriesOf(map?.[field])) {
+      const gate = entry.when === undefined ? undefined : map?.settings?.[entry.when];
+      if (gate && options.map && mapSettingValue(gate, options.map, entry.when!) === 0) continue;
+      const start = list.length;
       const label = entry.label ?? name;
       const min = entry.count ?? 1;
       const marker = field === "points" && entry.marker !== undefined ? { marker: entry.marker } : {};
@@ -172,6 +177,7 @@ export function mapRequirements(map: MapRequirementsConfig | undefined, options:
       } else {
         list.push({ key: `${field}.${name}`, label, field, name, min, ...marker, ...size });
       }
+      if (gate) for (const row of list.slice(start)) row.floor = 0;
     }
   }
   if (map?.board) list.push({ key: "spaces", label: map.board.label ?? "Spaces", field: "spaces", min: map.board.minSpaces });

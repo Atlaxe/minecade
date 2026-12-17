@@ -145,12 +145,12 @@ export const MARKUP = {
   bomber: "bomber",
   squad: "squad",
   bombSites: "bombSites",
-  /** Every minigame: what the controls screen shows, first to last (one: it fades in on it; more: the camera pans through them). */
+  /** Every minigame with a Custom camera path: the camera's path as it fades in, first to last; the last is the controls screen's view. */
   controlsCameras: "controlsCameras",
 } as const;
 
-/** Every minigame's Game setting: whether the camera flies down into the arena for the controls screen (off for an enclosed map: it fades in on its camera). */
-export const FLY_IN = "flyIn";
+/** Every minigame's Game setting (the user, 2026-12-17): 0, the camera flies down into the arena for the controls screen; 1, it follows the map's own camera path markers. */
+export const CAMERA_PATH = "cameraPath";
 
 /**
  * A minigame map's own podium, the older way (the user, 2026-11-18), and a checkmark each map can
@@ -160,9 +160,8 @@ export const FLY_IN = "flyIn";
  */
 const OWN_PODIUM = { [MARKUP.podium]: { label: "Podium on this map (clear: the Podium structure)", count: 4, marker: "player" } } as const;
 const OWN_PODIUM_ADJUSTABLE = { [`points.${MARKUP.podium}`]: { off: true } };
-/** The controls screen's cameras (the user, 2026-12-17): at least one on every minigame map, each a post with its facing. */
-// Optional (count 0) so every map made before them still plays: with none the Start view shows the controls.
-const CONTROLS_CAMERAS = { [MARKUP.controlsCameras]: { label: "Controls screen cameras (first to last)", count: 0 } };
+/** The camera path (the user, 2026-12-17): asked only on a map with Custom camera path on, each a post with its facing. */
+const CONTROLS_CAMERAS = { [MARKUP.controlsCameras]: { label: "Camera path (first to last)", when: CAMERA_PATH } };
 
 /** The podium map's arena id (blockparty-podium), and the boxes that mark each place's podium, 1st to 4th. */
 export const PODIUM_ID = "podium";
@@ -236,7 +235,7 @@ function entry(id: string, name: string, map: MapRequirementsConfig, options: { 
       ...map,
       spectatorSpawn: true,
       points: { ...points, ...OWN_PODIUM, ...CONTROLS_CAMERAS },
-      settings: { ...map.settings, [FLY_IN]: setting("Camera flies in (0: fades in, for enclosed maps)", 1, 0, 1) },
+      settings: { ...map.settings, [CAMERA_PATH]: setting("Custom camera path", 0, 0, 1) },
       adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE },
       retired: [`points.${MARKUP.podiumCamera}`, ...(map.retired ?? [])],
     },

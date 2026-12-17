@@ -343,6 +343,8 @@ export interface MapEntryRequirement {
   types?: MarkerType[];
   /** Points only: how the map editor draws them. Default "post". */
   marker?: MarkerStyle;
+  /** A Game setting of the same map block (a 0 or 1 switch): the row is asked only on a map that has it on (Block Party's Custom camera path). */
+  when?: string;
   /** Regions only: the fewest blocks each box spans along every side (Build Swap's 24 for 24x24x24 build areas). */
   minSize?: number;
   /** Regions only: the most blocks each box spans along any side (Build Swap's arena, copied once per player). */

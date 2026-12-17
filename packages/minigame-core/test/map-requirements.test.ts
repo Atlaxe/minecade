@@ -11,6 +11,13 @@ const TEAMS = [
 ];
 
 describe("mapRequirements", () => {
+  it("asks a row a Game setting turns on only where the map has it on, needing none at least without a map", () => {
+    const map = { spawns: false as const, points: { path: { label: "Path", when: "own" } }, settings: { own: { label: "Own", default: 0, min: 0, max: 1 } } };
+    const base = { name: "m", spawns: [] } as unknown as MapConfig;
+    expect(mapRequirements(map, { kind: "game", map: base }).some((row) => row.key === "points.path")).toBe(false);
+    expect(mapRequirements(map, { kind: "game", map: { ...base, own: 1 } as MapConfig }).find((row) => row.key === "points.path")).toMatchObject({ min: 1, floor: 0 });
+    expect(mapRequirements(map, { kind: "game" }).find((row) => row.key === "points.path")?.floor).toBe(0);
+  });
   it("needs a spawn per player slot by default, and a spectator or queue spawn; the lobby needs one spawn", () => {
     expect(mapRequirements(undefined, { kind: "game", maxPlayers: 6 })).toEqual([{ key: "spawns", label: "Spawns", field: "spawns", min: 6, perPlayer: true }, { key: "spectatorOrQueue", label: "Spectator or queue spawn", field: "spectatorOrQueue", min: 1 }]);
     expect(mapRequirements(undefined, { kind: "lobby" })).toEqual([{ key: "spawns", label: "Spawn", field: "spawns", min: 1 }]);

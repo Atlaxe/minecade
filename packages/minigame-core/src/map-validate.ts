@@ -32,7 +32,7 @@ export function validateMapConfig(raw: unknown, rules: MapRules): string[] {
   const who = rules.kind === "lobby" ? "the lobby" : "this game";
   const shape = { kind: rules.kind, maxPlayers: rules.maxPlayers, teams: rules.teams };
   // The map's own requirement options count: rows it turned off go, counts it set replace the game's.
-  const requirements = mapRequirements(rules.requires, { ...shape, choices: map.requirements });
+  const requirements = mapRequirements(rules.requires, { ...shape, choices: map.requirements, map: map as MapConfig });
   if (typeof map.name !== "string" || !map.name) problems.push('"name" is required');
   if (map.draft !== undefined && typeof map.draft !== "boolean") problems.push('"draft" must be true or false');
 

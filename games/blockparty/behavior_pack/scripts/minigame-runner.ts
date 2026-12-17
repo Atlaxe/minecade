@@ -52,7 +52,7 @@ import { podiumArrangement, podiumLayout, podiumOrder, podiumPlaces, podiumProbl
 import { forcedOutcome, pickName, spinStart, wheelOf, type Format } from "./minigame-rules.ts";
 import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-codes.ts";
 import { clearCamera as forgetCamera, eventCue, playCue, playMusic, playRaw, setFree, stopMusic } from "./sounds.ts";
-import { ARENAS, FLY_IN, MARKUP, PODIUM_ID, TILED } from "./minigames/arenas.ts";
+import { ARENAS, CAMERA_PATH, MARKUP, PODIUM_ID, TILED } from "./minigames/arenas.ts";
 import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
 
 /** Where arenas go: the middle of the floor (the map's arena slot's, or far east of the board), and the slot's size across (x by z) when there is one. */
@@ -161,9 +161,9 @@ const PODIUM_AREA = "minecade:blockparty_podium";
 /** Seconds the camera takes to rise from the board (or the arena) as a minigame comes (or goes), and to ease down into the arena (or the board). */
 const ZOOM_OUT = 3;
 const EASE_IN = 2.5;
-/** Seconds the controls screen camera takes from one of a map's cameras to the next, and holds on each. */
-const PAN_SECONDS = 4;
-const PAN_HOLD = 1;
+/** How fast the camera follows a map's camera path, in blocks a second, and the fewest seconds from one marker to the next. */
+const PATH_SPEED = 10;
+const PATH_STEP_MIN = 1;
 /** Ticks the camera rises before the stars start to fade in over it (the user's spec: a second). */
 const STARS_AFTER = 20;
 /** How far over and behind the rules camera the ease down into the arena starts, in blocks. */
@@ -382,9 +382,9 @@ export class MinigameRunner {
     /** The arena, once it's laid ahead of the move into it. */
     let ready: Field | undefined;
     let watchSpot = watchSpotOf(field);
-    /** The map's controls screen cameras, and whether the camera flies down into the arena to the first (its Game setting). */
+    /** The map's camera path, when its Custom camera path setting is on (else the camera flies down into the arena). */
     let shots: Required<Spot>[] = [];
-    const flyIn = settingsOf(def.id, laid.config)(FLY_IN) !== 0;
+    const ownPath = settingsOf(def.id, laid.config)(CAMERA_PATH) !== 0;
     let boardTime: number | undefined;
     let prepared: unknown;
     let outcome: Outcome = { places: [] };
@@ -406,10 +406,10 @@ export class MinigameRunner {
         prepared = def.prepare?.(field, dimension, this.host.random, settingsOf(def.id, laid.config));
         // A minigame watched through its own camera starts on it (MinigameDef.startView).
         const view = def.startView?.(field);
-        // Else the map's controls screen cameras, the first in place of its Start view (the user, 2026-12-17).
-        shots = view ? [] : field.points(MARKUP.controlsCameras).flatMap((spot) => (spot.yaw !== undefined ? [{ x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, pitch: spot.pitch ?? 0 }] : []));
+        // Else the map's camera path, its last in place of its Start view: what the controls screen shows (the user, 2026-12-17).
+        shots = view || !ownPath ? [] : field.points(MARKUP.controlsCameras).flatMap((spot) => (spot.yaw !== undefined ? [{ x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, pitch: spot.pitch ?? 0 }] : []));
         if (view) field = { ...field, camera: view };
-        else if (shots[0]) field = { ...field, camera: shots[0] };
+        else if (shots.length > 0) field = { ...field, camera: shots[shots.length - 1] };
         watchSpot = watchSpotOf(field);
         const { min, size } = field;
         const middle = middleOf(field);
@@ -434,8 +434,9 @@ export class MinigameRunner {
           }),
         );
         for (const who of onlookers) if (who.player) this.put(who.player, watchSpot, watchSpot.yaw ?? yawToward(watchSpot, middle), GameMode.Spectator);
-        // Behind the stars, high over the rules camera; it eases down as they go (or waits on it, on a map that doesn't fly in).
-        this.rulesCamera(watching, field, flyIn ? "above" : "at");
+        // Behind the stars, high over the rules camera, or on the camera path's first marker; it moves as they go.
+        if (shots[0]) for (const one of watching) setFree(one.player, { location: { x: shots[0].x, y: shots[0].y, z: shots[0].z }, rotation: { x: shots[0].pitch, y: shots[0].yaw } });
+        else this.rulesCamera(watching, field, "above");
         await this.host.scope.wait(BOTS_AFTER);
         sides.forEach((side, s) =>
           side.forEach((who, m) => {
@@ -456,8 +457,8 @@ export class MinigameRunner {
           }
         }
       }, () => {
-        if (flyIn) this.rulesCamera(watching, field, "ease");
-        this.panShots(watching, shots, flyIn ? EASE_IN : 0);
+        if (shots[0]) this.followPath(watching, shots);
+        else this.rulesCamera(watching, field, "ease");
         playCue(eventCue("minigame.zoom-in"));
         // From the controls screen, every time (the user, 2026-12-17: it wasn't heard reliably), till the podium.
         stopMusic();
@@ -1058,30 +1059,39 @@ export class MinigameRunner {
   }
 
   /**
+   * The map's camera path (its Custom camera path setting), as the stars fade: from the first marker
+   * through each to the last at PATH_SPEED, one unbroken move (easing in at the first, out at the
+   * last), then it stays on the last while the controls show. It stops when the controls go.
+   */
+  private followPath(who: readonly Who[], shots: readonly Required<Spot>[]): void {
+    const last = shots.length - 2;
+    let at = 0;
+    shots.slice(1).forEach((shot, i) => {
+      const from = shots[i];
+      const seconds = Math.max(PATH_STEP_MIN, Math.hypot(shot.x - from.x, shot.y - from.y, shot.z - from.z) / PATH_SPEED);
+      const easeType = last === 0 ? EasingType.InOutSine : i === 0 ? EasingType.InSine : i === last ? EasingType.OutSine : EasingType.Linear;
+      this.host.scope.timeout(() => {
+        if (!this.waiting) return;
+        for (const one of who) {
+          try {
+            setFree(one.player, { location: { x: shot.x, y: shot.y, z: shot.z }, rotation: { x: shot.pitch, y: shot.yaw }, easeOptions: { easeTime: seconds, easeType } });
+          } catch {
+            // gone
+          }
+        }
+      }, Math.round(at * 20));
+      at += seconds;
+    });
+  }
+
+  /**
    * The rules camera: the arena map's Start view, else over the arena, behind its near side, looking
    * at its middle. "above": where the ease down into it starts, high over it and further back, at
    * once (behind the stars); "ease": down into it from there (block-party-ui.md, "The minigame
    * announcement": the camera eases down into the arena to its rules camera); "rise": up from each
    * player's own view to "above", as the minigame ends (the way in backwards).
    */
-  /**
-   * With more than one controls screen camera, the camera pans from each to the next while the
-   * controls show (PAN_SECONDS each), starting `after` seconds on (once the ease in is done). It
-   * stops when the controls go.
-   */
-  private panShots(who: readonly Who[], shots: readonly Required<Spot>[], after: number): void {
-    shots.slice(1).forEach((shot, i) =>
-      this.host.scope.timeout(
-        () => {
-          if (!this.waiting) return;
-          for (const one of who) setFree(one.player, { location: { x: shot.x, y: shot.y, z: shot.z }, rotation: { x: shot.pitch, y: shot.yaw }, easeOptions: { easeTime: PAN_SECONDS, easeType: EasingType.InOutSine } });
-        },
-        Math.round((after + 0.5 + i * (PAN_SECONDS + PAN_HOLD)) * 20),
-      ),
-    );
-  }
-
-  private rulesCamera(who: readonly Who[], field: Field, step: "above" | "at" | "ease" | "rise"): void {
+  private rulesCamera(who: readonly Who[], field: Field, step: "above" | "ease" | "rise"): void {
     const { camera } = field;
     const { location, middle } = rulesCameraOf(field);
     // Back along the way it looks, and up.
@@ -1091,7 +1101,6 @@ export class MinigameRunner {
     for (const one of who) {
       try {
         if (step === "above") setFree(one.player, { location: above, facingLocation: middle });
-        else if (step === "at") setFree(one.player, camera ? { location, rotation: { x: camera.pitch, y: camera.yaw } } : { location, facingLocation: middle });
         else if (step === "rise") setFree(one.player, { location: above, facingLocation: middle, easeOptions: { easeTime: ZOOM_OUT, easeType: EasingType.InOutSine } });
         else if (camera) setFree(one.player, { location, rotation: { x: camera.pitch, y: camera.yaw }, easeOptions: { easeTime: EASE_IN, easeType: EasingType.InOutSine } });
         else setFree(one.player, { location, facingLocation: middle, easeOptions: { easeTime: EASE_IN, easeType: EasingType.InOutSine } });
