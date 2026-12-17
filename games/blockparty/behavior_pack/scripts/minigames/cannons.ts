@@ -1,5 +1,5 @@
 // Cannon Duel (2v2; docs/plans/block-party-minigames.md): each team has one or more cannons (the
-// game's own model, a barrel on a wooden carriage, one at every Cannon mark of the team), and either
+// game's own model, Mr.Chilly's wagon cannon without wheels or handles, one at every Cannon mark of the team), and either
 // teammate works them (the user, 2026-12-17): pick up one TNT at the team's Ammo point (its name tag
 // floats over it; one at a time), right click a cannon with it to load it (up to 3, shown in its bay
 // and as a tiny TNT on the wick), even while a teammate sits in it; right click a loaded cannon to
@@ -42,8 +42,8 @@ const AMMO = "blockparty:ammo";
 /** The most TNT a cannon holds (the user, 2026-12-17). */
 const MAX_AMMO = 3;
 const PITCH = "blockparty:pitch";
-const MUZZLE = 1.4;
-const MUZZLE_UP = 0.9;
+const MUZZLE = 1.7;
+const MUZZLE_UP = 0.75;
 /** Blocks that don't count as ship. */
 const NOT_SHIP = new Set(["", "minecraft:air", "minecraft:water", "minecraft:flowing_water", "minecraft:fire", "minecraft:barrier"]);
 
