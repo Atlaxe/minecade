@@ -6,7 +6,8 @@
 // swap a player's model (piece 22), a hider is invisible inside an animal of their kind that follows
 // them. The time left shows top left (the time to blend in, then the time to find them), and the
 // farmer sees their guesses left top right. The farmer is blind till the barn opens, and the herd
-// shies away from the disguised players, so they stand out a little.
+// shies away from the disguised players, so they stand out a little. Every hider's disguise calls out
+// as its animal every couple of seconds (the user, 2026-12-17).
 // Bots: hiders wander and stop like the animals. A bot farmer holds a hoe and hunts as a player would:
 // out of the barn and through the herd by the walkable way (common.ts, walkPath), up to an animal
 // (now and then, a hider's disguise: a hunch), a look over it, then a swing at it or on to another;
@@ -21,13 +22,15 @@ import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 const ANIMALS = [
-  { type: "minecraft:cow", name: "a cow" },
-  { type: "minecraft:pig", name: "a pig" },
-  { type: "minecraft:sheep", name: "a sheep" },
-  { type: "minecraft:chicken", name: "a chicken" },
+  { type: "minecraft:cow", name: "a cow", sound: "mob.cow.say" },
+  { type: "minecraft:pig", name: "a pig", sound: "mob.pig.say" },
+  { type: "minecraft:sheep", name: "a sheep", sound: "mob.sheep.say" },
+  { type: "minecraft:chicken", name: "a chicken", sound: "mob.chicken.say" },
 ] as const;
 /** A bot farmer's hunch (the odds the animal it goes to look at is a hider), how long it looks one over, and the odds it hits a hider it's looking at (a Medium bot's: botOdds and botWait). */
 const BOT_FINDS = 0.4;
+/** Ticks between a disguise's calls, give or take half. */
+const CALL_EVERY = 50;
 const BOT_LOOK = 30;
 const BOT_SURE = 0.75;
 /** Animals within this many blocks of a disguised player are nudged away from them, this hard, every half second. */
@@ -80,6 +83,22 @@ export const BARNYARD: MinigameDef = {
     }
     // Each hider's disguise: an animal of its kind that follows them, the hider unseen inside it.
     const disguise = new Map<string, Entity>();
+    /** Each hider's animal call, and when it calls next. */
+    const sounds = new Map<string, string>();
+    const nextCall = new Map<string, number>();
+    const call = (tick: number) => {
+      for (const who of hiders) {
+        const animal = disguise.get(who.key);
+        const sound = sounds.get(who.key);
+        if (!animal || !sound || found.has(who.key) || tick < (nextCall.get(who.key) ?? CALL_EVERY * play.random())) continue;
+        nextCall.set(who.key, tick + CALL_EVERY * (0.5 + play.random()));
+        try {
+          play.dimension.playSound(sfx(sound), animal.location, { volume: 1, pitch: 0.9 + play.random() * 0.2 });
+        } catch {
+          // gone
+        }
+      }
+    };
     for (const who of hiders) {
       const kind = pick(ANIMALS, play.random);
       const body = play.bodyOf(who);
@@ -90,6 +109,7 @@ export const BARNYARD: MinigameDef = {
       } catch {
         // gone
       }
+      sounds.set(who.key, kind.sound);
       play.tell(who, `You're ${kind.name}. Act like one!`, 80);
     }
     const reveal = (who: Who) => {
@@ -254,6 +274,7 @@ export const BARNYARD: MinigameDef = {
     };
     await everyTick(play, total, (tick) => {
       follow(tick + hideTime);
+      call(tick + hideTime);
       const farmerBody = play.bodyOf(farmer);
       if (farmerBody && !isPlayer(farmerBody) && guesses > 0) hunt(farmerBody, tick);
       if (tick % 5 === 0) play.clock(total - tick);

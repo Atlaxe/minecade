@@ -5,13 +5,15 @@
 // sees their own points top right, the time left top left. With one Mines box everyone digs the
 // same cube. The mines are plain stone from the moment the arena is laid, behind the loading screen
 // (the user, 2026-12-16: never the map's own blocks while the rules show); the ores go in at Go. Bots
-// tunnel toward the nearest ore of their mine, a block every so often.
+// tunnel toward the nearest ore of their mine, a block every so often: the mine their spawn faces, and
+// only its part nearer their spawn than anyone else's (the user, 2026-12-17: bots wandered into
+// the others' digs).
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/mining.json";
 import { MARKUP } from "./arenas.ts";
 import { blockId, blocksOf, botArm, botFace, botLook, botStep, botWait, byWeight, everyTick, flat, item, onPlan, placesBy, setBlock } from "./common.ts";
-import { fill, inOrder, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { fill, inOrder, middleOf, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 export const ORES: readonly { id: string; points: number; weight: number }[] = file.ores;
@@ -64,7 +66,29 @@ export const MINING: MinigameDef = {
     const everyone = play.sides.flat();
     layStone(field);
     const mines = field.regions(MARKUP.mines);
-    const mineOf = new Map<string, WorldBox>(everyone.map((who, i) => [who.key, mines[i] ?? mines[0]]));
+    const spawns = everyone.map((_, i) => field.spawns[i]);
+    /** The mine a spawn faces: the one most straight ahead of it (nearest when it has no facing). */
+    const facedMine = (i: number): WorldBox => {
+      const spawn = spawns[i];
+      if (!spawn) return mines[i] ?? mines[0];
+      const yaw = ((spawn.yaw ?? 0) * Math.PI) / 180;
+      const ahead = { x: -Math.sin(yaw), z: Math.cos(yaw) };
+      const rank = (mine: WorldBox) => {
+        const middle = middleOf(mine);
+        const gap = flat(spawn, middle) || 1;
+        return spawn.yaw === undefined ? -gap : ((middle.x - spawn.x) * ahead.x + (middle.z - spawn.z) * ahead.z) / gap;
+      };
+      return [...mines].sort((a, b) => rank(b) - rank(a))[0];
+    };
+    const mineOf = new Map<string, WorldBox>(everyone.map((who, i) => [who.key, facedMine(i)]));
+    /** Whether a block is nearer `who`'s spawn than any other player's (a bot digs only its own side of a shared mine). */
+    const ownSide = (who: Who, at: Vector3) => {
+      const i = everyone.indexOf(who);
+      const mine = spawns[i];
+      if (!mine) return true;
+      const gap = flat(mine, at);
+      return spawns.every((other, j) => j === i || !other || flat(other, at) >= gap);
+    };
     const total = play.setting("playTime") * 20;
     const share = play.setting("oreShare") / 100;
     const points = new Map(everyone.map((who) => [who.key, 0]));
@@ -108,11 +132,11 @@ export const MINING: MinigameDef = {
       }, 1);
     });
     /** The nearest ore in a mine to a spot. */
-    const nearestOre = (mine: WorldBox, from: Vector3): Vector3 | undefined => {
+    const nearestOre = (who: Who, mine: WorldBox, from: Vector3): Vector3 | undefined => {
       let best: { at: Vector3; gap: number } | undefined;
       for (const at of blocksOf(mine)) {
         const id = blockId(dimension, at);
-        if (!pointsOf.has(id)) continue;
+        if (!pointsOf.has(id) || !ownSide(who, { x: at.x + 0.5, y: at.y, z: at.z + 0.5 })) continue;
         const gap = Math.hypot(at.x + 0.5 - from.x, at.y + 0.5 - from.y, at.z + 0.5 - from.z);
         if (!best || gap < best.gap) best = { at, gap };
       }
@@ -130,7 +154,7 @@ export const MINING: MinigameDef = {
         if (!body || !mine) continue;
         const digging = tick - (lastDig.get(who.key) ?? -99) >= dig;
         // The ore it's after, looked for again only when it digs (a mine is a few hundred blocks).
-        const ore = digging || !oreOf.has(who.key) ? nearestOre(mine, body.location) : oreOf.get(who.key);
+        const ore = digging || !oreOf.has(who.key) ? nearestOre(who, mine, body.location) : oreOf.get(who.key);
         if (!ore) continue;
         oreOf.set(who.key, ore);
         const middle = { x: ore.x + 0.5, y: ore.y, z: ore.z + 0.5 };

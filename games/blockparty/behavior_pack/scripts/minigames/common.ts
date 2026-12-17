@@ -9,7 +9,7 @@
 // throwFrom swings the bot's arm, a bot holds what a minigame gives it and wears what wear() puts on,
 // and botArm (a chest opened, a button pressed, a block placed or broken), botCrouch, botLook,
 // botHold and botShoot (a bow drawn, then let go) show the rest.
-import { BlockPermutation, BlockVolume, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, EntityComponentTypes, EntityDamageCause, EquipmentSlot, GameMode, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, canJump, hitSound, setGroundTest, setPose, stepBot, stripBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
 import { FADED_PROPERTY } from "../fade.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
@@ -189,6 +189,33 @@ export function hide(play: Play, who: Who): void {
   } catch {
     // gone
   }
+}
+
+/**
+ * Waiting to come back after a fall (Capture the Wool, Defend the Core; the user, 2026-12-17): a
+ * player turns spectator (invisible, nothing can touch them) and is held still, a bot fades out; both
+ * are back as they were after `ticks`. The caller moves them and heals them.
+ */
+export function restAway(play: Play, who: Who, ticks: number): void {
+  const body = play.bodyOf(who);
+  if (!body) return;
+  play.freeze(who, ticks);
+  const player = who.player;
+  const mode = player?.getGameMode();
+  try {
+    if (player) player.setGameMode(GameMode.Spectator);
+    else body.setProperty(FADED_PROPERTY, true);
+  } catch {
+    // gone
+  }
+  play.scope.timeout(() => {
+    try {
+      if (player && mode !== undefined && player.isValid) player.setGameMode(mode);
+      else if (!player && body.isValid) body.setProperty(FADED_PROPERTY, false);
+    } catch {
+      // gone
+    }
+  }, ticks);
 }
 
 /** A bot swings its arm, as a player does to open a chest, press a button, place or break a block. */

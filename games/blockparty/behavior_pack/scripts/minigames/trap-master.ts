@@ -6,11 +6,13 @@
 // the barrier after the slime jumps fills with a block pushing up), TNT (TNT falls on a few of its
 // drop spots and blows), cobweb (cobwebs 3 x 3 around each runner in it), tightrope (its fence gates
 // open over the dripstone) and parkour (its jump blocks vanish); each vanished block, opened gate,
-// filled way and cobweb is put back after a moment. The nth button of a kind works the nth trap of
-// that kind. Each runner has 3 lives (a Game setting) and one Leap: being in water or lava, a TNT
+// filled way and cobweb is put back after a moment. Each button works the trap of its kind nearest
+// it (two water log and two lava traps on the user's map, each its own button). Each runner has 3 lives (a Game setting) and one Leap: being in water or lava, a TNT
 // blast, the dripstone, a fall below Kill Y and running out of hearts (real damage: magma and falls
 // hurt) each take a life and send them back to the start; out of lives,
-// they're out. One who reaches the Finish is through and watches the rest (play.finish). The runners
+// they're out. Hearts never grow back by themselves (natural regeneration is off while it plays). One
+// who reaches the Finish is through and watches the rest (play.finish); how many are through shows
+// top right for everyone. The runners
 // win if at least half get through before time; else the master.
 // Bots: the master watches the runners and, when a runner will be in a trap by the time it gets to
 // that trap's button and it goes off, walks onto the button and back off. Runners run the course as
@@ -211,9 +213,28 @@ export const TRAP_MASTER: MinigameDef = {
         const area = { min: { x: Math.min(...xs), y: Math.min(...ys) - 12, z: Math.min(...zs) }, max: { x: Math.max(...xs), y: Math.max(...ys), z: Math.max(...zs) } };
         return [trapOf(kind, area, buttons[0], drops)];
       }
-      return field.regions(TRAPS[kind]).flatMap((area, i) => (buttons[i] ? [trapOf(kind, area, buttons[i])] : []));
+      // Each button works the trap nearest it, the closest pairs first (a booth laid out like its
+      // course: the user's map has the north button for the north trap, listed in the other order).
+      const areas = field.regions(TRAPS[kind]);
+      const pairs = areas.flatMap((area, a) => buttons.map((button, b) => ({ a, b, gap: flat(middleOf(area), middleOf(button)) }))).sort((x, y) => x.gap - y.gap);
+      const usedAreas = new Set<number>();
+      const usedButtons = new Set<number>();
+      const made: Trap[] = [];
+      for (const { a, b } of pairs) {
+        if (usedAreas.has(a) || usedButtons.has(b)) continue;
+        usedAreas.add(a);
+        usedButtons.add(b);
+        made.push(trapOf(kind, areas[a], buttons[b]));
+      }
+      return made;
     });
 
+    // No hearts back by themselves: a hurt runner stays hurt (the user, 2026-12-17).
+    const regen = world.gameRules.naturalRegeneration;
+    world.gameRules.naturalRegeneration = false;
+    play.scope.add(() => {
+      world.gameRules.naturalRegeneration = regen;
+    });
     // Lives, top right for each runner.
     const lives = new Map(runners.map((who) => [who.key, play.setting("lives")]));
     const grace = new Map<string, number>();
@@ -226,6 +247,7 @@ export const TRAP_MASTER: MinigameDef = {
     const nextWay = new Map<string, number>();
     const livesText = (left: number) => `${left} ${left === 1 ? "life" : "lives"}`;
     for (const who of runners) play.score(who, `Lives ${lives.get(who.key)}`);
+    play.status(`Through 0 of ${runners.length}`);
     const hurt = (who: Who, why: string) => {
       if (safe.has(who.key) || play.isOut(who) || now() < (grace.get(who.key) ?? 0)) return;
       grace.set(who.key, now() + GRACE);
@@ -616,6 +638,7 @@ export const TRAP_MASTER: MinigameDef = {
           safe.add(who.key);
           play.score(who, undefined);
           play.say(`${who.name} made it through.`);
+          play.status(`Through ${safe.size} of ${runners.length}`);
           play.finish(who);
           continue;
         }

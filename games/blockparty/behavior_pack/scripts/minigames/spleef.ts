@@ -1,16 +1,17 @@
 // Spleef Duo (2v2, and FFA each alone; docs/plans/block-party-minigames.md): everyone gets a shovel
-// that breaks the snow floor in one hit, and every block broken gives a snowball to throw. A snowball
+// that breaks the snow floor in one hit, and every block broken puts one snowball straight in the
+// inventory (nothing drops; the user, 2026-12-17). A snowball
 // that hits a player knocks them back (Snowball knockback). Dig under the others, or knock them into
 // a hole; a fall (Kill Y) is out. The last team with someone standing wins (each alone: places by
 // when they fell). After the time, the floor crumbles by itself. Bots walk at a rival, break the snow
 // under them now and then, and throw.
 // In a 2v2 the first two spawns are one team's and the last two the other's; the teams show in the
-// dialogue box at the start, and each player's teammate top right. The time left shows top left, then
+// dialogue box at the start, and each team wears its color (Red and Blue leather). The time left shows top left, then
 // "The floor crumbles!" for everyone.
-import { EntityComponentTypes, ItemStack, world } from "@minecraft/server";
+import { EntityComponentTypes, ItemStack, system, world } from "@minecraft/server";
 import type { Who } from "../bots.ts";
-import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, blocksOf, botAim, botArm, botFace, botLook, botStep, botWait, everyTick, fellOut, findBlocks, floorOf, isPlayer, item, nearestOf, onPlan, placesByOut, setBlock, sideMap, throwFrom } from "./common.ts";
+import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
+import { BOT_WALK, blockId, blocksOf, botAim, botArm, botFace, botLook, botStep, botWait, everyTick, fellOut, findBlocks, floorOf, isPlayer, item, nearestOf, onPlan, placesByOut, setBlock, sideMap, teamLeather, throwFrom, wear } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -56,7 +57,9 @@ export const SPLEEF: MinigameDef = {
     // Teams: who's with whom.
     if (sides.some((side) => side.length > 1)) {
       play.notice(`Teams\n${sides.map((side) => side.map((who) => who.name).join(" and ")).join("   against   ")}`);
-      for (const side of sides) for (const who of side) play.score(who, `Teammate ${side.filter((one) => one.key !== who.key).map((one) => one.name).join(", ")}`);
+      sides.forEach((side, s) => {
+        for (const who of side) wear(who, teamLeather(PAINTER_TEAMS[s]?.color ?? "§c"));
+      });
     }
     const outAt = new Map<string, number>();
     const snowball = (who: Who) => {
@@ -66,9 +69,17 @@ export const SPLEEF: MinigameDef = {
         // gone
       }
     };
-    scope.subscribe(world.afterEvents.playerBreakBlock, ({ player, brokenBlockPermutation }) => {
-      const who = everyone.find((one) => one.player?.id === player.id);
-      if (who && brokenBlockPermutation.type.id === SNOW) snowball(who);
+    // Broken by script, so the block drops nothing: one snowball goes straight to the breaker.
+    scope.subscribeBefore(world.beforeEvents.playerBreakBlock, (event) => {
+      if (event.block.typeId !== SNOW) return;
+      event.cancel = true;
+      const who = everyone.find((one) => one.player?.id === event.player.id);
+      const at = event.block.location;
+      system.run(() => {
+        setBlock(dimension, at, "minecraft:air");
+        dimension.playSound(sfx("dig.snow"), at, { volume: 0.7 });
+        if (who && !play.isOut(who)) snowball(who);
+      });
     });
     // A snowball's hit: a push, harder than vanilla's (bots too), never a teammate.
     scope.subscribe(world.afterEvents.projectileHitEntity, (event) => {

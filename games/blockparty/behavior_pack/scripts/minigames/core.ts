@@ -9,7 +9,7 @@
 import { world } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { botArm, botFace, botStep, botWait, everyTick, flat, Hearts, isPlayer, item, moveTo, now, onPlan, setBlock, setScale, wear } from "./common.ts";
+import { botArm, botFace, botStep, botWait, everyTick, flat, Hearts, isPlayer, item, moveTo, now, onPlan, setBlock, setScale, wear, restAway } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -72,7 +72,7 @@ export const CORE: MinigameDef = {
       // Back at their spawn, held there a moment, then whole again.
       const spawn = spawns[defenders.indexOf(who)] ?? spawns[0];
       moveTo(who, play.bodyOf(who), spawn);
-      play.freeze(who, respawn);
+      restAway(play, who, respawn);
       scope.timeout(() => {
         hearts.heal(who);
         resting.delete(who.key);
@@ -81,7 +81,8 @@ export const CORE: MinigameDef = {
     const hearts = new Hearts(play, down, 10);
     hearts.setMax(raider, play.setting("raiderHearts") * 2);
     setScale(play, raider, play.setting("raiderScale"));
-    play.give(raider, item("minecraft:iron_sword"), 0);
+    // The sword may "dig" the Core: in adventure a block's hit only registers on what the held item can break.
+    play.give(raider, item("minecraft:iron_sword", { canDestroy: [CORE_BLOCK] }), 0);
     wear(raider, { head: "minecraft:iron_helmet", chest: "minecraft:iron_chestplate", legs: "minecraft:iron_leggings", feet: "minecraft:iron_boots" });
     for (const who of defenders) {
       play.give(who, item("minecraft:stone_sword"), 0);
@@ -102,6 +103,11 @@ export const CORE: MinigameDef = {
     scope.subscribe(world.afterEvents.entityHitBlock, ({ damagingEntity, hitBlock }) => {
       const loc = hitBlock.location;
       if (loc.x === coreBlock.x && loc.y === coreBlock.y && loc.z === coreBlock.z && play.bodyOf(raider)?.id === damagingEntity.id) hitCore();
+    });
+    // A long dig would break the Core for real: only the hits count.
+    scope.subscribeBefore(world.beforeEvents.playerBreakBlock, (event) => {
+      const loc = event.block.location;
+      if (loc.x === coreBlock.x && loc.y === coreBlock.y && loc.z === coreBlock.z) event.cancel = true;
     });
     let coreSwing = 0;
     play.notice(`${raider.name} raids the Core. Hit it ${needed} times to break it.`);

@@ -14,7 +14,7 @@
 import { EntityComponentTypes, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, botArm, botHold, botStep, everyTick, fellOut, flat, floorOf, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, setBlock, sideMap, teamLeather, wear, winnerBy } from "./common.ts";
+import { BOT_RUN, BOT_WALK, botArm, botHold, botStep, everyTick, fellOut, flat, floorOf, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, setBlock, sideMap, teamLeather, wear, winnerBy, restAway } from "./common.ts";
 import { middleOf, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -138,21 +138,12 @@ export const WOOL_GAME: MinigameDef = {
       const respawn = seconds * 20;
       play.tell(who, `Down! Back in ${seconds} s.`, respawn + 10);
       moveTo(who, play.bodyOf(who), startOf(who));
-      play.freeze(who, respawn);
-      try {
-        who.player?.addEffect("blindness", respawn + 10, { showParticles: false });
-      } catch {
-        // gone
-      }
+      // Out of sight while they wait: spectator for a player, faded for a bot.
+      restAway(play, who, respawn);
       hearts.heal(who);
       scope.timeout(() => {
         resting.delete(who.key);
         hearts.heal(who);
-        try {
-          who.player?.removeEffect("blindness");
-        } catch {
-          // gone
-        }
       }, respawn);
     };
     const hearts = new Hearts(play, down);

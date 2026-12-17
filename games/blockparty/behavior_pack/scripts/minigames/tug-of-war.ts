@@ -2,15 +2,18 @@
 // pool, Red at one end and Blue at the other, everyone watching through one camera from the side.
 // Press jump as fast as you can: every press is a tug toward your end. Teammates pressing within a
 // moment of each other both pull harder. The flag in the rope's middle slides toward the team pulling
-// harder; pull it far enough your way and the other team is dragged into the water. At time, the team
+// harder, and each team's players with it. Nobody goes over the ledge (where the ground under the rope
+// ends) before the whole team is there: the front player waits at the edge while the rest are dragged
+// up behind, and once all of a team stand at the edge they fall in and the other team wins (the user,
+// 2026-12-17). A rope with ground all the way (no ledge) wins at Pull to win instead. At time, the team
 // the flag is nearer wins; dead center is a draw. Only the time left shows (top left): the flag is the
 // score. The players are held on the rope and moved with it (their jump is off); the rope is
-// particles and the flag the board's coin, for now. Bots press 6 to 9 times a second, in time with
+// particles and the flag the board's coin, for now. Bots press 5 to 7 times a second, in time with
 // their teammate about half the time (a Medium bot; the lobby's level moves both).
 import { ButtonState, InputButton, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
-import { botJump, botOdds, botWait, everyTick, now, onPlan, sideMap, spawnIn } from "./common.ts";
+import { blockId, botJump, botOdds, botWait, everyTick, now, onPlan, sideMap, spawnIn } from "./common.ts";
 import { markerView, type Field, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
 
@@ -19,6 +22,10 @@ const SLIDE = 0.25;
 /** The gap between teammates on the rope, and from the flag to the first of each team. */
 const SPACING = 1.6;
 const FIRST = 3;
+/** How close teammates bunch up at the ledge. */
+const BUNCHED = 0.7;
+/** The steps a ledge is looked for in, along the rope. */
+const LEDGE_STEP = 0.25;
 
 /** The tug camera as a view: its marker's own facing (else looking at the rope's middle), or one from the side of the rope. */
 function tugView(field: Field): Required<Spot> | undefined {
@@ -71,6 +78,21 @@ export const TUG_OF_WAR: MinigameDef = {
     let flag = 0;
     let target = 0;
     const lastTug = new Map<string, number>();
+    // Each team's ledge: how far from the middle its ground under the rope ends (undefined: ground all the way).
+    const ledge = sides.map((_, s) => {
+      const sign = s === 0 ? redSign : -redSign;
+      const feet = field.teamSpawns(PAINTER_TEAMS[s]?.id ?? "")[0]?.y ?? middle.y;
+      let last: number | undefined;
+      for (let u = FIRST + SPACING * 2; u >= 0; u -= LEDGE_STEP) {
+        const at = pointAt(sign * u);
+        const below = blockId(dimension, { x: at.x, y: feet - 1, z: at.z });
+        if (below === "" || below === "minecraft:air" || below.includes("water")) return last;
+        last = u;
+      }
+      return undefined;
+    });
+    /** Whether all of a team stand at their ledge, pulled past it. */
+    const over = [false, false];
     const marker = spawnIn(play, "blockparty:coin", pointAt(0), undefined, "");
     // Everyone on the rope, held there; the camera from the side.
     const view = tugView(field);
@@ -90,7 +112,12 @@ export const TUG_OF_WAR: MinigameDef = {
           if (!body) return;
           // Red stands toward its end (redSign), Blue the other way, the flag between them.
           const sign = s === 0 ? redSign : -redSign;
-          const spot = pointAt(flag * redSign + sign * (FIRST + i * SPACING));
+          // How far from the middle, toward the team's end: never past the ledge before the team is all there.
+          const wanted = flag * redSign * sign + FIRST + i * SPACING;
+          const edge = ledge[s];
+          const u = edge === undefined ? wanted : Math.max(wanted, edge + i * BUNCHED);
+          if (edge !== undefined && i === side.length - 1) over[s] = wanted <= edge + i * BUNCHED;
+          const spot = pointAt(sign * u);
           if (Math.hypot(body.location.x - spot.x, body.location.z - spot.z) > 0.08) {
             try {
               body.teleport({ x: spot.x, y: body.location.y, z: spot.z }, { rotation: { x: 0, y: alongX ? (sign > 0 ? 90 : -90) : sign > 0 ? 180 : 0 } });
@@ -135,7 +162,7 @@ export const TUG_OF_WAR: MinigameDef = {
         const side = sideOf.get(who.key) ?? 0;
         const mate = sides[side].find((one) => one.key !== who.key && !one.player);
         // At most 10 presses a second, as fast as a quick player: a Hard bot's waits would come out 1 or 2 ticks.
-        nextBot.set(who.key, tick + Math.max(2, botWait(play, 2 + Math.floor(play.random() * 2))));
+        nextBot.set(who.key, tick + Math.max(3, botWait(play, 3 + Math.floor(play.random() * 2))));
         if (mate && play.random() < botOdds(play, 0.5)) nextBot.set(mate.key, tick + 1);
       }
       flag += (target - flag) * SLIDE;
@@ -150,7 +177,12 @@ export const TUG_OF_WAR: MinigameDef = {
           }
         }
       }
-      if (Math.abs(flag) >= pullToWin) {
+      const fell = over.findIndex(Boolean);
+      if (fell >= 0) {
+        winner = 1 - fell;
+        return true;
+      }
+      if (ledge.some((edge) => edge === undefined) && Math.abs(flag) >= pullToWin) {
         winner = flag > 0 ? 0 : 1;
         return true;
       }
@@ -161,9 +193,14 @@ export const TUG_OF_WAR: MinigameDef = {
       const losers = sides[1 - winner];
       play.say(`${winner === 0 ? "Red" : "Blue"} pulled ${losers.map((who) => who.name).join(" and ")} into the water.`);
       dimension.playSound(sfx("random.splash"), middle, { volume: 1.5 });
+      const sign = winner === 1 ? redSign : -redSign;
+      const edge = ledge[1 - winner];
       for (const who of losers) {
         try {
-          play.bodyOf(who)?.teleport({ x: middle.x, y: middle.y + 1, z: middle.z });
+          const body = play.bodyOf(who);
+          // Off the ledge, into the water below it (else to the middle, as with no ledge).
+          const at = edge === undefined ? middle : pointAt(sign * (edge - 1));
+          body?.teleport({ x: at.x, y: (body?.location.y ?? middle.y) + 0.2, z: at.z });
         } catch {
           // gone
         }
