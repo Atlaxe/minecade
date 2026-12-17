@@ -32,6 +32,8 @@ export const MOB_FREEZE: MinigameDef = {
   id: "mobfreeze",
   name: "Mob Freeze",
   kind: "ffa",
+  // Its own "Go" subtitle starts it.
+  quietStart: true,
   rules: "Creep toward the Warden while it looks away. When it turns round, freeze: move while it watches and you go back to the start.",
   tutorial: [
     {
@@ -86,9 +88,12 @@ export const MOB_FREEZE: MinigameDef = {
         // unloaded
       }
     };
+    /** Go, Turning or Freeze as a subtitle for everyone still on their way (the user, 2026-12-17), up for the phase. */
+    const showPhase = () => {
+      for (const who of everyone) if (!finished.includes(who.key)) play.title("", PHASE_WORDS[phase], phaseLeft + 10, who);
+    };
     const enter = (next: typeof phase) => {
       phase = next;
-      play.status(PHASE_WORDS[next]);
       if (next === "away") {
         phaseLeft = awayTicks();
         turn(facing + 180);
@@ -105,9 +110,9 @@ export const MOB_FREEZE: MinigameDef = {
         turn(facing);
         sound("mob.warden.roar");
       }
+      showPhase();
     };
-    play.notice("Creep up while it looks away!");
-    play.status(PHASE_WORDS.away);
+    showPhase();
     await everyTick(play, total, (tick) => {
       phaseLeft--;
       if (phaseLeft <= 0) {
@@ -127,7 +132,12 @@ export const MOB_FREEZE: MinigameDef = {
         if (over(finish, body.location)) {
           finished.push(who.key);
           // A title, not the corner (the user, 2026-12-17).
-          play.title("You made it!", "", 50, who);
+          play.title("§aYou made it!", "", 50, who);
+          try {
+            who.player?.playSound(sfx("note.pling"), { pitch: 1.4 });
+          } catch {
+            // gone
+          }
           botStop(play, who);
           continue;
         }
@@ -156,12 +166,11 @@ export const MOB_FREEZE: MinigameDef = {
         sound("mob.warden.sonic_boom");
         const start = starts.get(who.key);
         if (start) moveTo(who, body, start);
-        play.tell(who, "It saw you move! Back to the start.");
+        play.tell(who, "§cIt saw you move!", 40);
       }
       if (tick % 5 === 0) play.clock(total - tick);
       return finished.length >= everyone.filter((who) => play.bodyOf(who)).length;
     });
-    play.status("");
     // Those who made it in order, then the rest by how close they got.
     const gapOf = (key: string) => {
       const who = everyone.find((one) => one.key === key);

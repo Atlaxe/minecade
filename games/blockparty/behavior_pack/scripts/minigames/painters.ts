@@ -71,7 +71,7 @@ export const PAINTERS: MinigameDef = {
     const total = play.setting("playTime") * 20;
     for (const who of sides.flat()) who.player?.playSound(sfx("note.pling"), { volume: 0.7, pitch: 1.2 });
     // One notice for everyone (no titles): who paints for which team.
-    play.notice(`Paint!\n${sides.map((members, side) => `${TEAMS[side].name}§r: ${members.map((who) => who.name).join(" and ")}`).join("   ")}`);
+    play.notice("Paint!");
     /** Each floor block's team (by x * depth + z), -1 while unpainted. */
     const painted = new Int8Array(width * depth).fill(-1);
     const counts = [0, 0];

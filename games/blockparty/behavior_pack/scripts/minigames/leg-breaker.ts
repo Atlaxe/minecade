@@ -11,7 +11,7 @@
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botPace, botStep, everyTick, flat, Hearts, isPlayer, moveTo, onPlan, placesBy, setBlock, stepToward, walkThrough } from "./common.ts";
+import { BOT_WALK, blockId, botPace, botStep, everyTick, flat, grounded, Hearts, isPlayer, moveTo, onPlan, placesBy, setBlock, stepToward, walkThrough } from "./common.ts";
 import { inOrder, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -51,6 +51,14 @@ function dropNear(play: Play, at: Vector3): Vector3 | undefined {
     }
   }
   return best?.at;
+}
+
+/** Where the feet of a body falling at `at` land: over the first block below it that isn't walked through (40 down at most). */
+function landingY(play: Play, at: Vector3): number | undefined {
+  for (let y = Math.floor(at.y) - 1; y >= Math.floor(at.y) - 40; y--) {
+    if (!walkThrough(blockId(play.dimension, { x: at.x, y, z: at.z }))) return y + 1;
+  }
+  return undefined;
 }
 
 /** Lays `count` random layers in a box, evenly spaced; returns each layer's height. */
@@ -161,16 +169,19 @@ export const LEG_BREAKER: MinigameDef = {
           continue;
         }
         if (who.player) continue;
-        // A bot heads for the nearest drop on its level (looked for again once it lands lower); falling, it lets itself fall.
+        // A bot heads for the nearest drop on the level it stands on, or, falling, on the layer it will land on, steering
+        // toward it on the way down as a player does (the user, 2026-12-17: they fell, waited, then moved).
+        const falling = !grounded(body);
+        const level = falling ? landingY(play, body.location) : Math.floor(body.location.y + 0.05);
         const hole = holes.get(who.key);
-        if (!hole || Math.abs(hole.y - body.location.y) > 1.5 || tick % 40 === 0) {
-          const next = dropNear(play, body.location);
+        if (level !== undefined && (!hole || Math.floor(hole.y) !== level || tick % 40 === 0)) {
+          const next = dropNear(play, { x: body.location.x, y: level, z: body.location.z });
           if (next) holes.set(who.key, next);
           else holes.delete(who.key);
         }
         const target = holes.get(who.key);
         // Close to it, straight in: a route stops at the edge of a gap.
-        if (target && flat(body.location, target) < DROP_NEAR) stepToward(body, target, botPace(play, BOT_WALK), 0.05);
+        if (target && (falling || flat(body.location, target) < DROP_NEAR)) stepToward(body, target, botPace(play, BOT_WALK), 0.05);
         else if (target) botStep(play, who, target, BOT_WALK, 0.15);
       }
       if (tick % 5 === 0) play.clock(total - tick);

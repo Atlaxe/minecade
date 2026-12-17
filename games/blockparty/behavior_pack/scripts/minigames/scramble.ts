@@ -9,8 +9,8 @@
 // Towers of Fortune's blacklist). Players are kept inside their own ring.
 // Each round starts the same for everyone (the user): back on their start spot, their inventory
 // empty, and the item to find shown as a title, its name over "Find it in your chests" (no dialogue
-// box, no line above the hotbar). The time left shows top left. A find plays a pling for its player
-// and shows as a title for everyone ("You found it!" for them, their name for the rest).
+// box, no line above the hotbar). The time left shows top left, the round in its own bubble top
+// right. A find plays a pling for its player and shows "You found it!" to them alone.
 // Bots open a chest every 2 to 3 seconds, finding the item when they open its chest: each one looked
 // at, opened with a swing of the arm and the chest's sound, the item held up once it's found.
 import { EntityComponentTypes, ItemStack, ItemTypes, type Vector3 } from "@minecraft/server";
@@ -142,6 +142,7 @@ export const SCRAMBLE: MinigameDef = {
     };
     for (let round = 1; round <= rounds && !scope.disposed; round++) {
       const call = pick(CALLS, play.random);
+      play.rounds(round, rounds);
       // Everyone's chests the same: the call plus 107 different items, dealt out across the 4 chests so
       // every slot is full: scramble.json's fill first, then other vanilla items.
       const listed = shuffled([...new Set(FILL)].filter((id) => id !== call), play.random);
@@ -182,7 +183,8 @@ export const SCRAMBLE: MinigameDef = {
         } catch {
           // gone
         }
-        for (const one of everyone) if (one.player) play.title(one === who ? "You found it!" : `${who.name} found it!`, "", 30, one);
+        // Nobody else hears who found it (the user, 2026-12-17).
+        play.title("§aYou found it!", "", 30, who);
       };
       await everyTick(play, roundTime, (tick) => {
         for (const who of play.inPlay()) {

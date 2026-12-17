@@ -48,7 +48,7 @@ import {
   type Vector3,
 } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { ARENA_SLOT, Minigame, describeError, draw, facingOf, hudText, log, say, showForm, spacesOf, worldPoint, type Down, type DownDecision, type GameContext, type Hit, type MapPosition, type Result, type SpawnReason } from "@minecade/minigame-core";
+import { ARENA_SLOT, HUD_MARK, Minigame, bestOfCodes, describeError, draw, facingOf, hudText, log, say, showForm, spacesOf, worldPoint, type Down, type DownDecision, type GameContext, type Hit, type MapPosition, type Result, type SpawnReason } from "@minecade/minigame-core";
 import { BLOCK_PARTY_BOARD, type MapEdit, type MapSettingConfig } from "@minecade/minigame-core/config";
 import registry from "#registry";
 import skins from "#skins";
@@ -354,6 +354,8 @@ export class BlockPartySpike extends Minigame<Config> {
   private readonly ownScores = new Map<string, string>();
   /** The minigame's clock top left, in seconds (Play.clock), while a timed one plays. */
   private minigameClock: number | undefined;
+  /** A round-based minigame's round of all of them (Play.rounds), its own bubble top right. */
+  private minigameRounds: { now: number; total: number } | undefined;
   /** The board's words above the hotbar (barText: a turn's start) and the tick they go at. */
   private barWords: { text: string; until: number } | undefined;
   /** Players put on the pre-game podium who haven't rolled for turn order yet (by key): they may walk. */
@@ -488,6 +490,7 @@ export class BlockPartySpike extends Minigame<Config> {
         this.hints.set(key, { text, until: system.currentTick + ticks });
       },
       clock: (seconds) => (this.minigameClock = seconds),
+      rounds: (count) => (this.minigameRounds = count),
       score: (key, text) => {
         if (text === undefined || text === "") this.ownScores.delete(key);
         else this.ownScores.set(key, text);
@@ -1479,7 +1482,10 @@ export class BlockPartySpike extends Minigame<Config> {
     }
     // A minigame's hint for this player shows above their hotbar, over the board's words and their top right.
     const words = hint ? hint.text : !top && this.barWords ? this.barWords.text : "";
-    const line = words && (hint || !top) ? `${KEEP_UP}${words}§r${codes}` : top ? `${hudText(top)}${codes}` : `${KEEP_UP}${NO_WORDS_CODE}${codes}`;
+    // A round-based minigame's "2 / 5" in the core's rounds bubble beside the words (the user, 2026-12-17).
+    const count = this.runner?.active ? this.minigameRounds : undefined;
+    const rounds = count ? bestOfCodes({ display: "progress", now: count.now, total: count.total }) : "";
+    const line = words && (hint || !top) ? `${KEEP_UP}${words}§r${codes}` : top ? `${hudText(top)}${rounds}${codes}` : rounds ? `${HUD_MARK}${rounds}${codes}` : `${KEEP_UP}${NO_WORDS_CODE}${codes}`;
     if (!force && line === tests.sentLine && system.currentTick - (tests.sentAt ?? 0) < BAR_RESEND) return;
     tests.sentLine = line;
     tests.sentAt = system.currentTick;

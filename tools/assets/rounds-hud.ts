@@ -10,7 +10,7 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ROUND_COLORS, ROUND_COUNT, ROUND_WON, SIDE_COLOR, SIDE_TENS, SIDE_UNITS } from "../../packages/minigame-core/src/hud.ts";
+import { PROGRESS_SLASH, ROUND_COLORS, ROUND_COUNT, ROUND_WON, SIDE_COLOR, SIDE_TENS, SIDE_UNITS } from "../../packages/minigame-core/src/hud.ts";
 
 export const ROUNDS_HUD_FILE = fileURLToPath(new URL("../../packages/minigame-core/resource_pack/ui/minecade_rounds.json", import.meta.url));
 
@@ -77,7 +77,8 @@ function score(): Control {
   const controls: Control[] = [];
   for (let place = 1; place <= SIDES; place++) {
     const side = `${SIDE_COLOR}§${place}`;
-    if (place > 1) controls.push({ [`bar_${place}@minecade_rounds.digit`]: { text: " | ", color: color("7"), ...only(has(side), lacks(side)) } });
+    if (place > 1) controls.push({ [`bar_${place}@minecade_rounds.digit`]: { text: " | ", color: color("7"), ...only(`(${has(side)} and ${lacks(PROGRESS_SLASH)})`, `(${lacks(side)} or ${has(PROGRESS_SLASH)})`) } });
+    if (place === 2) controls.push({ [`slash_${place}@minecade_rounds.digit`]: { text: " / ", color: color("7"), ...only(`(${has(side)} and ${has(PROGRESS_SLASH)})`, `(${lacks(side)} or ${lacks(PROGRESS_SLASH)})`) } });
     controls.push({
       [`side_${place}`]: {
         type: "stack_panel",

@@ -1,7 +1,6 @@
-// Quiz Floor (FFA; docs/plans/block-party-minigames.md): a question shows in the dialogue box (the
-// user, 2026-12-17: back from the chat) with its 4 answers under it, each on one of 4 colored pads
-// (red X, blue +, yellow O, green []: plain letters, so the font is Minecraft's own; the marks are for
-// players who can't tell the colors apart). Each pad's
+// Quiz Floor (FFA; docs/plans/block-party-minigames.md): a question shows as a subtitle and its 4
+// answers float as name tags in their pad's color 3 blocks over each of 4 colored pads (the user,
+// 2026-12-17: no dialogue box, no icons). Each pad's
 // color is its type in the editor (regions answers.red and so on), so the game's colors are the map's;
 // an older map's four untyped pads go in that order. At most 5 questions. There is no lock in: when the
 // time (8 seconds, a second shorter every question) is up, the pad under a player is their answer.
@@ -11,13 +10,16 @@
 // The answer time shows top left.
 import file from "../../../minigames/quiz.json";
 import { MARKUP, QUIZ_PADS } from "./arenas.ts";
-import { BOT_WALK, blockId, blocksOf, botOdds, botStep, botWait, everyTick, onPlan, placesByOut, setBlock, shuffled, spotIn } from "./common.ts";
-import { inOrder, over, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
+import { BOT_WALK, blockId, blocksOf, botOdds, botStep, botWait, everyTick, onPlan, placesByOut, removeEntity, setBlock, shuffled, spawnIn, spotIn } from "./common.ts";
+import { inOrder, middleOf, over, type Field, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 export const QUESTIONS: readonly { question: string; answers: string[]; right: number }[] = file.questions;
-/** Each pad's color and its icon (red X, blue plus, yellow circle, green square). */
-const PADS = QUIZ_PADS.map((pad) => pad.text);
+/** Each pad's color code (its text's, without the icon). */
+const PAD_COLORS = QUIZ_PADS.map((pad) => pad.text.slice(0, 2));
+/** What carries an answer's name tag (always shown, floating, no hitbox in the way), and how far over its pad. */
+const LABEL = "blockparty:kitchen_station";
+const LABEL_HEIGHT = 3;
 
 /** The 4 pads in answer order: each color's own typed box, else an older map's untyped pads in order. */
 function padsOf(field: Field): WorldBox[] | undefined {
@@ -39,7 +41,7 @@ export const QUIZ: MinigameDef = {
   rules: "Stand on the pad of the right answer when time is up. A wrong answer is out.",
   tutorial: [
     {
-      objective: "A question comes with 4 answers, one over each pad (red X, blue +, yellow O, green []). When time is up, the pad you stand on is your answer. Wrong is out.",
+      objective: "A question comes with 4 answers, one floating over each colored pad. When time is up, the pad you stand on is your answer. Wrong is out.",
     },
   ],
   ...onPlan("quiz"),
@@ -64,10 +66,12 @@ export const QUIZ: MinigameDef = {
     for (const q of shuffled(QUESTIONS, play.random).slice(0, count)) {
       if (scope.disposed || (everyone.length > 1 && play.inPlay().length <= 1)) break;
       round++;
+      play.rounds(round, count);
       const answerTime = Math.max(SHORTEST, firstTime - (round - 1)) * 20;
       for (const who of play.inPlay()) who.player?.playSound(sfx("note.pling"), { volume: 0.7 });
-      // In the dialogue box again (the user, 2026-12-17): the question, then the four answers under it.
-      play.notice(`${q.question}\n${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("\n")}`, answerTime + 10);
+      // No dialogue box (the user, 2026-12-17): the question a subtitle, each answer in its pad's color 3 blocks over its middle, no icons.
+      play.title("", q.question, answerTime + 10);
+      const labels = pads.map((pad, i) => spawnIn(play, LABEL, { ...middleOf(pad), y: pad.min.y + 1 + LABEL_HEIGHT }, undefined, `${PAD_COLORS[i]}${q.answers[i]}`));
       const botPlan = new Map(play.inPlay().filter((who) => !who.player).map((who) => [who.key, play.random() < botOdds(play, 0.6) ? q.right : Math.floor(play.random() * 4)]));
       const botSpot = new Map([...botPlan].map(([key, pad]) => [key, spotIn(pads[pad], play.random, 1)]));
       const start = botWait(play, 40 + Math.floor(play.random() * 40));
@@ -97,8 +101,10 @@ export const QUIZ: MinigameDef = {
       const floor = blocksOf({ min: lit.min, max: { ...lit.max, y: lit.min.y } });
       const before = floor.map((at) => blockId(dimension, at));
       for (const at of floor) setBlock(dimension, at, "minecraft:sea_lantern");
-      play.notice(`Answer: ${PADS[q.right]}§r ${q.answers[q.right]}`, REVEAL);
+      // Only the right answer's label stays up while its pad is lit.
+      labels.forEach((label, i) => i !== q.right && removeEntity(label));
       await scope.wait(REVEAL);
+      for (const label of labels) removeEntity(label);
       floor.forEach((at, i) => setBlock(dimension, at, before[i] || "minecraft:white_concrete"));
     }
     return { places: placesByOut(everyone.map((who) => who.key), outAt) };

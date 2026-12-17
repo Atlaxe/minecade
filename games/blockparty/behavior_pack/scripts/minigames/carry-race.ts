@@ -2,8 +2,9 @@
 // the other on their head, the one maze shared by both teams. The walker is blinded: a black screen
 // (the camera's fade, held and laid again before it lifts) over the blindness effect (the user,
 // 2026-12-17: completely blind); the rider sees the whole maze: the rider guides the walker over
-// voice, and has four items that call Left, Right, Straight and Back (a use shows that word on the
-// walker's own line, with a sound). First team to the
+// voice, and holds a carrot on a stick: they look the way to go and use it, and the walker gets
+// that as a turn from the way they face (Left, Right, Straight or Back) in a title, with a sound
+// (the user, 2026-12-17). First team to the
 // Finish wins; at time, the team nearer the Finish wins. The rider rides the walker with the players
 // pack (private_packs/players) when both are players and it's installed; otherwise the game keeps
 // the rider over the walker's head itself. A player only ever walks under another player: a player
@@ -19,8 +20,8 @@ import { middleOf, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 const CALLS = ["Left", "Right", "Straight", "Back"] as const;
-/** Each call's item, in CALLS' order: vanilla items whose use reaches the script (the call is the item's name). */
-const CALL_ITEMS = ["minecraft:clock", "minecraft:lodestone_compass", "minecraft:compass", "minecraft:recovery_compass"] as const;
+/** The rider's one item: a use calls the way they look, as the walker's turn (the user, 2026-12-17). */
+const POINTER = "minecraft:carrot_on_a_stick";
 /** How high over the walker's feet the rider is kept. */
 const RIDE = 1.67;
 /** Ticks between a bot rider's calls (a Medium bot's: botWait). */
@@ -77,7 +78,7 @@ export const CARRY_RACE: MinigameDef = {
     {
       objective: "Walker: you are blind, so carry your rider through the maze by what they say. Rider: you see the whole maze, call the way. First team out wins.",
       controls: [
-        { input: "use", what: "Rider: call a way to your walker" },
+        { input: "use", item: "textures/items/carrot_on_a_stick", what: "Rider: look a way and call it to your walker" },
       ],
     },
   ],
@@ -132,24 +133,29 @@ export const CARRY_RACE: MinigameDef = {
       }),
     );
     const doubts = new Map<string, Doubt>();
-    for (const rider of riders) if (rider) CALLS.forEach((call, slot) => play.give(rider, item(CALL_ITEMS[slot], { name: call }), slot));
+    for (const rider of riders) if (rider) play.give(rider, item(POINTER), 0);
     /** A player's latest call to their bot walker: the way it walks, till when. */
     const told = sides.map((): { yaw: number; until: number } | undefined => undefined);
-    const call = (s: number, word: string) => {
+    /** A call to the walker: a title for them (the user, 2026-12-17), a sound, and for a bot walker the way it walks (`yaw`, else the turn's from its facing). */
+    const call = (s: number, word: (typeof CALLS)[number], yaw?: number) => {
       const walker = walkers[s];
       const walkerBody = play.bodyOf(walker);
-      if (riders[s]?.player && walkerBody && !isPlayer(walkerBody)) {
-        const yaw = walkerBody.getRotation().y + CALL_TURN[word as (typeof CALLS)[number]];
-        told[s] = { yaw, until: now() + CALL_KEPT };
-      }
-      play.tell(walker, `${word}!`, 30);
-      const body = play.bodyOf(walker);
-      if (body) dimension.playSound(sfx("note.pling"), body.location, { pitch: CALLS.indexOf(word as never) * 0.2 + 0.8 });
+      if (riders[s]?.player && walkerBody && !isPlayer(walkerBody)) told[s] = { yaw: yaw ?? walkerBody.getRotation().y + CALL_TURN[word], until: now() + CALL_KEPT };
+      play.title(word, "", 30, walker);
+      if (walkerBody) dimension.playSound(sfx("note.pling"), walkerBody.location, { pitch: CALLS.indexOf(word) * 0.2 + 0.8 });
     };
+    // The rider looks where to go and uses the carrot on a stick: the walker hears it as a turn from the way they face.
     scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
       const s = riders.findIndex((rider) => rider?.player?.id === source.id);
-      if (s < 0 || !itemStack.nameTag || !CALLS.includes(itemStack.nameTag as never)) return;
-      call(s, itemStack.nameTag);
+      if (s < 0 || itemStack.typeId !== POINTER) return;
+      const walkerBody = play.bodyOf(walkers[s]);
+      if (!walkerBody) return;
+      const view = source.getViewDirection();
+      const at = walkerBody.location;
+      const toward = { x: at.x + view.x * 4, y: at.y, z: at.z + view.z * 4 };
+      // A bot walker goes the pointed way, squared to the maze.
+      const yaw = Math.round(yawToward(at, toward) / 90) * 90;
+      call(s, turnTo(walkerBody.getRotation().y, at, toward), yaw);
     });
     const paths = new Map<string, { path: Vector3[]; at: number }>();
     const lastCall = sides.map(() => 0);
@@ -171,7 +177,8 @@ export const CARRY_RACE: MinigameDef = {
         const riderBody = rider && play.bodyOf(rider);
         if (rider && riderBody && !riding[s]) {
           try {
-            riderBody.teleport({ x: body.location.x, y: body.location.y + RIDE, z: body.location.z }, { keepVelocity: false });
+            // Its own look kept: the rider looks about freely (the user, 2026-12-17).
+            riderBody.teleport({ x: body.location.x, y: body.location.y + RIDE, z: body.location.z }, { keepVelocity: false, rotation: riderBody.getRotation() });
             if (!rider.player) riderBody.clearVelocity();
           } catch {
             // gone

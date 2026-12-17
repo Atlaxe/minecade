@@ -102,7 +102,7 @@ export const CORE: MinigameDef = {
       if (loc.x === coreBlock.x && loc.y === coreBlock.y && loc.z === coreBlock.z) event.cancel = true;
     });
     let coreSwing = 0;
-    play.notice(`${raider.name} raids the Core. Hit it ${needed} times to break it.`);
+    play.notice(`Raid!\nThe Core breaks in ${needed} hits`);
     await everyTick(play, total, (tick) => {
       const raiderBody = play.bodyOf(raider);
       if (raiderBody && !isPlayer(raiderBody) && !raiderDown) {

@@ -171,7 +171,8 @@ export const SLITHER: MinigameDef = {
       }
       return way;
     };
-    play.notice(sides.map((side, index) => `${COLORS[index % COLORS.length].name}§r ${side.map((who) => who.name).join(" and ")}`).join("   "));
+    // Each player their own color as a title, never the teams (the user, 2026-12-17).
+    sides.forEach((side, index) => side.forEach((who) => play.title(COLORS[index % COLORS.length].name, "Your color", 60, who)));
     const shown = sides.map(() => -1);
     const lastSound = new Map<string, number>();
     for (const who of sides.flat()) who.player?.playSound(sfx("note.pling"), { volume: 0.7, pitch: 1.2 });

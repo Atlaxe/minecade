@@ -121,21 +121,20 @@ export const SURVIVAL: MinigameDef = {
     const foesOf = (who: Who) => play.inPlay().filter((one) => sideOf.get(one.key) !== sideOf.get(who.key));
     const sidesLeft = () => new Set(play.inPlay().map((who) => sideOf.get(who.key))).size;
     if (grace > 0) {
-      play.notice(`No fighting for ${Math.round(grace / 20)} seconds: grab what you can!`);
-      play.status("No fighting yet");
+      play.notice(`Grab loot!\nNo fighting for ${Math.round(grace / 20)} s`);
     }
     await everyTick(play, total, (t) => {
       tick = t;
       if (t === grace) {
         play.hits("real");
         if (grace > 0) {
-          play.notice("Fight!");
+          play.notice("§cFight!");
           dimension.playSound(sfx("note.bell"), middle, { volume: 1.5 });
-          play.status("");
         }
       }
       if (t === borderStart && borderStart > 0) {
-        play.notice("The border is closing in!");
+        // A title, not the dialogue box (the user, 2026-12-17).
+        play.title("§cBorder closing!", "", 60);
         dimension.playSound(sfx("note.bass"), middle, { volume: 1.5 });
       }
       // The border: from the arena's edge to its end size, over the time after it starts closing.
@@ -146,7 +145,7 @@ export const SURVIVAL: MinigameDef = {
         if (!body) continue;
         if (t >= borderStart && t % BORDER_HURT === 0 && square(body.location, middle) > radius) {
           hearts.hurt(who, 2, undefined, "border", (one) => out(one, "was caught by the border"));
-          play.tell(who, "Outside the border! Get back in.", BORDER_HURT + 5);
+          play.tell(who, "§cOutside the border!", BORDER_HURT + 5);
         }
         if (isPlayer(body)) continue;
         // A bot: chests first, then the fight (always back inside the border).

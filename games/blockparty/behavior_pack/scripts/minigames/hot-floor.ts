@@ -180,7 +180,8 @@ export const HOT_FLOOR: MinigameDef = {
         if (tick === countdown + BOT_DROP) for (const who of play.inPlay()) if (dropping.has(who.key)) fell(who);
         // The round and the color top right only (the user, 2026-11-18: no notice in the dialogue box), the countdown top left.
         if (tick === 0) {
-          play.status(`Round ${round}: ${COLORS[color].name.slice(2)}`);
+          // The color alone top right: the bare minimum (the user, 2026-12-17).
+          play.status(COLORS[color].name.slice(2));
           dimension.playSound(sfx("note.pling"), middle, { volume: 1 });
         }
         if (tick < countdown && (tick === 0 || (countdown - tick) % 5 === 0)) play.clock(countdown - tick);

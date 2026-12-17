@@ -134,6 +134,19 @@ export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
     } else if (y > 0 && sinceJump(body) > RISE_TICKS && !flying) y = 0;
     // Nothing under it: it falls, even when the engine still reads it on the ground (the block under it was broken).
     if (y <= 0.01 && y > -BOT_GRAVITY && sinceJump(body) > RISE_TICKS && !flying && !ground) y = -BOT_GRAVITY;
+    // In water a bot swims as a player holding jump does (the user, 2026-12-17: bots stuck in water):
+    // up to the surface, slower along, and a jump out onto a bank in front of it.
+    if (!flying && waterAt(body, 0.3)) {
+      const along = Math.hypot(x, z);
+      if (along > 0.01 && bankAhead(body, x / along, z / along) && canJump(body)) {
+        y = 0.42;
+        jumped.set(body.id, system.currentTick);
+      } else if (sinceJump(body) > RISE_TICKS) {
+        y = waterAt(body, 1.5) ? SWIM_UP : waterAt(body, 0.8) ? SWIM_UP / 2 : y;
+        x *= SWIM_ALONG;
+        z *= SWIM_ALONG;
+      }
+    }
     body.clearVelocity();
     body.applyImpulse({ x, y, z });
     if (Math.hypot(x, z) > 0.01) {
@@ -144,6 +157,44 @@ export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
   } catch {
     // gone
   }
+}
+
+/** A swimming bot's rise a tick (a player holding jump in water), and its speed along, a share of a walk's. */
+const SWIM_UP = 0.1;
+const SWIM_ALONG = 0.7;
+
+function idAt(body: Entity, x: number, y: number, z: number): string {
+  try {
+    return body.dimension.getBlock({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) })?.typeId ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Whether the block `up` blocks over a bot's feet is water. */
+function waterAt(body: Entity, up: number): boolean {
+  try {
+    return idAt(body, body.location.x, body.location.y + up, body.location.z).includes("water");
+  } catch {
+    // gone
+    return false;
+  }
+}
+
+/** Whether a block stops a body: not air, water or a plant it swims or walks through. */
+function blocks(id: string): boolean {
+  return id !== "" && id !== "minecraft:air" && !/water|seagrass|kelp|_grass$|fern|flower|lily_pad/.test(id);
+}
+
+/** A bank a swimming bot can climb out onto, the way (`ux`, `uz`): ground a block or two up just ahead, with room over it. */
+function bankAhead(body: Entity, ux: number, uz: number): boolean {
+  const { x, y, z } = body.location;
+  const ax = x + ux * 0.7;
+  const az = z + uz * 0.7;
+  for (const step of [0, 1]) {
+    if (blocks(idAt(body, ax, y + 0.5 + step, az)) && !blocks(idAt(body, ax, y + 1.5 + step, az)) && !blocks(idAt(body, ax, y + 2.5 + step, az))) return true;
+  }
+  return false;
 }
 
 /**
@@ -284,10 +335,22 @@ const held = new Map<string, string>();
 export function holdItem(body: Entity, itemId: string | undefined): void {
   if (itemId) held.set(body.id, itemId);
   else held.delete(body.id);
+  const send = () => body.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId ?? "air"}`);
   try {
-    body.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId ?? "air"}`);
+    send();
   } catch {
     // gone, or not an item this server knows
+  }
+  // Sent again a moment later: an item given as a body is made (before its skin's model is in) can draw at the head (the user, 2026-12-17).
+  // shortcut: a guess at the cause, unseen; if items still sit on heads, look at the client's attach timing.
+  if (itemId) {
+    system.runTimeout(() => {
+      try {
+        if (body.isValid && held.get(body.id) === itemId) send();
+      } catch {
+        // gone
+      }
+    }, 10);
   }
 }
 
@@ -299,11 +362,22 @@ export function heldBy(body: Entity): string | undefined {
 /** Forgets a body that's gone: what it held, and any crouch tap of its own. */
 function forget(id: string): void {
   held.delete(id);
+  worn.delete(id);
   tapping.delete(id);
 }
 
+type Worn = { head?: string; chest?: string; legs?: string; feet?: string };
+/** What each bot body wears (wearArmor), by entity id: a rest away takes it off and puts it back. */
+const worn = new Map<string, Worn>();
+
+/** What a bot wears (wearArmor), if anything. */
+export function wornBy(body: Entity): Worn | undefined {
+  return worn.get(body.id);
+}
+
 /** A bot puts on armor, by slot (anything left out stays as it is). */
-export function wearArmor(body: Entity, armor: { head?: string; chest?: string; legs?: string; feet?: string }): void {
+export function wearArmor(body: Entity, armor: Worn): void {
+  worn.set(body.id, { ...worn.get(body.id), ...armor });
   for (const [slot, id] of [
     ["head", armor.head],
     ["chest", armor.chest],
@@ -322,6 +396,7 @@ export function wearArmor(body: Entity, armor: { head?: string; chest?: string; 
 /** A bot's hands and armor emptied: an invisible body still shows what it holds and wears. */
 export function stripBot(body: Entity): void {
   holdItem(body, undefined);
+  worn.delete(body.id);
   for (const slot of ["head", "chest", "legs", "feet"]) {
     try {
       body.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`);

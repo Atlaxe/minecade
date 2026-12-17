@@ -5,10 +5,10 @@
 // a hole; a fall (Kill Y) is out. The last team with someone standing wins (each alone: places by
 // when they fell). After the time, the floor crumbles by itself. Bots walk at a rival, break the snow
 // under them now and then, and throw.
-// In a 2v2 the first two spawns are one team's and the last two the other's; the teams show in the
-// dialogue box at the start, and each team wears its color (Red and Blue leather). The time left shows top left, then
-// "The floor crumbles!" for everyone.
-import { EntityComponentTypes, ItemStack, system, world } from "@minecraft/server";
+// In a 2v2 the first two spawns are one team's and the last two the other's; each team wears its
+// color (Red and Blue leather), and no words name the teams. The time left shows top left, then
+// "The floor crumbles!" as a title.
+import { EntityComponentTypes, ItemStack, world } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { BOT_WALK, blockId, blocksOf, botAim, botArm, botFace, botLook, botStep, botWait, everyTick, fellOut, findBlocks, floorOf, isPlayer, item, nearestOf, onPlan, placesByOut, setBlock, sideMap, teamLeather, throwFrom, wear } from "./common.ts";
@@ -49,9 +49,8 @@ export const SPLEEF: MinigameDef = {
     if (found.length === 0) for (const at of snow) setBlock(dimension, at, SNOW);
     for (const who of everyone) play.give(who, item("minecraft:diamond_shovel", { canDestroy: [SNOW] }), 0);
     play.hits("push", 1);
-    // Teams: who's with whom.
+    // Each team in its color; no words about teams (the user, 2026-12-17).
     if (sides.some((side) => side.length > 1)) {
-      play.notice(`Teams\n${sides.map((side) => side.map((who) => who.name).join(" and ")).join("   against   ")}`);
       sides.forEach((side, s) => {
         for (const who of side) wear(who, teamLeather(PAINTER_TEAMS[s]?.color ?? "§c"));
       });
@@ -64,17 +63,16 @@ export const SPLEEF: MinigameDef = {
         // gone
       }
     };
-    // Broken by script, so the block drops nothing: one snowball goes straight to the breaker.
-    scope.subscribeBefore(world.beforeEvents.playerBreakBlock, (event) => {
-      if (event.block.typeId !== SNOW) return;
-      event.cancel = true;
+    // Broken as vanilla breaks it, so holding the button digs on block after block (the user, 2026-12-17: a
+    // break cancelled and redone by script stopped the dig each time); no block drops anything while it plays,
+    // and one snowball goes straight to the breaker.
+    const drops = world.gameRules.doTileDrops;
+    world.gameRules.doTileDrops = false;
+    scope.add(() => (world.gameRules.doTileDrops = drops));
+    scope.subscribe(world.afterEvents.playerBreakBlock, (event) => {
+      if (event.brokenBlockPermutation.type.id !== SNOW) return;
       const who = everyone.find((one) => one.player?.id === event.player.id);
-      const at = event.block.location;
-      system.run(() => {
-        setBlock(dimension, at, "minecraft:air");
-        dimension.playSound(sfx("dig.snow"), at, { volume: 0.7 });
-        if (who && !play.isOut(who)) snowball(who);
-      });
+      if (who && !play.isOut(who)) snowball(who);
     });
     // A snowball's hit: a push, harder than vanilla's (bots too), never a teammate.
     scope.subscribe(world.afterEvents.projectileHitEntity, (event) => {
@@ -96,7 +94,7 @@ export const SPLEEF: MinigameDef = {
       if (tick >= total && tick % CRUMBLE_EVERY === 0 && crumbled < order.length) setBlock(dimension, order[crumbled++], "minecraft:air");
       if (tick === total) {
         play.clock(undefined);
-        play.status("The floor crumbles!");
+        play.title("§cThe floor crumbles!", "", 50);
       }
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
@@ -137,7 +135,6 @@ export const SPLEEF: MinigameDef = {
       return everyone.length > 1 ? sidesLeft() <= 1 : play.inPlay().length === 0;
     });
     play.clock(undefined);
-    play.status("");
     if (sides.every((side) => side.length === 1)) return { places: placesByOut(everyone.map((who) => who.key), outAt) };
     const standing = sides.map((side) => side.filter((who) => !play.isOut(who)).length);
     return { winner: standing[0] === standing[1] ? undefined : standing[0] > standing[1] ? 0 : 1 };

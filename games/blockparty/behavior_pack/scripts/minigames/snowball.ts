@@ -152,7 +152,12 @@ export const SNOWBALL: MinigameDef = {
       const sum = (points.get(who.key) ?? 0) + target.points;
       points.set(who.key, sum);
       play.score(who, `Points ${sum}`);
-      play.tell(who, "Hit!", 20);
+      // A pling for every hit, loud, and only the thrower hears it (the user, 2026-12-17).
+      try {
+        who.player?.playSound(sfx("note.pling"), { volume: 1, pitch: 1.2 + Math.min(0.8, target.points * 0.1) });
+      } catch {
+        // gone
+      }
       // Gone in a puff, back on its lane in a moment.
       const at = target.entity.location;
       try {
@@ -160,7 +165,6 @@ export const SNOWBALL: MinigameDef = {
         const size = new MolangVariableMap();
         size.setVector3("variable.aabb", { x: 0.3, y: target.kind.height / 2, z: 0.3 });
         dimension.spawnParticle("minecraft:death_explosion_emitter", { x: at.x, y: at.y + target.kind.height / 2, z: at.z }, size);
-        dimension.playSound(sfx("random.orb"), at);
         dimension.playSound(sfx("random.fizz"), at, { volume: 0.6 });
       } catch {
         // unloaded

@@ -52,9 +52,18 @@ const THROWN: Readonly<Record<string, string>> = { "minecraft:snowball": "minecr
 /** Blocks a bot won't bridge with: they fall, are thin, or open something. */
 const NOT_BRIDGE = /sand|gravel|powder|anvil|slab|door|bed$|sign|carpet|plate|button|banner|head|skull|pot$|candle|torch|rail|chest|stairs|fence|wall|pane|bars|leaves|scaffolding|ladder|shulker|lantern|chain|cake|egg|tnt|ice$/;
 
+/**
+ * Full cubes that stand on nothing: a bot bridges only with these (the user, 2026-12-17: bots put
+ * flowers and other blocks that need ground under them in mid air). The script can't ask whether a
+ * block may be placed there, so it's a list of kinds.
+ */
+const FULL_CUBE = /_planks$|_log$|_wood$|_stem$|_hyphae$|stone|cobble|brick|concrete$|terracotta|wool$|_block$|dirt$|deepslate|andesite|diorite|granite|tuff|calcite|basalt|blackstone|netherrack|obsidian|glass$|quartz|prismarine|purpur|^minecraft:mud$|clay$|_ore$|copper$|_copper$|copper_grate|bookshelf|pumpkin$|^minecraft:melon_block$|sponge|glowstone|sea_lantern|shroomlight|nylium|bone_block|crafting_table|furnace|smoker|loom|barrel|note_block|jukebox|target|packed_ice|blue_ice|^minecraft:snow$|redstone_lamp|lodestone|podzol|mycelium|grass_block|^minecraft:ice$/;
+/** Of those, what still isn't a full cube or stands only on ground. */
+const NOT_CUBE = /grindstone|stonecutter|pointed|redstone$|redstone_wire|button|pressure_plate|_slab|_stairs|_wall$|lever|torch|bars|pane|door|carpet|sign|stand/;
+
 /** Whether a bot can bridge with an item: a full block that stays where it's put. */
 function bridgeBlock(id: string): boolean {
-  return BlockTypes.get(id) !== undefined && !walkThrough(id) && !NOT_BRIDGE.test(id);
+  return BlockTypes.get(id) !== undefined && !walkThrough(id) && !NOT_BRIDGE.test(id) && FULL_CUBE.test(id) && !NOT_CUBE.test(id);
 }
 
 export const TOWERS: MinigameDef = {

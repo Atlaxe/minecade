@@ -39,7 +39,7 @@
 // the subtitle): the results are notices in the dialogue box with no speaker (dialogue.ts, notify; NOTICE for
 // how long). The announcement's steps,
 // the countdown and Go play the user's sound map's minigame.* events.
-import { EasingType, EntityComponentTypes, EquipmentSlot, GameMode, InputPermissionCategory, StructureRotation, StructureSaveMode, system, world, type Dimension, type Entity, type ItemStack, type Player, type Vector3 } from "@minecraft/server";
+import { EasingType, EntityComponentTypes, type BlockPermutation, EquipmentSlot, GameMode, InputPermissionCategory, StructureRotation, StructureSaveMode, system, world, type Dimension, type Entity, type ItemStack, type Player, type Vector3 } from "@minecraft/server";
 import { describeError, log, placeArena, turnedSize, turnsToFit, type ArenaMap, type Hit, type MapConfig, type QuarterTurns, type Scope } from "@minecade/minigame-core";
 import { mapSettingValue } from "@minecade/minigame-core/config";
 import { FADED_PROPERTY } from "./fade.ts";
@@ -51,7 +51,7 @@ import { line } from "./lines.ts";
 import { podiumArrangement, podiumLayout, podiumOrder, podiumPlaces, podiumProblem, podiumRanks, standInPodium, type PodiumLayout, type PodiumSwap } from "./minigame-podium.ts";
 import { forcedOutcome, pickName, spinStart, wheelOf, type Format } from "./minigame-rules.ts";
 import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-codes.ts";
-import { clearCamera as forgetCamera, eventCue, playCue, playMusic, playRaw, setFree } from "./sounds.ts";
+import { clearCamera as forgetCamera, eventCue, playCue, playMusic, playRaw, setFree, stopMusic } from "./sounds.ts";
 import { ARENAS, FLY_IN, MARKUP, PODIUM_ID, TILED } from "./minigames/arenas.ts";
 import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
 
@@ -105,6 +105,8 @@ export interface RunnerHost {
   tell?(key: string, text: string | undefined, ticks: number): void;
   /** Words above one player's hotbar for `ticks`. */
   hint?(key: string, text: string, ticks: number): void;
+  /** A round-based minigame's round top right, in its own bubble ("2 / 5"; undefined: none). */
+  rounds?(count: { now: number; total: number } | undefined): void;
   /** The minigame's clock top left for everyone, in seconds (undefined: none). */
   clock?(secondsLeft: number | undefined): void;
   /** One player's own score top right until it changes (undefined: theirs goes). */
@@ -245,6 +247,8 @@ export class MinigameRunner {
   /** What a hit does in the minigame playing now (Play.hits), and how hard a push is. */
   private hitMode: HitMode = "none";
   private pushStrength = 1;
+  /** The placed arena's dripleaves, as its structure has them: put back while it plays if they break. */
+  private plants: { at: Vector3; permutation: BlockPermutation }[] = [];
   /** Who's on which side in the minigame on now, by key (teammates never hit each other). */
   private sideOf = new Map<string, number>();
   /** The minigame's handler for a lethal hit (Play.onDown), and for any hit with real damage (Play.onHurt). */
@@ -382,6 +386,7 @@ export class MinigameRunner {
     let shots: Required<Spot>[] = [];
     const flyIn = settingsOf(def.id, laid.config)(FLY_IN) !== 0;
     let boardTime: number | undefined;
+    let prepared: unknown;
     let outcome: Outcome = { places: [] };
     const watching = [...everyone, ...onlookers];
     try {
@@ -398,6 +403,7 @@ export class MinigameRunner {
       await this.host.behindStars(async () => {
         await loading;
         field = ready ?? (await this.layDown(def, laid, !loaded));
+        prepared = def.prepare?.(field, dimension, this.host.random, settingsOf(def.id, laid.config));
         // A minigame watched through its own camera starts on it (MinigameDef.startView).
         const view = def.startView?.(field);
         // Else the map's controls screen cameras, the first in place of its Start view (the user, 2026-12-17).
@@ -438,16 +444,38 @@ export class MinigameRunner {
             this.host.respawnBot(who, spot, facing(spot));
           }),
         );
+        // A minigame nobody's seen in hides everyone from the first frame (the runner's cleanup and the board's respawn undo it).
+        if (def.hideBodies) {
+          for (const who of everyone) {
+            try {
+              who.body.addEffect("invisibility", 20 * 60 * 30, { showParticles: false });
+              if (!who.player) who.body.setProperty(FADED_PROPERTY, true);
+            } catch {
+              // gone
+            }
+          }
+        }
       }, () => {
         if (flyIn) this.rulesCamera(watching, field, "ease");
         this.panShots(watching, shots, flyIn ? EASE_IN : 0);
         playCue(eventCue("minigame.zoom-in"));
+        // From the controls screen, every time (the user, 2026-12-17: it wasn't heard reliably), till the podium.
+        stopMusic();
         playMusic("music.minigame");
       });
       // The tutorial and its Ready strip through the ready vote (the countdown comes after).
       await this.readyVote(everyone, current, def, sides);
       // A minigame watched through its own camera keeps it from the rules on: nobody sees their own eyes first (the user, 2026-12-17).
-      if (!def.startView) for (const who of [...everyone, ...onlookers]) clearCamera(who.player);
+      if (!def.startView) {
+        const settings = settingsOf(def.id, laid.config);
+        for (const who of [...everyone, ...onlookers]) {
+          // A side with its own camera (Labyrinth's hunter) is on it from the countdown, never its eyes first (the user, 2026-12-17).
+          const side = sides.findIndex((one) => one.includes(who));
+          const own = side >= 0 ? def.ownView?.(field, side, settings) : undefined;
+          if (own && who.player) setFree(who.player, { location: { x: own.x, y: own.y, z: own.z }, rotation: { x: own.pitch, y: own.yaw } });
+          else clearCamera(who.player);
+        }
+      }
       for (const count of ["3", "2", "1"]) {
         if (current.forced) break;
         // The count in grey under the name (the user, 2026-12-17).
@@ -457,7 +485,8 @@ export class MinigameRunner {
       }
       if (current.forced) outcome = current.forced;
       else {
-        this.host.notice(line("minigame.go"), NOTICE.land);
+        // Go is the countdown's subtitle, never the dialogue box (the user, 2026-12-17); a minigame whose own start says so has none.
+        if (!def.quietStart) this.host.headline(def.name, `§a${line("minigame.go")}`, NOTICE.count + 10);
         playCue(eventCue("minigame.go"));
         for (const who of everyone) if (who.player) setMoving(who.player, true);
         for (const who of everyone) this.playing.add(who.key);
@@ -476,6 +505,7 @@ export class MinigameRunner {
         /** The bots holding something now: one holds what a player would have in hand, its first item or its first slot's. */
         const botsHolding = new Set<string>();
         const play: Play = {
+          prepared,
           scope,
           dimension,
           field,
@@ -496,7 +526,11 @@ export class MinigameRunner {
             setMoving(who.player, false);
             scope.timeout(() => who.player && setMoving(who.player, true), ticks);
           },
-          notice: (text, ticks) => this.host.notice(text, ticks ?? NOTICE.show),
+          // No dialogue box in a minigame (the user, 2026-12-17): its words are a title, the first row, and a subtitle, the rest.
+          notice: (text, ticks) => {
+            const [title, ...rest] = text.split("\n");
+            this.host.title?.(title, rest.join("  "), ticks ?? NOTICE.show);
+          },
           say: (text) => this.host.say(text),
           status: (text) => this.host.status(text === "" ? undefined : text),
           clock: (ticksLeft) => this.host.clock?.(ticksLeft === undefined ? undefined : Math.max(0, ticksLeft) / 20),
@@ -508,8 +542,10 @@ export class MinigameRunner {
             this.host.title?.(text, subtitle ?? "", ticks ?? NOTICE.show, who?.player?.name);
           },
           setting: settings,
-          tell: (who, text, ticks) => this.host.tell?.(who.key, text, ticks ?? NOTICE.show),
+          // One player's words go above their hotbar, keeping the top right to the bare minimum (the user, 2026-12-17).
+          tell: (who, text, ticks) => who.player && this.host.hint?.(who.key, text, ticks ?? NOTICE.show),
           hint: (who, text, ticks) => who.player && this.host.hint?.(who.key, text, ticks),
+          rounds: (now, total) => this.host.rounds?.(now === undefined || total === undefined ? undefined : { now, total }),
           hits: (mode, strength = 1) => {
             this.hitMode = mode;
             this.pushStrength = strength;
@@ -532,6 +568,32 @@ export class MinigameRunner {
         scope.interval(() => {
           for (const who of everyone) if (who.player && this.outs.has(who.key)) keepInside(who.player, field);
         }, 5);
+        // What the map dropped as it was laid (a flower on stone) never gets picked up (the user, 2026-12-17): swept till a moment after Go.
+        this.sweepDrops(field);
+        // A dripleaf that breaks while it plays (a log moving beside it) comes back as it was.
+        if (this.plants.length > 0) {
+          const plants = this.plants;
+          scope.interval(() => {
+            for (const { at, permutation } of plants) {
+              try {
+                const block = dimension.getBlock(at);
+                if (block && block.typeId !== permutation.type.id && !block.typeId.includes("log")) block.setPermutation(permutation);
+              } catch {
+                // unloaded
+              }
+            }
+          }, 20);
+        }
+        scope.timeout(() => this.sweepDrops(field), 20);
+        scope.timeout(() => this.sweepDrops(field), 60);
+        // Nobody picks up an arrow shot at them: one that lands goes.
+        scope.subscribe(world.afterEvents.projectileHitBlock, ({ projectile }) => {
+          try {
+            if (projectile.isValid && projectile.typeId === "minecraft:arrow") projectile.remove();
+          } catch {
+            // gone
+          }
+        });
         try {
           // /minigame win ends it early: its scope goes below, which stops its waits for good.
           outcome = await Promise.race([def.play(play), new Promise<Outcome>((resolve) => (current.force = resolve))]);
@@ -554,8 +616,11 @@ export class MinigameRunner {
             if (who.player) this.host.score?.(who.key, undefined);
           }
           this.host.clock?.(undefined);
+          this.host.rounds?.(undefined);
         }
       }
+      // The music ends as the minigame cuts to its podium (the user, 2026-12-17).
+      stopMusic();
       if (this.current === current) this.current = undefined;
       for (const who of everyone) if (who.player) setMoving(who.player, false);
       this.host.status(undefined);
@@ -584,6 +649,8 @@ export class MinigameRunner {
           if (who.player.isValid) {
             setMoving(who.player, true);
             clearCamera(who.player);
+            // Seen again on the board, even when the minigame ended before its play (hideBodies).
+            who.player.removeEffect("invisibility");
             if (who.player.getGameMode() !== GameMode.Adventure) who.player.setGameMode(GameMode.Adventure);
           }
           this.host.backToBoard(who);
@@ -619,6 +686,7 @@ export class MinigameRunner {
    */
   private async layDown(def: MinigameDef, laid: Laid, load = true): Promise<Field> {
     const { dimension } = this.host;
+    this.plants = [];
     if (load) await this.loadArena(laid.field);
     const { structure } = laid;
     if (structure) {
@@ -629,6 +697,7 @@ export class MinigameRunner {
         }
         log.info(`blockparty: ${def.name} on its arena map ${structure.map}${structure.turns > 0 ? `, turned ${structure.turns * 90} degrees to fit the arena slot` : ""}`);
         this.wallIn(laid.field);
+        for (let copy = 0; copy < structure.copies; copy++) this.restorePlants(structure.id, { x: laid.field.min.x + copy * structure.step, y: laid.field.min.y, z: laid.field.min.z }, structure.turns);
         return laid.field;
       } catch (error) {
         log.warn(`blockparty: placing ${def.name}'s arena map ${structure.map} failed: ${describeError(error)}`);
@@ -774,6 +843,52 @@ export class MinigameRunner {
       this.dropArea(area);
     } catch (error) {
       log.warn(`blockparty: clearing the minigame's arena failed: ${describeError(error)}`);
+    }
+  }
+
+  /**
+   * The plants a placed arena map broke as it went down (the user, 2026-12-17: Minecart Dodge's
+   * dripleaves; a flower on stone) put back from its structure, over a few ticks behind the stars.
+   * Its dripleaves are kept (this.plants) and put back again while the minigame plays.
+   */
+  private restorePlants(id: string, min: Vector3, turns: QuarterTurns): void {
+    const structure = world.structureManager.get(id);
+    if (!structure) return;
+    const { x: sx, y: sy, z: sz } = structure.size;
+    const turn = (u: number, w: number): [number, number] => (turns === 1 ? [sz - w, u] : turns === 2 ? [sx - u, sz - w] : turns === 3 ? [w, sx - u] : [u, w]);
+    const { dimension } = this.host;
+    const plants = this.plants;
+    system.runJob(
+      (function* () {
+        for (let x = 0; x < sx; x++) {
+          for (let y = 0; y < sy; y++) {
+            for (let z = 0; z < sz; z++) {
+              const permutation = structure.getBlockPermutation({ x, y, z });
+              if (!permutation || !FRAGILE.test(permutation.type.id)) continue;
+              const [u, w] = turn(x + 0.5, z + 0.5);
+              const at = { x: min.x + Math.floor(u), y: min.y + y, z: min.z + Math.floor(w) };
+              if (permutation.type.id.includes("dripleaf")) plants.push({ at, permutation });
+              try {
+                const block = dimension.getBlock(at);
+                if (block && block.typeId !== permutation.type.id) block.setPermutation(permutation);
+              } catch {
+                // unloaded
+              }
+            }
+            yield;
+          }
+        }
+      })(),
+    );
+  }
+
+  /** Item entities lying in the arena go (what laying it dropped). */
+  private sweepDrops(field: Field): void {
+    const { min, size } = field;
+    try {
+      for (const entity of this.host.dimension.getEntities({ type: "minecraft:item", location: min, volume: { x: size[0], y: size[1], z: size[2] } })) entity.remove();
+    } catch {
+      // unloaded
     }
   }
 
@@ -1152,6 +1267,9 @@ export class MinigameRunner {
 /** Blocks round an arena's box cleared with it, from its top down to the world's bottom. */
 const CLEAR_AROUND = 5;
 
+/** Plants a placed structure can break as it goes down (restorePlants): never crops, which minigames harvest. */
+const FRAGILE = /dripleaf|flower|tulip|dandelion|poppy|orchid|allium|bluet|daisy|lily_of_the_valley|sapling|_grass$|fern|deadbush|azalea|mushroom|lily_pad|sea_pickle|torch|lantern|carpet|rail/;
+
 /** Ticks between a minigame's end and the fade to its podium. */
 const OVER_HOLD = 40;
 
@@ -1242,6 +1360,8 @@ function emptyAll(player: Player | undefined): void {
   if (!container || !player) return;
   try {
     container.clearAll();
+    // And what's held on the cursor of an open inventory.
+    player.getComponent(EntityComponentTypes.CursorInventory)?.clear();
     const equipment = player.getComponent(EntityComponentTypes.Equippable);
     for (const slot of [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, EquipmentSlot.Feet, EquipmentSlot.Offhand]) equipment?.setEquipment(slot, undefined);
     for (const effect of player.getEffects()) player.removeEffect(effect.typeId);

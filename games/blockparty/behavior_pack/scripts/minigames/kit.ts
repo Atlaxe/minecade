@@ -155,7 +155,7 @@ export interface Play {
   bodyOf(who: Who): Entity | undefined;
   /** Holds a player where they are for `ticks` (a bot is simply not moved). */
   freeze(who: Who, ticks: number): void;
-  /** The game's own words to everyone in the dialogue box, no speaker, for `ticks` (NOTICE.show by default); a line break starts a row. */
+  /** The game's own words to everyone as a title for `ticks` (NOTICE.show by default): the first row the title, the rest its subtitle. Never the dialogue box in a minigame (the user, 2026-12-17). Keep it a few words. */
   notice(text: string, ticks?: number): void;
   say(text: string): void;
   /**
@@ -175,8 +175,10 @@ export interface Play {
   title(text: string, subtitle?: string, ticks?: number, who?: Who): void;
   /** A Game setting's value (arenas.ts): the arena map's own, else its default. */
   setting(key: string): number;
-  /** Words for one player (piece 19): top right under their score, for `ticks` (NOTICE.show by default). */
+  /** Words for one player above their hotbar, for `ticks` (NOTICE.show by default): the top right keeps to the bare minimum (the user, 2026-12-17). */
   tell(who: Who, text: string, ticks?: number): void;
+  /** A round-based minigame's round, "now / total", in its own bubble top right; undefined takes it away. */
+  rounds(now: number | undefined, total?: number): void;
   /** Words above one player's hotbar for `ticks` ("Jump to plant"), in place of their top right while it shows. */
   hint(who: Who, text: string, ticks: number): void;
   /** What a hit does from now on (HitMode); `strength` scales a push (1 is vanilla's). */
@@ -202,6 +204,8 @@ export interface Play {
    * player would hold), and gets nothing else (botHold changes what it holds).
    */
   give(who: Who, item: ItemStack, slot?: number): void;
+  /** What MinigameDef.prepare returned, if it has one. */
+  prepared: unknown;
 }
 
 export interface MinigameDef {
@@ -231,11 +235,19 @@ export interface MinigameDef {
    * minigame reads where they look (the Enderman's stare) or moves their heads itself (Simon Says).
    */
   botsIdle?: boolean;
+  /** True when its own start already says it has begun (Enderman Roulette's spin, Button Mash's lift off): no "Go" under the countdown. */
+  quietStart?: boolean;
+  /** True when nobody's body is to be seen, from the moment they're put on the arena (Count the Mobs). */
+  hideBodies?: boolean;
   /**
    * Its own camera for the rules and the countdown, in place of the map's Start view: a minigame
    * watched through one camera the whole game (Count the Mobs' pen, Tug of War's rope) starts on it.
    */
   startView?(field: Field): Required<Spot> | undefined;
+  /** Runs once the arena is laid, behind the stars, before the rules: what it builds (Labyrinth's maze) is there from the first frame. Its result is play.prepared. */
+  prepare?(field: Field, dimension: Dimension, random: () => number, setting: (key: string) => number): unknown;
+  /** A side's own camera from the countdown on, in place of their eyes (Labyrinth's hunter, high over their head). */
+  ownView?(field: Field, side: number, setting: (key: string) => number): Required<Spot> | undefined;
 }
 
 /** A camera at `from` looking at `to`: its yaw and pitch (down is positive). */

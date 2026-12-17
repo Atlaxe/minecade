@@ -79,7 +79,7 @@ export const HUNTER: MinigameDef = {
     const caught = new Set<string>();
     const runnerKeys = new Set(runners.map((who) => who.key));
     // One notice for everyone (no titles): the hunter, and what the runners need.
-    play.notice(`Run!\n${hunter.name} hunts. The rest: reach the goal, ${needed} home wins.`);
+    play.notice("Run!\nReach the goal");
     const catchRunner = (who: Who) => {
       if (caught.has(who.key) || safe.has(who.key)) return;
       caught.add(who.key);

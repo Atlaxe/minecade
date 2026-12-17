@@ -48,6 +48,8 @@ export const ENDERMAN: MinigameDef = {
   id: "enderman",
   name: "Enderman Roulette",
   kind: "ffa",
+  // The spin says it has begun.
+  quietStart: true,
   // Where a bot looks is the game (who looked away, when): no idle glances.
   botsIdle: false,
   rules: "Stare at the Enderman to score, and look away before it snaps. The longer you stare, the more you score.",

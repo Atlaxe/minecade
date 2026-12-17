@@ -244,7 +244,6 @@ export const TRAP_MASTER: MinigameDef = {
     const nextWay = new Map<string, number>();
     const livesText = (left: number) => `${left} ${left === 1 ? "life" : "lives"}`;
     for (const who of runners) play.score(who, `Lives ${lives.get(who.key)}`);
-    play.status(`Through 0 of ${runners.length}`);
     const hurt = (who: Who, why: string) => {
       if (safe.has(who.key) || play.isOut(who) || now() < (grace.get(who.key) ?? 0)) return;
       grace.set(who.key, now() + GRACE);
@@ -430,7 +429,8 @@ export const TRAP_MASTER: MinigameDef = {
         }, lasts);
       }
     };
-    play.notice(`${master.name} springs the traps. The rest: reach the Finish, ${needed} through wins.`);
+    play.title("Spring the traps", "", 60, master);
+    for (const who of runners) play.title("Run!", "Reach the Finish", 60, who);
 
     // Each trap's stretch of the way, and how far short of a sprung trap a runner keeps.
     const stretch = new Map(
@@ -635,7 +635,6 @@ export const TRAP_MASTER: MinigameDef = {
           safe.add(who.key);
           play.score(who, undefined);
           play.say(`${who.name} made it through.`);
-          play.status(`Through ${safe.size} of ${runners.length}`);
           play.finish(who);
           continue;
         }

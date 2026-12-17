@@ -579,23 +579,28 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     regions: { [MARKUP.floor]: [[[0, 4, 0], [23, 4, 23]]] },
     killY: 0,
   },
-  // One team's course: pads over the void (ice and blue ice; the only blocks to stand on), pale moss rests, an igloo with a white wool floor at the end.
+  // Two teams' courses side by side (x 1 to 4 and 13 to 16): pads over the void (ice and blue ice; the only blocks to stand on), pale moss rests, an igloo with a white wool floor at the end.
   parkour: {
     size: [20, 8, 60],
-    fills: [
-      fill([7, 1, 0], [12, 1, 5], ICE),
-      ...[8, 12, 16, 26, 30, 40, 44, 54].map((z, n) => fill([8, 1, z], [11, 1, z + 1], n % 2 === 0 ? "minecraft:blue_ice" : ICE)),
-      ...[20, 34, 48].map((z) => fill([8, 1, z], [11, 1, z + 3], "minecraft:pale_moss_block")),
-      fill([8, 1, 56], [11, 1, 59], "minecraft:white_wool"),
-      ...walls(8, 56, 11, 59, 2, 3, ICE),
-      fill([8, 4, 56], [11, 4, 59], ICE),
-      fill([9, 2, 56], [10, 3, 56], AIR),
-    ],
+    fills: [1, 13].flatMap((x) => [
+      fill([x - 1, 1, 0], [x + 4, 1, 5], ICE),
+      ...[8, 12, 16, 26, 30, 40, 44, 54].map((z, n) => fill([x, 1, z], [x + 3, 1, z + 1], n % 2 === 0 ? "minecraft:blue_ice" : ICE)),
+      ...[20, 34, 48].map((z) => fill([x, 1, z], [x + 3, 1, z + 3], "minecraft:pale_moss_block")),
+      fill([x, 1, 56], [x + 3, 1, 59], "minecraft:white_wool"),
+      ...walls(x, 56, x + 3, 59, 2, 3, ICE),
+      fill([x, 4, 56], [x + 3, 4, 59], ICE),
+      fill([x + 1, 2, 56], [x + 2, 3, 56], AIR),
+    ]),
     spawns: [
-      [9, 2, 2, S],
-      [10, 2, 2, S],
+      [2, 2, 2, S],
+      [14, 2, 2, S],
     ],
-    regions: { [MARKUP.finish]: [[[8, 1, 56], [11, 3, 59]]] },
+    regions: {
+      [MARKUP.finish]: [
+        [[1, 1, 56], [4, 3, 59]],
+        [[13, 1, 56], [16, 3, 59]],
+      ],
+    },
     killY: -2,
   },
   // One maze both teams race through (the walkers blind), its walls too tall to see over.
@@ -807,7 +812,6 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
         [20, 1, 20],
       ],
     },
-    regions: { [MARKUP.squadRoom]: [[[2, 1, 2], [5, 3, 5]]] },
   },
 };
 

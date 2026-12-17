@@ -1,7 +1,7 @@
 // Simon Says (FFA; docs/plans/block-party-minigames.md). Each player faces a station of 4 colors (built
 // in the map by the user, terracotta: red, blue, yellow and green). The game doesn't know where they
-// are: it reads the block a player hits (the user, 2026-12-15) and takes its color from its type. Commands come one at a time in the subtitle
-// (the user, 2026-12-17), each with an answer time that shortens as it goes: hit a color, stand on a
+// are: it reads the block a player hits (the user, 2026-12-15) and takes its color from its type. Commands come one at a time above the hotbar
+// (the user, 2026-12-17: the title showed as a black square), the command's number top right, each with an answer time that shortens as it goes: hit a color, stand on a
 // color (when every station has each color on its floor), jump, sneak, spin around, look up, look
 // down. A hit color lights up, it and the same color's blocks touching it turning to concrete till the
 // command is over, and doing what Simon says plays a pling as it's done. A command that starts with "Simon says" must be done; one without it must not be (the
@@ -253,7 +253,9 @@ export const SIMON: MinigameDef = {
       const shortest = Math.round(first - ((first - last) * n) / Math.max(1, commands - 1));
       const window = action === "spin" ? Math.max(shortest, SPIN_TIME) : action === "stand" ? Math.max(shortest, STAND_TIME) : shortest;
       for (const who of everyone) done.set(who.key, fresh());
-      play.title("", words(command), window + 10);
+      // Above the hotbar (the user, 2026-12-17: the title showed a big black square); the round in its own bubble.
+      for (const who of everyone) play.hint(who, words(command), window + 10);
+      play.rounds(n + 1, commands);
       // Each bot's answer at its moment (a Medium bot's: botOdds, botSlip and botWait), always inside the answer time.
       const botDoes = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, command.simon ? play.random() < botOdds(play, BOT_RIGHT) : play.random() < botSlip(play, BOT_FOOLED)]));
       const botAt = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, Math.min(window - 1, botWait(play, 6 + Math.floor(play.random() * Math.max(1, window - 14))))]));

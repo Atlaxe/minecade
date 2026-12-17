@@ -8,8 +8,9 @@
 // 2026-12-17). A rope with ground all the way (no ledge) wins at Pull to win instead. At time, the team
 // the flag is nearer wins; dead center is a draw. Only the time left shows (top left): the flag is the
 // score. The players are held on the rope and moved with it (their jump is off); the rope is
-// particles and the flag the board's coin, for now. Bots press 5 to 7 times a second, in time with
-// their teammate about half the time (a Medium bot; the lobby's level moves both).
+// particles and the flag the board's coin, for now. Bots start a moment after Go and press at about
+// the players' own rate (5 a second with no player pressing), in time with their teammate about half
+// the time (a Medium bot; the lobby's level moves both).
 import { ButtonState, InputButton, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
@@ -26,6 +27,8 @@ const FIRST = 3;
 const BUNCHED = 0.7;
 /** The steps a ledge is looked for in, along the rope. */
 const LEDGE_STEP = 0.25;
+/** Ticks of the players' presses the bots' pace is read from. */
+const PACE_WINDOW = 40;
 
 /** The tug camera as a view: its marker's own facing (else looking at the rope's middle), or one from the side of the rope. */
 function tugView(field: Field): Required<Spot> | undefined {
@@ -116,7 +119,8 @@ export const TUG_OF_WAR: MinigameDef = {
           const wanted = flag * redSign * sign + FIRST + i * SPACING;
           const edge = ledge[s];
           const u = edge === undefined ? wanted : Math.max(wanted, edge + i * BUNCHED);
-          if (edge !== undefined && i === side.length - 1) over[s] = wanted <= edge + i * BUNCHED;
+          // Only once the rope has been pulled their way at least a block: a ledge near where they start never drops them at Go (the user, 2026-12-17: bots won at once).
+          if (edge !== undefined && i === side.length - 1) over[s] = flag * redSign * sign <= -1 && wanted <= edge + i * BUNCHED;
           const spot = pointAt(sign * u);
           if (Math.hypot(body.location.x - spot.x, body.location.z - spot.z) > 0.08) {
             try {
@@ -144,12 +148,25 @@ export const TUG_OF_WAR: MinigameDef = {
       const pull = tugPull * (inTime ? boost : 1);
       target += side === 0 ? pull : -pull;
     };
+    /** Every player's press in the last PACE_WINDOW ticks: the bots press at about the players' own rate. */
+    const presses: number[] = [];
     scope.subscribe(world.afterEvents.playerButtonInput, ({ player, button, newButtonState }) => {
       if (button !== InputButton.Jump || newButtonState !== ButtonState.Pressed) return;
       const who = sides.flat().find((one) => one.player?.id === player.id);
-      if (who) tug(who);
+      if (!who) return;
+      tug(who);
+      presses.push(now());
     });
-    const nextBot = new Map(sides.flat().filter((who) => !who.player).map((who) => [who.key, 2]));
+    const pressers = sides.flat().filter((who) => who.player).length;
+    /** Ticks between a bot's presses: a player's own gap, about (the user, 2026-12-17), a Medium bot's when no player is pressing. */
+    const botGap = () => {
+      while (presses.length > 0 && now() - presses[0] > PACE_WINDOW) presses.shift();
+      const playerGap = pressers > 0 && presses.length >= 3 ? (PACE_WINDOW * pressers) / presses.length : undefined;
+      const gap = playerGap ?? botWait(play, 4 + Math.floor(play.random() * 2));
+      return Math.max(3, Math.min(12, Math.round(gap * (0.85 + play.random() * 0.3))));
+    };
+    // A moment before the bots start: a reaction to Go, as a player's (the user, 2026-12-17).
+    const nextBot = new Map(sides.flat().filter((who) => !who.player).map((who) => [who.key, botWait(play, 12) + Math.floor(play.random() * 10)]));
     let winner: number | undefined;
     await everyTick(play, total, (tick) => {
       for (const who of sides.flat()) {
@@ -161,8 +178,7 @@ export const TUG_OF_WAR: MinigameDef = {
         // In time with a teammate about half the time (a Medium bot's: botWait and botOdds).
         const side = sideOf.get(who.key) ?? 0;
         const mate = sides[side].find((one) => one.key !== who.key && !one.player);
-        // At most 10 presses a second, as fast as a quick player: a Hard bot's waits would come out 1 or 2 ticks.
-        nextBot.set(who.key, tick + Math.max(3, botWait(play, 3 + Math.floor(play.random() * 2))));
+        nextBot.set(who.key, tick + botGap());
         if (mate && play.random() < botOdds(play, 0.5)) nextBot.set(mate.key, tick + 1);
       }
       flag += (target - flag) * SLIDE;

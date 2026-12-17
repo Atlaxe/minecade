@@ -117,6 +117,10 @@ describe("best-of rounds on the HUD", () => {
     expect(bestOfCodes({ display: "score", sides: [{ color: "§c", wins: 250 }] })).toBe("§k§q§1§c§k§m§1§9§k§s§1§9§r");
   });
 
+  it("shows a round of all of them as two white numbers with the slash mark ahead", () => {
+    expect(bestOfCodes({ display: "progress", now: 2, total: 5 })).toBe("§k§q§0§k§q§1§f§k§s§1§2§k§q§2§f§k§s§2§5§r");
+  });
+
   it("rides on the HUD line after the clock and the own score, and marks a line with no clock", () => {
     const rounds = bestOfCodes({ display: "icons", rounds: 5, winners: [] });
     expect(hudLine(65, "", 3, rounds)).toBe(`${HUD_MARK}${clockCodes(65)}§k§u§3§r${rounds}`);

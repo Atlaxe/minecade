@@ -480,7 +480,8 @@
           } }
         ]
       } },
-      { "bar_2@minecade_rounds.digit": {"text":" | ","color":[0.667,0.667,0.667],"ignored":"(($atext - '§k§q§2') = $atext)","visible":"(not (($atext - '§k§q§2') = $atext))"} },
+      { "bar_2@minecade_rounds.digit": {"text":" | ","color":[0.667,0.667,0.667],"ignored":"((($atext - '§k§q§2') = $atext) or (not (($atext - '§k§q§0') = $atext)))","visible":"((not (($atext - '§k§q§2') = $atext)) and (($atext - '§k§q§0') = $atext))"} },
+      { "slash_2@minecade_rounds.digit": {"text":" / ","color":[0.667,0.667,0.667],"ignored":"((($atext - '§k§q§2') = $atext) or (($atext - '§k§q§0') = $atext))","visible":"((not (($atext - '§k§q§2') = $atext)) and (not (($atext - '§k§q§0') = $atext)))"} },
       { "side_2": {
         "type": "stack_panel",
         "orientation": "horizontal",
@@ -781,7 +782,7 @@
           } }
         ]
       } },
-      { "bar_3@minecade_rounds.digit": {"text":" | ","color":[0.667,0.667,0.667],"ignored":"(($atext - '§k§q§3') = $atext)","visible":"(not (($atext - '§k§q§3') = $atext))"} },
+      { "bar_3@minecade_rounds.digit": {"text":" | ","color":[0.667,0.667,0.667],"ignored":"((($atext - '§k§q§3') = $atext) or (not (($atext - '§k§q§0') = $atext)))","visible":"((not (($atext - '§k§q§3') = $atext)) and (($atext - '§k§q§0') = $atext))"} },
       { "side_3": {
         "type": "stack_panel",
         "orientation": "horizontal",
@@ -1082,7 +1083,7 @@
           } }
         ]
       } },
-      { "bar_4@minecade_rounds.digit": {"text":" | ","color":[0.667,0.667,0.667],"ignored":"(($atext - '§k§q§4') = $atext)","visible":"(not (($atext - '§k§q§4') = $atext))"} },
+      { "bar_4@minecade_rounds.digit": {"text":" | ","color":[0.667,0.667,0.667],"ignored":"((($atext - '§k§q§4') = $atext) or (not (($atext - '§k§q§0') = $atext)))","visible":"((not (($atext - '§k§q§4') = $atext)) and (($atext - '§k§q§0') = $atext))"} },
       { "side_4": {
         "type": "stack_panel",
         "orientation": "horizontal",

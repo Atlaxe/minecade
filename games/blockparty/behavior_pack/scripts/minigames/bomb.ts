@@ -8,27 +8,26 @@
 // to plant" over the hotbar when within a block of a free site (its 3 x 3); the Bomber has a bow and
 // up to 4 arrows, one more every 5 seconds and one for each squad member it takes down; each side
 // hears a small good or bad sound (a bomb down: good for the Bomber, bad for the squad; a defuse the
-// other way round); and the end is a short cutscene over the arena, the bombs left going off, or the
-// Bomber blowing up when the squad won. Older notes: 1. Plant: the trio wait shut in their
-// room (kept in it: anyone outside its Squad room is put back at their spawn, free to move inside;
-// held where they stand only on a map with no room) while the Bomber walks the arena and plants the
+// other way round); and the end is a short cutscene, the camera cutting to each bomb left as it goes
+// off, or the Bomber blowing up when the squad won. Titles only, nothing top right (the user,
+// 2026-12-17); no Squad room any more; the game ends once every bomb down is defused. Older notes:
+// 1. Plant: the trio wait blind where they stand while the Bomber walks the arena and plants the
 // bombs, each at a Bomb site (jump, or use a block, at a site); any left unplanted when time's up go
-// to random sites. Nobody can hurt anyone yet. 2. Defuse: the room opens and the trio hunt for the
-// bombs, which tick. Standing at a bomb defuses it (twice as fast with two), its progress on the
-// defusers' own line. Real damage both ways (the user, 2026-11-27: the Bomber fights the squad, and
+// to random sites. Nobody can hurt anyone yet. 2. Defuse: the trio hunt for the
+// bombs, which tick. Standing at a bomb defuses it (twice as fast with two), its progress in the
+// defusers' own subtitle. Real damage both ways (the user, 2026-11-27: the Bomber fights the squad, and
 // the squad fights back): the Bomber has a sword and more hearts (Bomber's hearts), each defuser a
 // wooden sword. A defuser who goes down loses that bomb's progress and is back at their spawn, the
 // Bomber back at theirs, each held there and whole a moment later (Back after going down). 3. The
 // trio win by defusing them all before the fuse runs out; otherwise the Bomber wins. The bombs are
-// TNT blocks for now. The time shows top left; the Bomber sees their own bombs planted, the squad
-// how many they've defused, top right. Bots: the Bomber plants at random sites (by the walkable way,
+// TNT blocks for now. The time shows top left. Bots: the Bomber plants at random sites (by the walkable way,
 // leaving a site it can't get to for another a while), then goes after the
 // defusers at the bombs first (or whoever hit it); the squad heads for the nearest bomb, hits the
 // Bomber when it's in reach, and goes after it a moment when it was hit by it.
 import { ButtonState, EntityComponentTypes, InputButton, ItemStack, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, blocksOf, botArm, botCrouch, botDrawing, botLook, botShoot, botStep, everyTick, flat, Hearts, inside, isPlayer, item, moveTo, nearestOf, now, onPlan, pick, setBlock, shuffled, spawnIn } from "./common.ts";
+import { BOT_WALK, botArm, botCrouch, botDrawing, botLook, botShoot, botStep, everyTick, flat, Hearts, isPlayer, item, moveTo, nearestOf, now, onPlan, pick, setBlock, shuffled, spawnIn } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
 
@@ -62,6 +61,9 @@ const BOT_SHOOT_EVERY = 50;
 const END_HEIGHT = 18;
 const END_BETWEEN = 12;
 const END_HOLD = 30;
+/** A cut to one bomb: how high the camera is over it, and ticks it holds before the blast. */
+const END_CLOSE = 7;
+const CUT_BEFORE = 10;
 
 interface Bomb {
   at: Spot;
@@ -100,7 +102,6 @@ export const BOMB_DISPOSAL: MinigameDef = {
     const [bombers, squad] = sides;
     const bomber = bombers[0];
     const sites = field.points(MARKUP.bombSites);
-    const room = field.regions(MARKUP.squadRoom)[0];
     const bomberSpawn = field.points(MARKUP.bomber)[0];
     const squadSpawns = field.points(MARKUP.squad);
     const plantTime = play.setting("plantTime") * 20;
@@ -167,10 +168,9 @@ export const BOMB_DISPOSAL: MinigameDef = {
       const body = play.bodyOf(who);
       // A defuser loses the progress on the bomb they were at.
       if (who !== bomber) for (const bomb of bombs) if (body && !bomb.defused && flat(body.location, bomb.at) < AT_SITE) bomb.done = 0;
-      play.say(`${who.name} went down.`);
       // The Bomber's takedown earns an arrow.
       if (who !== bomber && !planting) giveArrow();
-      play.tell(who, "Down! Back in a moment.", respawn + 10);
+      play.title("§cDown!", "", respawn + 10, who);
       const spawn = spawnOf(who);
       if (spawn) moveTo(who, body, spawn);
       play.freeze(who, respawn);
@@ -202,10 +202,16 @@ export const BOMB_DISPOSAL: MinigameDef = {
     });
     const liveCount = () => bombs.filter((bomb) => !bomb.defused).length;
     const ready = () => !planting && now() >= readyAt && liveCount() < max;
+    // Titles only (the user, 2026-12-17): the Bomber hears a bomb is ready, nothing stays top right.
+    let toldReady = false;
     const showBomber = () => {
       if (planting) return;
-      const wait = Math.ceil((readyAt - now()) / 20);
-      play.score(bomber, `Bombs ${liveCount()} of ${max}${liveCount() >= max ? "" : wait > 0 && readyAt !== Infinity ? `, next in ${wait} s` : ", one ready"}`);
+      if (!ready()) toldReady = false;
+      else if (!toldReady) {
+        toldReady = true;
+        play.title("", "§aBomb ready", 40, bomber);
+        cue([bomber], true);
+      }
     };
     const plantAt = (site: Spot) => {
       if (planting ? bombs.length >= count : !ready()) return;
@@ -215,8 +221,7 @@ export const BOMB_DISPOSAL: MinigameDef = {
       dimension.playSound(sfx("random.click"), site);
       cue([bomber], true);
       cue(squad, false);
-      if (planting) play.score(bomber, `Planted ${bombs.length} of ${count}`);
-      else {
+      if (!planting) {
         // The next one is made from now (a full cooldown), unless the Bomber is at the most.
         readyAt = liveCount() < max ? now() + cooldown : Infinity;
         showBomber();
@@ -264,15 +269,14 @@ export const BOMB_DISPOSAL: MinigameDef = {
         // gone
       }
     }
-    play.score(bomber, `Planted 0 of ${count}`);
-    play.notice(`${bomber.name} plants ${count} bombs. The squad waits.`, 60);
+    play.title("Plant your bombs", `${count} bombs`, 60, bomber);
+    for (const who of squad) play.title("Wait", "The Bomber is planting", 80, who);
     // The Bomber is fast, all game.
     try {
       bomber.player?.addEffect("speed", 20 * 600, { amplifier: BOMBER_SPEED, showParticles: false });
     } catch {
       // gone
     }
-    for (const who of squad) play.tell(who, "The Bomber is planting. Wait in your room.", 80);
     const botSites = shuffled(sites, play.random);
     /** Sites a bot Bomber couldn't get to, till when it leaves them be; and how it's getting on toward the one it's after. */
     const skipUntil = new Map<Spot, number>();
@@ -291,20 +295,16 @@ export const BOMB_DISPOSAL: MinigameDef = {
         toward = undefined;
         return;
       }
-      if (!botStep(play, bomber, site, BOT_WALK * BOMBER_PACE, PLANT_NEAR) || Math.abs(body.location.y - site.y) >= 2) return;
+      // Set down anywhere in the site's 3 x 3, as a player may (the user, 2026-12-17: the bot struggled to plant).
+      const there = siteNear(body.location) === site;
+      if (!botStep(play, bomber, site, BOT_WALK * BOMBER_PACE, PLANT_NEAR) && !there) return;
+      if (!there && Math.abs(body.location.y - site.y) >= 2) return;
       toward = undefined;
       botLook(play, bomber, site);
       botArm(play, bomber);
       plantAt(site);
     };
     await everyTick(play, plantTime, (tick) => {
-      if (room) {
-        for (const who of squad) {
-          const body = play.bodyOf(who);
-          const spawn = spawnOf(who);
-          if (body && spawn && inside(room, spawn, 0.5) && !inside(room, body.location, 0.5)) moveTo(who, body, spawn);
-        }
-      }
       const body = play.bodyOf(bomber);
       if (body && !isPlayer(body)) {
         const free = botSites.filter((site) => !bombs.some((bomb) => bomb.at === site));
@@ -334,22 +334,10 @@ export const BOMB_DISPOSAL: MinigameDef = {
         // gone
       }
     }
-    // The room opens: its walls at the two lowest layers go.
-    if (room) {
-      const ring = blocksOf({ min: { x: room.min.x - 1, y: room.min.y, z: room.min.z - 1 }, max: { x: room.max.x + 1, y: room.min.y + 1, z: room.max.z + 1 } });
-      for (const at of ring) {
-        const inner = at.x >= room.min.x && at.x <= room.max.x && at.z >= room.min.z && at.z <= room.max.z;
-        if (!inner && blockId(dimension, at) !== "minecraft:air") setBlock(dimension, at, "minecraft:air");
-      }
-    }
     play.hits("real");
     // The third bomb is made from the start of the defuse.
     readyAt = liveCount() < max ? now() + cooldown : Infinity;
     showBomber();
-    const showDefused = () => {
-      for (const who of squad) play.score(who, `Defused ${defusedTotal} of ${goal}`);
-    };
-    showDefused();
     play.notice("Find the bombs!", 40);
     let lastBotShot = 0;
     // 2. Defuse.
@@ -363,17 +351,16 @@ export const BOMB_DISPOSAL: MinigameDef = {
         });
         if (at.length === 0) continue;
         bomb.done += at.length >= 2 ? 2 : 1;
-        for (const who of at) play.tell(who, `Defusing ${Math.min(100, Math.round((bomb.done / defuseTime) * 100))}%`, 10);
+        for (const who of at) play.title("", `Defusing ${Math.min(100, Math.round((bomb.done / defuseTime) * 100))}%`, 10, who);
         if (bomb.done >= defuseTime) {
           bomb.defused = true;
           defusedTotal++;
           // With nothing coming: the next bomb comes in half the time if two are still down, else a full cooldown.
           if (readyAt === Infinity) readyAt = now() + (liveCount() >= 2 ? cooldown / 2 : cooldown);
           setBlock(dimension, bomb.at, "minecraft:air");
-          play.say(`${at.map((who) => who.name).join(" and ")} defused a bomb.`);
+          for (const who of at) play.title("", "§aDefused!", 30, who);
           cue(squad, true);
           cue([bomber], false);
-          showDefused();
           showBomber();
         }
       }
@@ -434,24 +421,31 @@ export const BOMB_DISPOSAL: MinigameDef = {
         }
       }
       if (tick % 5 === 0) play.clock(fuse - tick);
-      return defusedTotal >= goal;
+      // Over once every bomb down is defused (the user, 2026-12-17), or the goal is met.
+      return defusedTotal >= goal || bombs.every((bomb) => bomb.defused);
     });
-    // The end, from over the arena: the bombs left going off one by one, or the Bomber blowing up.
-    const squadWon = defusedTotal >= goal;
+    // The end: the bombs left going off one by one, the camera cutting to each, or the Bomber blowing up.
+    const squadWon = defusedTotal >= goal || bombs.every((bomb) => bomb.defused);
     const left = bombs.filter((bomb) => !bomb.defused);
     // The sites' middle: the camera sees them all.
     const middle = { x: sites.reduce((sum, site) => sum + site.x, 0) / sites.length, y: Math.min(...sites.map((site) => site.y)), z: sites.reduce((sum, site) => sum + site.z, 0) / sites.length };
     const bomberAt = play.bodyOf(bomber)?.location;
-    const watchAt = squadWon && bomberAt ? bomberAt : middle;
-    for (const who of sides.flat()) {
-      play.freeze(who, END_HOLD + END_BETWEEN * Math.max(1, left.length) + 20);
-      try {
-        setFree(who.player, { location: { x: watchAt.x, y: watchAt.y + END_HEIGHT, z: watchAt.z - END_HEIGHT * 0.6 }, facingLocation: watchAt, easeOptions: { easeTime: 1 } });
-      } catch {
-        // gone
+    const watchAt = bomberAt ?? middle;
+    /** Everyone's camera on `at`, from up and back (`height` over it); a cut unless it eases. */
+    const look = (at: Vector3, height: number, ease?: number) => {
+      for (const who of sides.flat()) {
+        try {
+          setFree(who.player, { location: { x: at.x, y: at.y + height, z: at.z - height * 0.6 }, facingLocation: at, ...(ease ? { easeOptions: { easeTime: ease } } : {}) });
+        } catch {
+          // gone
+        }
       }
+    };
+    for (const who of sides.flat()) play.freeze(who, END_HOLD + (END_BETWEEN + CUT_BEFORE) * Math.max(1, left.length) + 20);
+    if (squadWon) {
+      look(watchAt, END_HEIGHT, 1);
+      await scope.wait(20);
     }
-    await scope.wait(20);
     const boom = (at: Vector3) => {
       try {
         dimension.spawnParticle("minecraft:huge_explosion_emitter", at);
@@ -461,7 +455,7 @@ export const BOMB_DISPOSAL: MinigameDef = {
       }
     };
     if (squadWon) {
-      play.say(`The squad defused ${defusedTotal}. ${bomber.name} blew up.`);
+      play.notice("§aBombs defused!", END_HOLD + 20);
       if (bomberAt) boom(bomberAt);
       try {
         play.bodyOf(bomber)?.addEffect("invisibility", END_HOLD + 20, { showParticles: false });
@@ -469,9 +463,12 @@ export const BOMB_DISPOSAL: MinigameDef = {
         // gone
       }
     } else {
-      play.say("The bombs went off.");
+      // A cut to each bomb, then its blast (the user, 2026-12-17).
+      play.notice("§cBoom!", END_HOLD + 20);
       for (const bomb of left) {
         if (scope.disposed) break;
+        look(bomb.at, END_CLOSE);
+        await scope.wait(CUT_BEFORE);
         boom(bomb.at);
         setBlock(dimension, bomb.at, "minecraft:air");
         await scope.wait(END_BETWEEN);

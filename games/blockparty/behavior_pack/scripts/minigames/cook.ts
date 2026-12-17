@@ -8,7 +8,8 @@
 // alone (its crops, animals and blocks), and any step can be worked ahead.
 // Only the hotbar holds things: the papers and locked blank slots (an item with no picture) take
 // every other slot, so nothing lands there. The inventory screen still opens (no script can stop it), only to read the papers.
-// The farm: crops in the Crop fields (a use or a punch gives one; a punch is read from the swing,
+// The farm: crops in the Crop fields (a use gives one, or 3 punches, bare handed or not, each a note
+// higher, and the same for an animal's meat (the user, 2026-12-17); a punch is read from the swing,
 // as Adventure mode hides a hit on a block the hand can't break, the crop back to its first stage
 // and growing again over the Regrow setting; pumpkins and melons gone and back; sugar cane and the
 // pond's kelp cut to their bottom block and growing back up), the Mushroom patch (back in 2 s),
@@ -30,11 +31,11 @@
 // then goes for whoever dropped it, biting now and then (a push), and dies to one hit; no mice
 // otherwise. Nothing is eaten or drunk. Bots walk the farm and the kitchen by the walkable way (round
 // walls, opening fence gates) and deliver after a time around a good player's.
-import { BlockVolume, EntityComponentTypes, EntitySwingSource, ItemLockMode, ItemStack, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
+import { EntityComponentTypes, EntitySwingSource, ItemLockMode, ItemStack, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/cook.json";
 import { MARKUP } from "./arenas.ts";
-import { blockAt, blockId, botArm, botHold, botLook, botWait, botWalkTo, everyTick, flat, inside, item, onPlan, pick, openGates, placesBy, removeEntity, setBlock, sideMap, spawnIn } from "./common.ts";
+import { blockAt, blockId, blocksOfTypes, botArm, botHold, botLook, botWait, botWalkTo, everyTick, flat, inside, item, onPlan, pick, openGates, placesBy, removeEntity, setBlock, sideMap, spawnIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -94,7 +95,7 @@ const BLOCK_KINDS: Readonly<Record<string, Kind>> = { [POT]: "pot", [SKILLET_BLO
 type Source = "cabinets" | "appleCrates" | "cocoaCrates" | "hives" | "barrel" | "crafting";
 /** The farm's own blocks, found by block id anywhere in the arena (the user: the map's blocks, never marks). */
 const SOURCES: Readonly<Record<Source, readonly string[]>> = {
-  cabinets: ["acacia", "bamboo", "birch", "cherry", "crimson", "dark_oak", "jungle", "mangrove", "oak", "spruce", "warped"].flatMap((wood) => ["cabinet", "counter", "counter_bend", "counter_corner"].map((kind) => `minecade:${wood}_${kind}`)),
+  cabinets: ["acacia", "bamboo", "birch", "cherry", "crimson", "dark_oak", "jungle", "mangrove", "oak", "spruce", "warped"].flatMap((wood) => ["cabinet", "counter", "counter_bend", "counter_corner", "countertop"].map((kind) => `minecade:${wood}_${kind}`)),
   appleCrates: ["minecade:apple_crate"],
   cocoaCrates: ["minecade:cocoa_beans_sack"],
   hives: ["minecraft:beehive", "minecraft:bee_nest"],
@@ -166,6 +167,9 @@ const STAND_IN = "minecraft:pumpkin_pie";
 const SERVE_REACH = 2.5;
 /** A player's uses closer together than this (ticks) count once: a held button repeats. */
 const USE_GAP = 4;
+/** Punches a harvest takes (a crop or an animal, bare handed or not), each a note higher (the user, 2026-12-17); a pause this long starts over. */
+const PUNCHES = 3;
+const PUNCH_PAUSE = 40;
 /** A punched animal is back after this (the user: 3 s). */
 const RESPAWN = 60;
 /** A picked mushroom is back after this (the user: a couple of seconds). */
@@ -552,14 +556,8 @@ export const COOK: MinigameDef = {
         // no such state, or unloaded
       }
     };
-    const scan = (typeIds: string | readonly string[], within: WorldBox): Vector3[] => {
-      try {
-        return [...dimension.getBlocks(new BlockVolume(within.min, within.max), { includeTypes: typeof typeIds === "string" ? [typeIds] : [...typeIds] }, false).getBlockLocationIterator()];
-      } catch {
-        // not a block this server knows, or unloaded
-        return [];
-      }
-    };
+    // The cabinet ids the network's cut blocks pack lacks no longer fail the whole scan (the user, 2026-12-17: cabinets gave nothing).
+    const scan = (typeIds: string | readonly string[], within: WorldBox): Vector3[] => blocksOfTypes(dimension, typeof typeIds === "string" ? [typeIds] : typeIds, within);
 
     // ---- The farm's blocks -------------------------------------------------------------------
     const found = Object.fromEntries(Object.entries(SOURCES).map(([name, ids]) => [name, scan(ids, box)])) as Record<Source, Vector3[]>;
@@ -1088,6 +1086,26 @@ export const COOK: MinigameDef = {
       play.tell(who, `You caught a ${nameOf(caught)}!`, 40);
     };
 
+    /** A player's punches on one crop or animal so far: true on the one that harvests it, each a note higher. */
+    const punches = new Map<string, { target: string; count: number; at: number }>();
+    const punched = (player: Player, target: string, at: Vector3): boolean => {
+      const now = system.currentTick;
+      let run = punches.get(player.id);
+      if (!run || run.target !== target || now - run.at > PUNCH_PAUSE) run = { target, count: 0, at: now };
+      run.count++;
+      run.at = now;
+      punches.set(player.id, run);
+      try {
+        player.playSound(sfx("note.pling"), { pitch: 0.8 + 0.35 * run.count, volume: 0.7 });
+      } catch {
+        // gone
+      }
+      puff("minecraft:critical_hit_emitter", at, 0.5, 0.2);
+      if (run.count < PUNCHES) return false;
+      punches.delete(player.id);
+      return true;
+    };
+
     // ---- Events -----------------------------------------------------------------------------
     // A use on a crop, a station or a farm block in the arena is the game's: canceled before the
     // blocks pack (or vanilla) does anything, then done here. Crafting tables stay vanilla's.
@@ -1120,7 +1138,7 @@ export const COOK: MinigameDef = {
       const player = event.player;
       system.run(() => {
         const who = whoIs(player);
-        if (who && player.isValid) harvest(at, crop, who, player);
+        if (who && player.isValid && punched(player, keyOf(at), at)) harvest(at, crop, who, player);
       });
     });
     // A punch on a crop harvests it; on a cutting board, cuts. Read from the swing and what it looks at:
@@ -1137,7 +1155,10 @@ export const COOK: MinigameDef = {
         const blockGap = Math.hypot(hit.block.location.x + 0.5 - eye.x, hit.block.location.y + 0.5 - eye.y, hit.block.location.z + 0.5 - eye.z);
         if (player.getEntitiesFromViewDirection({ maxDistance: 5 }).some((one) => one.distance < blockGap - 0.5)) return;
         const crop = cropOf(hit.block.typeId);
-        if (crop) return harvest(hit.block.location, crop, who, player);
+        if (crop) {
+          if (punched(player, keyOf(hit.block.location), hit.block.location)) harvest(hit.block.location, crop, who, player);
+          return;
+        }
         const station = stations.get(keyOf(hit.block.location));
         if (station?.kind === "board") chop(who, player, station);
       } catch {
@@ -1193,6 +1214,7 @@ export const COOK: MinigameDef = {
       if (!beast?.entity) return;
       const meat = ANIMALS[beast.type].punch;
       if (!meat) return play.tell(who, "Use a bucket on it for milk, or an empty hand.", 40);
+      if (!punched(player, beast.entity.id, hitEntity.location)) return;
       giveItem(player, meat);
       sound("random.pop", hitEntity.location, 0.6);
       puff("minecraft:basic_smoke_particle", hitEntity.location, 0.5, 0.4);
@@ -1403,8 +1425,9 @@ export const COOK: MinigameDef = {
     } catch {
       // gone
     }
-    play.status(recipeLine(dish));
-    play.notice(`The villager wants ${dish.name}!\nYour steps are papers in your inventory`, 120);
+    // Only the dish top right; its recipe is in the papers (the user, 2026-12-17: the bare minimum there).
+    play.status(dish.name);
+    play.notice(`Make ${dish.name}\nSteps in your inventory`, 100);
     // An all-bot side's delivery time: a Medium bot's (botWait), so a slower level can miss it.
     const botAt = new Map(sides.map((side, s) => [s, side.every((who) => !who.player) ? botWait(play, Math.floor(requestTime * (0.35 + play.random() * 0.45))) : -1]));
     for (const who of everyone) if (!who.player) botHold(play, who, SWORD);

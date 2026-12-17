@@ -10,15 +10,15 @@
 // or when time runs out with a runner still inside. The time left shows top left. Two portal rooms
 // (a crying obsidian pad, in the left and the right part of the maze) take whoever steps on one to
 // the other (the real nether portal block would send them to the Nether). The whole maze is built
-// inside the "Maze area" box when the game starts, random each time.
+// inside the "Maze area" box before the rules show, random each time. The hunter catches by touch.
 // Bots: runners walk the maze's cell graph by a route of their own (random taste per bot, now and
 // then a portal); the hunter wanders, heads for where it last saw a runner, a random junction or a
 // portal, and chases straight only when it sees one (a clear line within SIGHT blocks).
-import { world, type Vector3 } from "@minecraft/server";
+import { InputPermissionCategory, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, botArm, botLook, botPace, everyTick, flat, isPlayer, onPlan, setBlock, stepToward } from "./common.ts";
-import { over, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
+import { over, viewToward, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
 import { cellCenter, cellOf, clearLine, generateMaze, layoutFor, pickPortals, route, solidAt, wanderGoal, type Layout, type Maze } from "./labyrinth-maze.ts";
 
@@ -32,8 +32,8 @@ const SIGHT = 12;
 /** How close to a portal pad's middle takes you through, and how long before the next trip. */
 const PAD_REACH = 1.1;
 const PAD_COOLDOWN = 80;
-/** A hunter player's speed, blocks a tick (a sprint's), and the smallest push that moves them. */
-const HUNTER_SPEED = 0.28;
+/** A hunter player's push each tick, and the smallest stick push that moves them (0.28 played very slow, the user, 2026-12-17). */
+const HUNTER_SPEED = 0.42;
 const PUSHED = 0.2;
 
 type Cell = [number, number];
@@ -69,6 +69,15 @@ function worldCenter(g: Geometry, [c, r]: Cell): Vector3 {
 
 const sameCell = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 
+/** The maze built before the rules (MinigameDef.prepare). */
+interface Built {
+  maze: Maze;
+  portals: ReturnType<typeof pickPortals>;
+}
+
+/** The hunter's camera spot: high over them, a little behind (north), looking down at them. */
+const overHead = (at: Vector3, height: number): Vector3 => ({ x: at.x, y: at.y + height, z: at.z - height * 0.35 });
+
 export const LABYRINTH: MinigameDef = {
   id: "labyrinth",
   name: "Labyrinth",
@@ -99,35 +108,67 @@ export const LABYRINTH: MinigameDef = {
     const runners = [spot(layout.ox + 1, layout.oz + 1), spot(layout.ox + 2, layout.oz + 1), spot(layout.ox + 1, layout.oz + 2)];
     return [hunter.slice(0, sides[0] ?? 1), runners.slice(0, sides[1] ?? 0)];
   },
+  // The maze is built before the rules show (the user, 2026-12-17: not as the game starts).
+  prepare(field, dimension, random, setting): Built | undefined {
+    const g = geometryOf(field);
+    if (!g) return undefined;
+    const { layout, standY } = g;
+    const maze: Maze = generateMaze(layout.cols, layout.rows, random, setting("shortcuts") / 100);
+    const portals = pickPortals(maze, random);
+    const wallHeight = setting("wallHeight");
+    for (let x = 0; x < layout.fw; x++) {
+      for (let z = 0; z < layout.fd; z++) {
+        if (!solidAt(layout, maze, x, z)) continue;
+        for (let dy = 0; dy < wallHeight; dy++) setBlock(dimension, { x: g.fx + x, y: standY + dy, z: g.fz + z }, WALL, { persistent_bit: true, update_bit: false });
+      }
+    }
+    const paint = (box: WorldBox, block: string) => {
+      for (let x = box.min.x; x <= box.max.x; x++) for (let z = box.min.z; z <= box.max.z; z++) setBlock(dimension, { x, y: box.min.y, z }, block);
+    };
+    paint(cellBox(g, [layout.cols - 1, layout.rows - 1]), EXIT_FLOOR);
+    for (const cell of portals) paint(cellBox(g, cell), PAD);
+    return { maze, portals };
+  },
+  // The hunter's camera from the countdown on, never their eyes first (the user, 2026-12-17).
+  ownView(field, side, setting) {
+    const spot = side === 0 ? LABYRINTH.spawns(field, [1, 0])[0]?.[0] : undefined;
+    if (!spot) return undefined;
+    const height = setting("cameraHeight");
+    return viewToward(overHead(spot, height), spot);
+  },
   async play(play: Play): Promise<Outcome> {
     const { field, scope, sides } = play;
     const [hunters, runners] = sides;
     const hunter = hunters[0];
     const g = geometryOf(field);
-    if (!g) return { winner: 0 };
+    const built = play.prepared as Built | undefined;
+    if (!g || !built) return { winner: 0 };
+    const { maze, portals } = built;
     const { layout } = g;
     const total = play.setting("playTime") * 20;
     const headStart = play.setting("headStart") * 20;
     const height = play.setting("cameraHeight");
-    const wallHeight = play.setting("wallHeight");
     const { standY } = g;
-    const maze: Maze = generateMaze(layout.cols, layout.rows, play.random, play.setting("shortcuts") / 100);
-    const portals = pickPortals(maze, play.random);
     const exitCell: Cell = [layout.cols - 1, layout.rows - 1];
     const exit = cellBox(g, exitCell);
     const goal = worldCenter(g, exitCell);
-    for (let x = 0; x < layout.fw; x++) {
-      for (let z = 0; z < layout.fd; z++) {
-        if (!solidAt(layout, maze, x, z)) continue;
-        for (let dy = 0; dy < wallHeight; dy++) setBlock(play.dimension, { x: g.fx + x, y: standY + dy, z: g.fz + z }, WALL, { persistent_bit: true, update_bit: false });
-      }
-    }
-    const paint = (box: WorldBox, block: string) => {
-      for (let x = box.min.x; x <= box.max.x; x++) for (let z = box.min.z; z <= box.max.z; z++) setBlock(play.dimension, { x, y: box.min.y, z }, block);
-    };
-    paint(exit, EXIT_FLOOR);
-    for (const cell of portals) paint(cellBox(g, cell), PAD);
     const pads = portals.map((cell) => worldCenter(g, cell));
+    // Mouse look never turns the hunter's body: the script faces it where it goes (the user, 2026-12-17).
+    if (hunter.player) {
+      const player = hunter.player;
+      try {
+        player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, false);
+      } catch {
+        // gone
+      }
+      scope.add(() => {
+        try {
+          player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, true);
+        } catch {
+          // gone
+        }
+      });
+    }
 
     const out = new Set<string>();
     const free = new Set<string>();
@@ -186,12 +227,27 @@ export const LABYRINTH: MinigameDef = {
 
     const cooldown = new Map<string, number>();
     play.freeze(hunter, headStart);
-    play.notice("Run! Everyone not caught must get out.");
+    play.notice("Run!\nFind the gold exit");
     play.dimension.playSound(sfx("note.bell"), goal, { volume: 1.2 });
+    /** Where a hunter player last went: their body keeps facing it while they stand. */
+    let facing: number | undefined;
     await everyTick(play, total, (tick) => {
       tickNow = tick;
       // The hunter's camera, high over their head.
       const hunterBody = play.bodyOf(hunter);
+      // A hunter that runs into a runner catches them, a player too (the user, 2026-12-17).
+      if (hunterBody && tick >= headStart) {
+        for (const who of runners) {
+          const body = play.bodyOf(who);
+          if (body && !out.has(who.key) && !free.has(who.key) && flat(body.location, hunterBody.location) < CATCH && Math.abs(body.location.y - hunterBody.location.y) < 1.5) {
+            if (!isPlayer(hunterBody)) {
+              botLook(play, hunter, body.location, true);
+              botArm(play, hunter);
+            }
+            catchRunner(who);
+          }
+        }
+      }
       // Past the head start the hunter player's walking is the script's: the camera looks south (+z), so W is +z and D is -x.
       if (hunter.player && tick === headStart + 1) play.freeze(hunter, total);
       if (hunter.player && tick > headStart) {
@@ -201,8 +257,9 @@ export const LABYRINTH: MinigameDef = {
             const length = Math.hypot(vector.x, vector.y);
             const way = { x: vector.x / length, z: vector.y / length };
             hunter.player.applyKnockback({ x: way.x * HUNTER_SPEED, z: way.z * HUNTER_SPEED }, hunter.player.getVelocity().y);
-            hunter.player.setRotation({ x: 0, y: (Math.atan2(-way.x, way.z) * 180) / Math.PI });
+            facing = (Math.atan2(-way.x, way.z) * 180) / Math.PI;
           }
+          if (facing !== undefined) hunter.player.setRotation({ x: 0, y: facing });
         } catch {
           // gone
         }
@@ -210,7 +267,7 @@ export const LABYRINTH: MinigameDef = {
       if (hunterBody && hunter.player && tick % 2 === 0) {
         try {
           const at = hunterBody.location;
-          setFree(hunter.player, { location: { x: at.x, y: at.y + height, z: at.z - height * 0.35 }, facingLocation: { x: at.x, y: at.y, z: at.z }, easeOptions: { easeTime: 0.12 } });
+          setFree(hunter.player, { location: overHead(at, height), facingLocation: { x: at.x, y: at.y, z: at.z }, easeOptions: { easeTime: 0.12 } });
         } catch {
           // gone
         }
@@ -264,12 +321,7 @@ export const LABYRINTH: MinigameDef = {
           .map((who) => ({ who, body: play.bodyOf(who) }))
           .filter((one) => one.body)
           .sort((a, b) => flat(a.body!.location, hunterBody.location) - flat(b.body!.location, hunterBody.location));
-        const near = prey[0];
-        if (near?.body && flat(near.body.location, hunterBody.location) < CATCH) {
-          botLook(play, hunter, near.body.location, true);
-          botArm(play, hunter);
-          catchRunner(near.who);
-        } else {
+        {
           const at = here(hunterBody.location);
           const seen = prey.find((one) => flat(one.body!.location, hunterBody.location) <= SIGHT && clearLine(layout, maze, [hunterBody.location.x - g.fx, hunterBody.location.z - g.fz], [one.body!.location.x - g.fx, one.body!.location.z - g.fz]));
           let plan = plans.get(hunter.key);
@@ -279,7 +331,7 @@ export const LABYRINTH: MinigameDef = {
             if (!plan || tick - plan.at >= 10) plan = { path: route(maze, at, cell, () => 1), at: tick, seen: cell };
             else plan.seen = cell;
             plans.set(hunter.key, plan);
-            walk(hunter, BOT_RUN * 0.9);
+            walk(hunter, BOT_RUN);
           } else {
             // Not in sight: where it last saw one, else a random junction or a portal, by a route of its own.
             if (!plan || plan.path.length < 2 || tick - plan.at > 400 || !plan.path.some((cell) => sameCell(cell, at))) {
@@ -288,7 +340,7 @@ export const LABYRINTH: MinigameDef = {
               plan = { path: route(maze, at, target, costFor(hunter.key, 1), [portals[0], portals[1]], 1 + play.random() * 3), at: tick };
               plans.set(hunter.key, plan);
             }
-            walk(hunter, BOT_WALK * 1.1);
+            walk(hunter, BOT_RUN * 0.8);
           }
         }
       }

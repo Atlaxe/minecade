@@ -144,7 +144,6 @@ export const MARKUP = {
   /** Bomb Disposal. */
   bomber: "bomber",
   squad: "squad",
-  squadRoom: "squadRoom",
   bombSites: "bombSites",
   /** Every minigame: what the controls screen shows, first to last (one: it fades in on it; more: the camera pans through them). */
   controlsCameras: "controlsCameras",
@@ -634,12 +633,13 @@ export const ARENAS: ArenaConfig[] = [
     killY: true,
     settings: { playTime: playTime(60, 30, 120, "Time"), knockback: knockback(15, 5, 40, "Snowball knockback") },
   }),
-  // Tiled: one team's course. Players may land only on the course's blocks (ice, blue ice, ladders,
-  // slime, pale moss, white wool); landing on anything else is a fall back to the start. No checkpoints.
+  // Both teams' courses side by side in one map (the user, 2026-12-17: not tiled), each with its
+  // spawn (team 1's, then team 2's) and its Finish. Players may land only on the course's blocks (ice,
+  // blue ice, ladders, slime, pale moss, white wool); landing on anything else is a fall back to the start. No checkpoints.
   entry("parkour", "Paired Parkour", {
     spawns: { min: 2, ...inside },
     killY: true,
-    regions: { [MARKUP.finish]: region("Finish (the igloo)") },
+    regions: { [MARKUP.finish]: region("Finish (the igloo), one per course", 2) },
     settings: { playTime: playTime(90, 30, 180, "Time") },
     // Maps made when checkpoints could be turned off still say so.
     retired: [`regions.${MARKUP.checkpoints}`],
@@ -757,15 +757,15 @@ export const ARENAS: ArenaConfig[] = [
       bossHealth: setting("Wither's health", 100, 20, 500),
       trioLives: setting("Trio's lives", 2, 1, 5),
       loseBlue: setting("No blue skulls below", 75, 0, 100, PERCENT),
-      loseBlack: setting("No black skulls below", 50, 0, 100, PERCENT),
-      loseFlight: setting("Grounded below", 25, 0, 100, PERCENT),
+      loseBlack: setting("No black skulls below", 25, 0, 100, PERCENT),
+      // Grounded below half (the user, 2026-12-17).
+      loseFlight: setting("Grounded below", 50, 0, 100, PERCENT),
     },
     adjustable: { killY: { off: true } },
   }),
   entry("bomb", "Bomb Disposal", {
     spawns: false,
     points: { [MARKUP.bomber]: player("Bomber spawn"), [MARKUP.squad]: player("Squad spawns", 3), [MARKUP.bombSites]: post("Bomb sites", 4) },
-    regions: { [MARKUP.squadRoom]: region("Squad room") },
     settings: {
       plantTime: setting("Time to plant", 15, 5, 30, SECONDS),
       fuse: setting("Time", 90, 30, 180, SECONDS),
@@ -780,4 +780,4 @@ export const ARENAS: ArenaConfig[] = [
 ];
 
 /** The arenas played as a copy for each player ("player") or each side ("side"), side by side (docs/plans/block-party-minigames.md, piece 9). */
-export const TILED: Readonly<Record<string, "player" | "side">> = { parkour: "side" };
+export const TILED: Readonly<Record<string, "player" | "side">> = {};

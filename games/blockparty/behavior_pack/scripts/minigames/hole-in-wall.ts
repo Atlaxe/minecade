@@ -100,7 +100,7 @@ export const HOLE_IN_WALL: MinigameDef = {
         play.random,
       ).slice(0, Math.max(1, holeCount));
       const holes: Hole[] = spots.map((a) => ({ across: a, raised: play.random() < 0.3 ? 1 : 0 }));
-      play.status(`Wall ${n + 1} of ${walls}`);
+      play.rounds(n + 1, walls);
       let at = from;
       layer(at, holes, WALL);
       dimension.playSound(sfx("tile.piston.out"), { x: (platform.min.x + platform.max.x) / 2, y: floor, z: (platform.min.z + platform.max.z) / 2 }, { volume: 1.5 });

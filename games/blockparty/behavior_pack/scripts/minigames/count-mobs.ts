@@ -1,29 +1,30 @@
 // Count the Mobs (FFA; docs/plans/block-party-minigames.md): everyone looks through one fixed camera
-// (the Pen camera) at a pen. Sheep in grays (white, light gray, gray, black) wait outside its gates
+// (the Pen camera) at a pen. Sheep in grays wait outside its gates
 // and keep coming in and going out again, a few at a time, walked by script through a gate. One
 // round (the user, 2026-11-27: one round, and far more sheep coming and going): it names a color or
-// all sheep. Count with jump (each press adds one) and sneak (takes one off); each player sees only
+// all sheep (white, light gray or gray). Count with jump (each press adds one) and sneak (takes one off); each player sees only
 // their own count, top right. When time's up the sheep stop: the right count is the named sheep in
 // the pen then, and the closest count places first. Bots' counts land within 2 of the right one (a
 // Medium bot's: botAim).
-// The sheep are a fixed flock (no new ones as it plays): a sheep that leaves waits outside its gate
-// until it comes in again. Vanilla sheep, slowed to a stop so they never wander on their own. No new
+// The sheep are a fixed flock (no new ones as it plays): a sheep that leaves waits outside its gate,
+// invisible, until it comes in again (only sheep in the pen are seen). Vanilla sheep, slowed to a stop so they never wander on their own. No new
 // comings or goings start in the last seconds, so every sheep is in or out when it ends.
 // No spawns (the user, 2026-12-16): the players' bodies wait, held, at the spectator spawn (the Pen
 // camera without one), and the camera takes the Pen camera marker's own facing.
 import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { botAim, botCrouch, botJump, botLook, botWait, everyTick, hide, onPlan, pick, placesBy, spawnIn, spotIn, yawToward } from "./common.ts";
-import { markerView, over, type Field, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
+import { inOrder, markerView, over, type Field, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
 
-/** Vanilla's sheep colors by its color index: white 0, light gray 8, gray 7, black 15. */
+/** Vanilla's sheep colors by its color index: white 0, light gray 8, gray 7 (no black: the user, 2026-12-17). */
 const GRAYS = [
   { name: "white", color: 0 },
   { name: "light gray", color: 8 },
   { name: "gray", color: 7 },
-  { name: "black", color: 15 },
 ] as const;
+/** A sheep out of the pen is invisible (the user, 2026-12-17: none seen till it's in): this long, put back on as it leaves. */
+const UNSEEN = 20 * 60 * 10;
 /** A walked sheep's step, blocks a tick (a trot). */
 const SHEEP_STEP = 0.16;
 /** The flock: the pen's most, and this many more waiting outside; never more than FLOCK_MAX. */
@@ -87,8 +88,12 @@ export const COUNT_MOBS: MinigameDef = {
   },
   // The rules and countdown are watched through the pen camera too: one view from start to end.
   startView: penView,
+  // Nobody's body is seen from the start (the user, 2026-12-17: players showed at the beginning).
+  hideBodies: true,
   spawns(field, sides) {
-    const at = field.watch ?? field.points(MARKUP.penCamera)[0] ?? field.spawns[0];
+    // The map's own spawns when it has them, else the spectator spawn (or the Pen camera).
+    if (field.spawns.length > 0) return inOrder(field.spawns, sides);
+    const at = field.watch ?? field.points(MARKUP.penCamera)[0];
     return sides.map((count) => (at ? Array.from({ length: count }, () => ({ ...at })) : []));
   },
   async play(play: Play): Promise<Outcome> {
@@ -164,6 +169,7 @@ export const COUNT_MOBS: MinigameDef = {
         if (color) color.value = GRAYS[gray].color;
         // Slowed to a stop: only the script walks it.
         entity.addEffect("slowness", time + SHOW + 200, { amplifier: 9, showParticles: false });
+        entity.addEffect("invisibility", UNSEEN, { showParticles: false });
       } catch {
         // a sheep that keeps its own color, or wanders a little
       }
@@ -210,7 +216,8 @@ export const COUNT_MOBS: MinigameDef = {
       }
     };
     play.notice(`Count ${label}!`, 60);
-    play.status(`Count ${label}`);
+    // What to count stays up top right: the one thing a player must keep in mind.
+    play.status(named < 0 ? "All sheep" : `${GRAYS[named].name[0].toUpperCase()}${GRAYS[named].name.slice(1)} sheep`);
     let nextEvent = 10;
     await everyTick(play, time, (tick) => {
       // Comings and goings, often: in while the pen has room, out while it has sheep.
@@ -232,6 +239,12 @@ export const COUNT_MOBS: MinigameDef = {
         const penned = over(pen, at);
         if (penned !== one.penned) {
           one.penned = penned;
+          try {
+            if (penned) one.entity.removeEffect("invisibility");
+            else one.entity.addEffect("invisibility", UNSEEN, { showParticles: false });
+          } catch {
+            // gone
+          }
           play.dimension.playSound(sfx("mob.sheep.say"), at, { volume: 0.6 });
           if (named < 0 || one.gray === named) (penned ? countUp : countDown)();
         }

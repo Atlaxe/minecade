@@ -17,8 +17,8 @@ const FOOT = 0.3;
 const TNT = "minecraft:tnt";
 /** What a lit block turns into until it goes. */
 const LIT = "minecraft:white_concrete";
-/** How many times a lit block flips between white and TNT before it goes. */
-const FLASHES = 8;
+/** Ticks a lit block shows white, then TNT, then white again: lit TNT's blink, a quarter second each. */
+const FLASH_TICKS = 5;
 
 /**
  * The floor block a body at (x, z) stands most on, of those `isFloor` says are floor: the one under
@@ -125,9 +125,8 @@ export const TNT_RUN: MinigameDef = {
       for (const [key, when] of going) {
         const [x, y, z] = key.split(",").map(Number);
         if (when.until > tick) {
-          // Flashing between TNT and white, faster and faster, till it goes (the user, 2026-12-17).
-          const share = (tick - when.from) / Math.max(1, when.until - when.from);
-          const lit = Math.floor(share * share * FLASHES) % 2 === 0;
+          // Flashing between white and TNT at lit TNT's own steady blink till it goes (the user, 2026-12-17).
+          const lit = Math.floor((tick - when.from) / FLASH_TICKS) % 2 === 0;
           if (lit !== when.lit) {
             when.lit = lit;
             setBlock(dimension, { x, y, z }, lit ? LIT : TNT);

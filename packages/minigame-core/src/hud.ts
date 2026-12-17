@@ -132,13 +132,19 @@ export const SIDE_UNITS = "§k§s";
 export const ROUND_COLORS = ["c", "9", "a", "e", "6", "d", "b", "2", "f", "7"] as const;
 const DRAWN_ROUND = "7";
 
+/** Progress display: the score display's two numbers with " / " between them in place of " | ". */
+export const PROGRESS_SLASH = "§k§q§0";
+
 /** What the rounds box shows, with colors as § codes ("§c"). */
 export type BestOfHud =
   | { display: "icons"; rounds: number; winners: readonly (string | undefined)[] }
-  | { display: "score"; sides: readonly { color: string; wins: number }[] };
+  | { display: "score"; sides: readonly { color: string; wins: number }[] }
+  | { display: "progress"; now: number; total: number };
 
 /** Best-of rounds as formatting codes for the end of the HUD line (see the file header), ending with §r. */
 export function bestOfCodes(hud: BestOfHud): string {
+  // The round on now of all of them, white ("2 / 5": Block Party's round-based minigames).
+  if (hud.display === "progress") return `${PROGRESS_SLASH}${bestOfCodes({ display: "score", sides: [{ color: "§f", wins: hud.now }, { color: "§f", wins: hud.total }] })}`;
   if (hud.display === "icons") {
     const rounds = Math.min(7, Math.max(3, Math.round(hud.rounds)));
     const won = hud.winners.slice(0, rounds).map((color, index) => `${ROUND_WON}§${index + 1}§${color === undefined ? DRAWN_ROUND : roundColor(color)}`);

@@ -57,7 +57,7 @@ export const RISING_LAVA: MinigameDef = {
     /** A bot's goal: the highest ground near it (a hill's top, the next ledge up), reached along a route up the slope. */
     const higher = (from: Vector3): Vector3 | undefined => highestGround(dimension, from, LOOK, LOOK_UP, 1);
     const targets = new Map<string, { at: Vector3; until: number }>();
-    play.notice(`The ${liquid.includes("water") ? "water" : "lava"} is coming! Climb!`);
+    play.notice(`Climb!\nThe ${liquid.includes("water") ? "water" : "lava"} is rising`);
     await everyTick(play, total, (tick) => {
       if (tick >= nextAt && level < rise.max.y) {
         level++;

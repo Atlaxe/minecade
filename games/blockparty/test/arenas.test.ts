@@ -61,10 +61,11 @@ describe("Block Party's arenas", () => {
   });
 
   it("tile the arenas played as a copy each: one player's or one team's place", () => {
-    expect(Object.keys(TILED).sort()).toEqual(["parkour"]);
+    // Paired Parkour's map holds both courses (the user, 2026-12-17): nothing is tiled now.
+    expect(Object.keys(TILED)).toEqual([]);
     expect(testArenaCopies("montecarlo")).toBe(1);
     expect(testArenaCopies("cook")).toBe(1);
-    expect(testArenaCopies("parkour")).toBe(2);
+    expect(testArenaCopies("parkour")).toBe(1);
     expect(testArenaCopies("carryrace")).toBe(1);
     expect(testArenaCopies("hottnt")).toBe(1);
   });

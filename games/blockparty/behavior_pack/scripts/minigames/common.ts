@@ -9,8 +9,8 @@
 // throwFrom swings the bot's arm, a bot holds what a minigame gives it and wears what wear() puts on,
 // and botArm (a chest opened, a button pressed, a block placed or broken), botCrouch, botLook,
 // botHold and botShoot (a bow drawn, then let go) show the rest.
-import { BlockPermutation, BlockVolume, EntityComponentTypes, EntityDamageCause, EquipmentSlot, GameMode, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, canJump, hitSound, setGroundTest, setPose, stepBot, stripBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
+import { BlockPermutation, BlockTypes, BlockVolume, EntityComponentTypes, EntityDamageCause, EquipmentSlot, GameMode, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
+import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, canJump, hitSound, setGroundTest, setPose, stepBot, stripBot, turnTo, stepToward, swingArm, wearArmor, wornBy, type Who } from "../bots.ts";
 import { FADED_PROPERTY } from "../fade.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
 import { WRONG } from "../feelings.ts";
@@ -203,16 +203,26 @@ export function restAway(play: Play, who: Who, ticks: number): void {
   play.freeze(who, ticks);
   const player = who.player;
   const mode = player?.getGameMode();
+  // A faded bot still shows its armor and what it holds (the user, 2026-12-17): off while it rests, back on after.
+  const armor = player ? undefined : wornBy(body);
+  const holding = player ? undefined : heldBy(body);
   try {
     if (player) player.setGameMode(GameMode.Spectator);
-    else body.setProperty(FADED_PROPERTY, true);
+    else {
+      body.setProperty(FADED_PROPERTY, true);
+      stripBot(body);
+    }
   } catch {
     // gone
   }
   play.scope.timeout(() => {
     try {
       if (player && mode !== undefined && player.isValid) player.setGameMode(mode);
-      else if (!player && body.isValid) body.setProperty(FADED_PROPERTY, false);
+      else if (!player && body.isValid) {
+        body.setProperty(FADED_PROPERTY, false);
+        if (armor) wearArmor(body, armor);
+        if (holding) holdItem(body, holding);
+      }
     } catch {
       // gone
     }
@@ -707,15 +717,32 @@ export function standing(body: Entity): boolean {
     if (body.getVelocity().y > 0.01) return false;
     const { x, y, z } = body.location;
     // isOnGround can stay set after the block under a bot is gone (it walked on air): it counts only with a block close under a foot.
-    if (body.isOnGround) return FEET.some(([ox, oz]) => [0.2, 0.6].some((down) => !["", "minecraft:air"].includes(blockId(body.dimension, { x: x + ox, y: y - down, z: z + oz }))));
+    if (body.isOnGround) return FEET.some(([ox, oz]) => [0.2, 0.6].some((down) => !floorless(body.dimension, { x: x + ox, y: y - down, z: z + oz }, false)));
     if (y - Math.floor(y) > 0.06) return false;
-    return FEET.some(([ox, oz]) => !walkThrough(blockId(body.dimension, { x: x + ox, y: y - 0.06, z: z + oz })));
+    return FEET.some(([ox, oz]) => !floorless(body.dimension, { x: x + ox, y: y - 0.06, z: z + oz }, true));
   } catch {
     return false;
   }
 }
 
 setGroundTest(standing);
+
+/**
+ * Whether a block holds nobody up: air (or unloaded), an open fence gate (the user, 2026-12-17: bots
+ * stood on Trap Master's opened gates), and with `through` what's walked through (plants, liquids).
+ */
+function floorless(dimension: Dimension, at: Vector3, through: boolean): boolean {
+  const block = blockAt(dimension, at);
+  const id = block?.typeId ?? "";
+  if (id === "" || id === "minecraft:air") return true;
+  if (through && walkThrough(id)) return true;
+  if (!id.includes("fence_gate")) return false;
+  try {
+    return block?.permutation.getState("open_bit" as never) === true;
+  } catch {
+    return false;
+  }
+}
 
 /** A jump's speed up (a player's, as hop() gives a bot), and gravity and drag on it each tick. */
 const JUMP_UP = 0.42;
@@ -1174,10 +1201,24 @@ export function botFollowTrail(play: Play, who: Who, better: (at: Vector3, from:
 /** Every block of these types in a box (the whole arena by default), found at once: the map's own blocks, not a marked region. */
 export function findBlocks(play: Play, typeIds: readonly string[], box?: WorldBox): Vector3[] {
   const within = box ?? { min: play.field.min, max: { x: play.field.min.x + play.field.size[0] - 1, y: play.field.min.y + play.field.size[1] - 1, z: play.field.min.z + play.field.size[2] - 1 } };
+  return blocksOfTypes(play.dimension, typeIds, within);
+}
+
+/**
+ * Every block of these types in a box. One id this server doesn't know (a block the network's cut
+ * blocks pack left out) fails the whole search, so then it's searched again with the known ones only.
+ */
+export function blocksOfTypes(dimension: Dimension, typeIds: readonly string[], within: WorldBox): Vector3[] {
+  const search = (ids: string[]) => [...dimension.getBlocks(new BlockVolume(within.min, within.max), { includeTypes: ids }, false).getBlockLocationIterator()];
   try {
-    return [...play.dimension.getBlocks(new BlockVolume(within.min, within.max), { includeTypes: [...typeIds] }, false).getBlockLocationIterator()];
+    return search([...typeIds]);
   } catch {
-    return [];
+    try {
+      const known = typeIds.filter((id) => BlockTypes.get(id) !== undefined);
+      return known.length > 0 ? search(known) : [];
+    } catch {
+      return [];
+    }
   }
 }
 

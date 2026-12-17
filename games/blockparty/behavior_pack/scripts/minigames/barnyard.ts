@@ -1,23 +1,24 @@
 // Barnyard Bluff (1v3; docs/plans/block-party-minigames.md): a farm full of vanilla farm animals, and
 // the hiders are players in disguise, each looking like a cow, a pig, a sheep or a chicken, acting
 // like one. The farmer waits shut in the barn while they blend in, then has a few guesses: each hit
-// on an animal uses one, and a hider hit is found and out. The farmer wins by finding them all; the
+// with the farmer's stone sword on an animal uses one (a punch only warns), and a hider hit is found
+// and out, for 2 more guesses. The farmer wins by finding them all; the
 // hiders win if any is still hidden at time, or when the guesses run out. Until the players pack can
 // swap a player's model (piece 22), a hider is invisible inside an animal of their kind that follows
 // them. The time left shows top left (the time to blend in, then the time to find them), and the
 // farmer sees their guesses left top right. The farmer is blind till the barn opens, and the herd
 // shies away from the disguised players, so they stand out a little. Every hider's disguise calls out
 // as its animal every couple of seconds (the user, 2026-12-17).
-// Bots: hiders wander and stop like the animals. A bot farmer holds a hoe and hunts as a player would:
+// Bots: hiders wander and stop like the animals. A bot farmer holds the sword and hunts as a player would:
 // out of the barn and through the herd by the walkable way (common.ts, walkPath), up to an animal
 // (now and then, a hider's disguise: a hunch), a look over it, then a swing at it or on to another;
 // the less time is left, the readier it is to spend a guess. It used to walk straight at the herd's
 // middle from inside the barn, so it stuck in the barn's corner beside the door and guessed from in
 // there, out of sight (the user, 2026-11-27: "couldn't see it").
-import { world, type Entity, type Vector3 } from "@minecraft/server";
+import { EntityComponentTypes, world, type Entity, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botArm, botHold, botLook, botOdds, botStep, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, onPlan, pick, removeEntity, setBlock, spawnIn, spotIn, wholeFloor } from "./common.ts";
+import { BOT_WALK, blockId, botArm, botLook, item, botOdds, botStep, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, onPlan, pick, removeEntity, setBlock, spawnIn, spotIn, wholeFloor } from "./common.ts";
 import { type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -36,8 +37,10 @@ const BOT_SURE = 0.75;
 /** Animals within this many blocks of a disguised player are nudged away from them, this hard, every half second. */
 const SHY_RANGE = 3;
 const SHY_PUSH = 0.25;
-/** What a bot farmer holds (a player farmer keeps their hand: a hoe would hit the animals harder). */
-const HOE = "minecraft:wooden_hoe";
+/** The farmer's sword: only its hits are guesses. */
+const SWORD = "minecraft:stone_sword";
+/** Guesses a find gives back. */
+const FIND_BONUS = 2;
 
 export const BARNYARD: MinigameDef = {
   id: "barnyard",
@@ -48,7 +51,7 @@ export const BARNYARD: MinigameDef = {
     {
       objective: "Some of the animals are players in disguise. Hit the ones you think they are: each hit uses a guess. Find them all to win.",
       controls: [
-        { input: "attack", what: "Hit the animal you think is a player" },
+        { input: "attack", what: "Hit the animal you think is a player with your sword" },
       ],
     },
     {
@@ -79,6 +82,15 @@ export const BARNYARD: MinigameDef = {
       const animal = spawnIn(play, pick(ANIMALS, play.random).type, spotIn(herd, play.random, 1));
       if (animal) animals.push(animal);
     }
+    /** The farmer's sword never hurts an animal (a chicken would die of one hit). */
+    const unhurt = (animal: Entity | undefined) => {
+      try {
+        animal?.addEffect("resistance", total + hideTime + 200, { amplifier: 255, showParticles: false });
+      } catch {
+        // gone
+      }
+    };
+    for (const animal of animals) unhurt(animal);
     // Each hider's disguise: an animal of its kind that follows them, the hider unseen inside it.
     const disguise = new Map<string, Entity>();
     /** Each hider's animal call, and when it calls next. */
@@ -102,13 +114,15 @@ export const BARNYARD: MinigameDef = {
       const body = play.bodyOf(who);
       const animal = body ? spawnIn(play, kind.type, body.location) : undefined;
       if (animal) disguise.set(who.key, animal);
+      unhurt(animal);
       try {
         body?.addEffect("invisibility", total + hideTime + 200, { showParticles: false });
       } catch {
         // gone
       }
       sounds.set(who.key, kind.sound);
-      play.tell(who, `You're ${kind.name}. Act like one!`, 80);
+      // Titles, a few words each (the user, 2026-12-17: no dialogue box).
+      play.title("Hider", `Hide as ${kind.name}`, 80, who);
     }
     const reveal = (who: Who) => {
       if (found.has(who.key)) return;
@@ -124,6 +138,14 @@ export const BARNYARD: MinigameDef = {
       const at = play.bodyOf(who)?.location;
       if (at) play.dimension.playSound(sfx("random.orb"), at, { volume: 1 });
       play.say(`${farmer.name} found ${who.name}.`);
+      // Two more guesses for every find, with a pling and a title (the user, 2026-12-17).
+      guesses += FIND_BONUS;
+      play.title("§aFound one!", `+${FIND_BONUS} guesses`, 40, farmer);
+      try {
+        farmer.player?.playSound(sfx("note.pling"), { pitch: 1.5 });
+      } catch {
+        // gone
+      }
     };
     let open = false;
     const guess = (target: Entity) => {
@@ -131,16 +153,26 @@ export const BARNYARD: MinigameDef = {
       const hider = hiders.find((who) => !found.has(who.key) && (disguise.get(who.key)?.id === target.id || play.bodyOf(who)?.id === target.id));
       const animal = animals.find((one) => one.isValid && one.id === target.id);
       if (!hider && !animal) return;
-      guesses--;
-      play.score(farmer, `Guesses ${guesses}`);
+      // A find costs no guess and gives FIND_BONUS more; a plain animal costs one.
       if (hider) reveal(hider);
       else {
-        play.tell(farmer, "Just an animal.", 40);
+        guesses--;
+        play.title("", "Just an animal", 40, farmer);
         play.dimension.playSound(sfx("note.bass"), target.location, { volume: 1 });
       }
+      play.score(farmer, `Guesses ${guesses}`);
     };
     scope.subscribe(world.afterEvents.entityHitEntity, ({ damagingEntity, hitEntity }) => {
       if (!isPlayer(damagingEntity) || play.bodyOf(farmer)?.id !== damagingEntity.id) return;
+      // Only the sword counts (the user, 2026-12-17): a punch is a warning, no guess spent.
+      const held = damagingEntity.getComponent(EntityComponentTypes.Inventory)?.container?.getItem(damagingEntity.selectedSlotIndex)?.typeId;
+      if (held !== SWORD) {
+        if (open) {
+          play.title("", "§eHit with your sword!", 40, farmer);
+          damagingEntity.playSound(sfx("note.bass"), { pitch: 0.7 });
+        }
+        return;
+      }
       guess(hitEntity);
     });
     const wander = new Map<string, { to: Vector3; until: number; still: boolean }>();
@@ -198,7 +230,7 @@ export const BARNYARD: MinigameDef = {
     } catch {
       // gone
     }
-    play.notice(`${farmer.name} is the farmer. The rest: blend in with the herd!`, 60);
+    play.title("Farmer", "Wait to find hiders", 80, farmer);
     await everyTick(play, hideTime, (tick) => {
       follow(tick);
       if (tick % 5 === 0) play.clock(hideTime - tick);
@@ -220,9 +252,10 @@ export const BARNYARD: MinigameDef = {
       // gone
     }
     play.dimension.playSound(sfx("random.door_open"), { x: barn?.x ?? herd.min.x, y: barn?.y ?? herd.min.y, z: barn?.z ?? herd.min.z }, { volume: 1.2 });
-    play.notice(`Find them! ${guesses} guesses.`, 40);
+    play.title("Find them!", `${guesses} guesses`, 50, farmer);
     play.score(farmer, `Guesses ${guesses}`);
-    botHold(play, farmer, HOE);
+    // A stone sword for the farmer, player or bot (the user, 2026-12-17: the bot had a hoe, the player nothing).
+    play.give(farmer, item(SWORD), 0);
     // A bot farmer's hunt: the animal it's after, and since when it's been looking it over.
     const walkBox = wholeFloor(field);
     const standY = Math.floor(barn?.y ?? herd.min.y);

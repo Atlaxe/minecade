@@ -1,5 +1,6 @@
-// Paired Parkour (2v2, tiled; docs/plans/block-party-minigames.md): teammates are chained together by an
-// elastic rope and cross a parkour course, each team on its own copy. The rope has SLACK blocks of
+// Paired Parkour (2v2; docs/plans/block-party-minigames.md): teammates are chained together by an
+// elastic rope and cross a parkour course, each team on its own: the map holds both courses side by
+// side, each with its spawn and its Finish (the user, 2026-12-17: no longer tiled). The rope has SLACK blocks of
 // give; past that a spring pulls the player ahead back (and the one behind forward), harder the
 // further it stretches. A player who falls off hangs from the rope while their teammate stands on a
 // block (the rope holds and draws them up); when neither stands on a block for a moment, both go back
@@ -67,13 +68,11 @@ export const PARKOUR: MinigameDef = {
     return field.regions(MARKUP.finish)[0] ? undefined : "its arena map has no Finish";
   },
   spawns(field, sides) {
-    const tiles = tilesOf(field);
-    return sides.map((count, i) => (tiles[i] ?? tiles[0]).spawns.slice(0, count));
+    return sides.map((count, i) => courseOf(field, i).spawns.slice(0, count));
   },
   async play(play: Play): Promise<Outcome> {
     const { scope, sides, field } = play;
-    const tiles = tilesOf(field);
-    const courses: Field[] = sides.map((_, i) => tiles[i] ?? tiles[0]);
+    const courses: Field[] = sides.map((_, i) => courseOf(field, i));
     const total = play.setting("playTime") * 20;
     /** Who's over the Finish. */
     const done = sides.map(() => new Set<string>());
@@ -158,6 +157,24 @@ export const PARKOUR: MinigameDef = {
     return { winner: along[0] === along[1] ? undefined : along[0] > along[1] ? 0 : 1 };
   },
 };
+
+/**
+ * Team `side`'s course: the map holds both side by side (the user, 2026-12-17: not tiled). Its spawn
+ * (a pair of spawns each when the map has 4, else one for both teammates) and the Finish nearest it.
+ */
+function courseOf(field: Field, side: number): Field {
+  const tiles = tilesOf(field);
+  if (tiles.length > 1) return tiles[side] ?? tiles[0];
+  const spawns = field.spawns.length >= 4 ? field.spawns.slice(side * 2, side * 2 + 2) : [field.spawns[side] ?? field.spawns[0]].filter((spot) => spot !== undefined);
+  const start = spawns[0];
+  const finishes = field.regions(MARKUP.finish);
+  const finish = start ? [...finishes].sort((a, b) => flat(middleOf(a), start) - flat(middleOf(b), start))[0] : finishes[side];
+  return {
+    ...field,
+    spawns: spawns.length === 1 ? [spawns[0], spawns[0]] : spawns,
+    regions: (name) => (name === MARKUP.finish ? (finish ? [finish] : []) : field.regions(name)),
+  };
+}
 
 /** Whether `at` is further along the course than `mate` (it waits for them): nearer the course's far end. */
 function reachedAhead(course: Field, at: Vector3, mate: Vector3): boolean {

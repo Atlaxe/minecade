@@ -29,6 +29,9 @@ const MOBS = [
 ] as const;
 const CREEPER = "blockparty:creeper";
 const CREEPER_COST = 3;
+/** Ticks a bot's line shows from its rod to the mob before it reels, and what draws the line. */
+const CAST = 14;
+const LINE = "minecraft:endrod";
 /** A throw's ticks in the air, and its height at the top. */
 const FLIGHT = 24;
 const ARC = 5;
@@ -201,10 +204,8 @@ export const HOOK_MOB: MinigameDef = {
       const hit = event.getEntityHit()?.entity;
       const mob = mobs.find((one) => hit && one.entity.isValid && one.entity.id === hit.id);
       const who = everyone.find((one) => one.player?.id === event.source?.id);
-      if (mob && who && !mob.flying) {
-        hooked.set(who.key, mob);
-        play.tell(who, "Hooked! Use again to reel it in.", 40);
-      }
+      // No words: the hook on it says so (the user, 2026-12-17).
+      if (mob && who && !mob.flying) hooked.set(who.key, mob);
     });
     // Reeled in: into the reeler's pit (pitLanding).
     scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
@@ -261,6 +262,39 @@ export const HOOK_MOB: MinigameDef = {
       recount();
       refill();
     };
+    /**
+     * A bot casts at a mob as a player does, so everyone sees what it hooked (the user, 2026-12-17): it
+     * looks and swings, a line runs from its rod to the mob for CAST ticks, then `reeled` (the throw).
+     */
+    const cast = (who: Who, body: Entity, mob: Mob, reeled: () => void) => {
+      botLook(play, who, mob.entity.location);
+      botArm(play, who);
+      hooked.set(who.key, mob);
+      for (let t = 0; t < CAST; t += 2) {
+        scope.timeout(() => {
+          if (!body.isValid || !mob.entity.isValid || mob.flying) return;
+          const from = { x: body.location.x, y: body.location.y + 1.4, z: body.location.z };
+          const to = { x: mob.entity.location.x, y: mob.entity.location.y + 0.6, z: mob.entity.location.z };
+          const steps = Math.max(2, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) * 2));
+          for (let i = 0; i <= steps; i++) {
+            const k = i / steps;
+            try {
+              // A sag in the middle, as a line hangs.
+              dimension.spawnParticle(LINE, { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k - Math.sin(Math.PI * k) * 0.4, z: from.z + (to.z - from.z) * k });
+            } catch {
+              // unloaded
+            }
+          }
+        }, t);
+      }
+      scope.timeout(() => {
+        if (hooked.get(who.key) === mob) hooked.delete(who.key);
+        if (body.isValid && mob.entity.isValid && !mob.flying) {
+          botArm(play, who);
+          reeled();
+        }
+      }, CAST);
+    };
     // Each bot's spot at its own pit (where it stands at Go), and its walk to another pit with a creeper.
     const home = new Map<string, Vector3>();
     for (const who of everyone) {
@@ -315,11 +349,7 @@ export const HOOK_MOB: MinigameDef = {
         const body = play.bodyOf(who);
         const spot = home.get(who.key);
         if (!body || !spot) continue;
-        const reel = (mob: Mob) => {
-          botLook(play, who, mob.entity.location);
-          botArm(play, who);
-          throwMob(mob, who, pitLanding(mob, who, body.location));
-        };
+        const reel = (mob: Mob) => cast(who, body, mob, () => throwMob(mob, who, pitLanding(mob, who, body.location)));
         const raid = raids.get(who.key);
         if (raid) {
           const creepers = mobs.filter((one) => one.type === CREEPER && !one.flying && one.pit === undefined);
@@ -358,13 +388,11 @@ export const HOOK_MOB: MinigameDef = {
         if (play.random() < botOdds(play, 0.7)) reel(good);
         else {
           // A miss: reeled a little to the side, so it comes down beside the pit.
-          botLook(play, who, good.entity.location);
-          botArm(play, who);
           const landing = pitLanding(good, who, body.location);
           const side = play.random() < 0.5 ? 1 : -1;
           const dx = landing.x - body.location.x;
           const dz = landing.z - body.location.z;
-          throwMob(good, who, { x: landing.x - dz * side, y: landing.y, z: landing.z + dx * side });
+          cast(who, body, good, () => throwMob(good, who, { x: landing.x - dz * side, y: landing.y, z: landing.z + dx * side }));
         }
       }
     });

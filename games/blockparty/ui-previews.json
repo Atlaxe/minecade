@@ -322,10 +322,10 @@
           "title": "§r§m§g§r§b§p§t§b§p§c",
           "lines": [
             "§k§tBoss Fight",
-            "§k§oYou're the Wither: jump to rise, fire skulls and take the trio down before time. The wither rose fires a black skull that withers, the TNT a blue one that blasts. As your health falls you lose your blue skulls, then your black ones, then flight.",
+            "§k§oYou're the Wither: jump to rise, fire skulls and take the trio down before time. The wither rose fires a black skull that withers, the TNT a blue one that blasts. As your health falls you lose your blue skulls, then flight at half, then your black ones.",
             "§k§x§x§0§i§3§m§1textures/blocks/flower_wither_rose      Fire a black skull that withers",
             "§k§x§x§1§i§3§m§1textures/blocks/tnt_side                Fire a blue skull that blasts",
-            "§k§x§x§2§i§1§m§0                                        Rise",
+            "§k§x§x§2§i§1§m§0                                        Hold to rise",
             "§k§pBring the Wither's health to nothing before time: its health shows top right. You have a few lives each.",
             "§k§r1/4",
             "§k§c§c§0§t§0§h§0§b§1§g§0 2 141stSTEP__A",

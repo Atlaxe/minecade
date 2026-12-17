@@ -8,14 +8,14 @@
 // user, 2026-12-17: the map has one for each, so it's no longer tiled), with its own right doors at
 // random; a wall of doors always keeps at least one wrong door and one right one. A map with one
 // course of hallways one after another still plays as before, everyone on it.
-// The doors are real oak doors (the user, 2026-11-27), hung in every doorway that has none (the test
-// arena's, an arena map's open doorways): open one and a right door stays open, so you walk through
-// and on to the next hallway; a wrong one has a creeper or a skeleton behind it that "kills" you (the
-// creeper blows, the skeleton shoots: a red flash, a shove) and you're back at the hallway's start,
-// the door shut behind it, so a wrong door never lets anyone through. The mobs are the game's own
+// The doors are the map's own (the user, 2026-12-17: any wood, found in or round each Doors mark), or
+// oak doors hung where a doorway has none (the test arena's): open one and a right door stays open, so
+// you walk through and on to the next hallway; a wrong one has a creeper or a skeleton between it and
+// its passage that "kills" you (the creeper blows, the skeleton shoots: a red flash, a shove) and
+// you're back at the start, the mob gone and the door left open. The mobs are the game's own
 // (blockparty:creeper, blockparty:skeleton: the servers play on Peaceful, where vanilla ones are gone
-// as they spawn), harmless, gone once they've struck; the blast and the shot are the script's. Each
-// player sees which hallway they're in top right, the time left top left. Bots walk up to a door they
+// as they spawn), harmless, gone once they've struck; the blast and the shot are the script's. The
+// time left shows top left. Bots walk up to a door they
 // haven't tried in this hallway and open it.
 import { BlockPermutation, MolangVariableMap, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
@@ -80,7 +80,37 @@ function doorsOf(field: Field): Door[][] {
   return halls.map((hall, h) => all.filter((box) => halls.every((other) => gap(hall, box) <= gap(other, box))).map((box) => doorOf(box, starts[h] ?? middleOf(hall))));
 }
 
-/** Hangs a shut oak door in each of a door's doorway columns that's open two blocks high. */
+/** A door block of any wood (never a trapdoor). */
+function isDoor(id: string | undefined): boolean {
+  return !!id && id.endsWith("door") && !id.includes("trapdoor");
+}
+
+/**
+ * The map's own doors for a Doors mark (the user, 2026-12-17: doors come with the map): the lower
+ * door blocks in its box or a block round it, nearest its doorway first. Kept as the door's cells
+ * when it has any (nothing is hung then); its mob stands between it and the nearest Door passage.
+ */
+function useMapDoor(dimension: Dimension, door: Door, passages: readonly WorldBox[]): void {
+  const found: Vector3[] = [];
+  const { min, max } = door.region;
+  for (let x = min.x - 1; x <= max.x + 1; x++) {
+    for (let z = min.z - 1; z <= max.z + 1; z++) {
+      for (let y = min.y - 1; y <= max.y; y++) {
+        const block = blockAt(dimension, { x, y, z });
+        if (isDoor(block?.typeId) && block?.permutation.getState("upper_block_bit") === false) found.push({ x, y, z });
+      }
+    }
+  }
+  if (found.length > 0) door.cells = found;
+  const at = middleOf(door.region);
+  const passage = [...passages].sort((a, b) => Math.hypot(middleOf(a).x - at.x, middleOf(a).z - at.z) - Math.hypot(middleOf(b).x - at.x, middleOf(b).z - at.z))[0];
+  if (passage && Math.hypot(middleOf(passage).x - at.x, middleOf(passage).z - at.z) < 6) {
+    const p = middleOf(passage);
+    door.behind = { x: (at.x + p.x) / 2, y: door.region.min.y, z: (at.z + p.z) / 2 };
+  }
+}
+
+/** Hangs a shut oak door in each of a door's doorway columns that's open two blocks high (the test arena's). */
 function hang(dimension: Dimension, door: Door): void {
   for (const cell of door.cells) {
     try {
@@ -107,7 +137,7 @@ function setOpen(dimension: Dimension, door: Door, open: boolean): void {
     for (const dy of [0, 1]) {
       try {
         const block = blockAt(dimension, { x: cell.x, y: cell.y + dy, z: cell.z });
-        if (block?.typeId === DOOR) block.setPermutation(block.permutation.withState("open_bit", open));
+        if (isDoor(block?.typeId)) block!.setPermutation(block!.permutation.withState("open_bit", open));
       } catch {
         // unloaded
       }
@@ -210,24 +240,22 @@ export const MONTECARLO: MinigameDef = {
     // Each player's own corridor when the map has one for each (its spawn's), else the course of hallways one after another.
     const spawnAt = inOrder(field.spawns, everyone.map(() => 1)).flat();
     const courses = new Map(everyone.map((who, i) => [who.key, (tiles.length === 1 && spawnAt[i] ? corridorOf(field, spawnAt[i], rightDoors, play.random) : undefined) ?? courseOf(tiles[i] ?? tiles[0], rightDoors, play.random)]));
-    // An arena map's open doorways get doors too.
+    // The map's own doors are used as they are; a doorway with none (the test arena's) gets an oak door.
     for (const course of courses.values()) {
       for (const door of course?.doors.flat() ?? []) {
+        useMapDoor(dimension, door, course?.passages ?? []);
         hang(dimension, door);
         setOpen(dimension, door, false);
       }
       if (course) openPassages(dimension, course);
     }
+    /** Wrong doors that have struck: left open after, and never strike again by being open. */
+    const sprung = new Set<Door>();
     /** The furthest hallway each has reached, and the one they stand in now. */
     const hall = new Map(everyone.map((who) => [who.key, 0]));
     const here = new Map(everyone.map((who) => [who.key, 0]));
     const reachedAt = new Map(everyone.map((who) => [who.key, 0]));
     const finished: string[] = [];
-    const showHall = (who: (typeof everyone)[number]) => {
-      const count = courses.get(who.key)?.doors.filter((group) => group.length > 0).length ?? 0;
-      play.score(who, finished.includes(who.key) ? "Through" : `Doors ${Math.min(count, (hall.get(who.key) ?? 0) + 1)} of ${count}`);
-    };
-    for (const who of everyone) showHall(who);
     /** A wrong door's way back: when it happens. */
     const goingBack = new Map<string, number>();
     const tried = new Map(everyone.map((who) => [who.key, new Set<Door>()]));
@@ -269,8 +297,8 @@ export const MONTECARLO: MinigameDef = {
         } catch {
           // unloaded
         }
+        // The mob goes at once (it never wanders), and the door stays open (the user, 2026-12-17).
         removeEntity(mob);
-        setOpen(dimension, door, false);
         const hit = play.bodyOf(who);
         if (!hit) return;
         play.push(who, at, 1.5);
@@ -300,8 +328,7 @@ export const MONTECARLO: MinigameDef = {
         if (h > (hall.get(who.key) ?? 0)) {
           hall.set(who.key, h);
           reachedAt.set(who.key, tick);
-          showHall(who);
-          play.tell(who, "Right door!", 30);
+          play.tell(who, "§aRight door!", 30);
         }
         const backAt = goingBack.get(who.key);
         if (backAt !== undefined) {
@@ -317,19 +344,19 @@ export const MONTECARLO: MinigameDef = {
         }
         if (inside(course.finish, body.location, 0.3)) {
           finished.push(who.key);
-          showHall(who);
-          play.tell(who, "You made it through!", 60);
+          play.title("§aYou made it!", "", 50, who);
           continue;
         }
         const doors = course.doors[h] ?? [];
         // A wrong door opened strikes at once; walking into the space behind a door decides it too
         // (a right door's leads on; a doorway with no door in it, a wrong one, strikes).
-        const opened = doors.find((door) => !course.right.has(door) && isOpen(dimension, door));
+        const opened = doors.find((door) => !course.right.has(door) && !sprung.has(door) && isOpen(dimension, door));
         const entered = doors.find((door) => inside(door.region, body.location, 0.1));
         // A right door entered just carries on through: no checkpoint, no move.
         const wrong = opened ?? (entered && !course.right.has(entered) ? entered : undefined);
         if (wrong) {
           tried.get(who.key)?.add(wrong);
+          sprung.add(wrong);
           strike(who, body, wrong, tick);
           continue;
         }

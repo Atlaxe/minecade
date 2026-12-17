@@ -30,6 +30,8 @@ export const BUTTON_MASH: MinigameDef = {
   id: "buttonmash",
   name: "Lift Off",
   kind: "ffa",
+  // Lift off says it has begun.
+  quietStart: true,
   rules: "Punch your target block as many times as you can before time's up. Most hits wins.",
   tutorial: [
     {
