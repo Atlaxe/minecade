@@ -13,7 +13,7 @@
         "type_item": "textures/blocks/gold_block",
         "type_shop": "textures/blocks/emerald_block",
         "type_chance": "textures/blocks/concrete_purple",
-        "type_warden": "textures/blocks/concrete_cyan",
+        "type_warden": "textures/blocks/sculk",
         "type_versus": "textures/blocks/concrete_orange",
         "type_happening": "textures/blocks/concrete_pink"
       },
