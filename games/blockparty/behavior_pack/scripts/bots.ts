@@ -168,9 +168,13 @@ const CLIMBABLE = /ladder|vine/;
 
 /** Whether a ladder (or vines) is where a bot stands or just ahead of it the way it goes, at its feet or its head. */
 function ladderAhead(body: Entity, ux: number, uz: number): boolean {
-  const { x, y, z } = body.location;
-  for (const reach of [0, 0.45]) {
-    for (const up of [0.1, 1.1]) if (CLIMBABLE.test(idAt(body, x + ux * reach, y + up, z + uz * reach))) return true;
+  try {
+    const { x, y, z } = body.location;
+    for (const reach of [0, 0.45]) {
+      for (const up of [0.1, 1.1]) if (CLIMBABLE.test(idAt(body, x + ux * reach, y + up, z + uz * reach))) return true;
+    }
+  } catch {
+    // gone
   }
   return false;
 }

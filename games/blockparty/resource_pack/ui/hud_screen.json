@@ -72,6 +72,7 @@
                 "size": [ "100%sm + 30px", "100%sm + 6px" ],
                 "texture": "textures/ui/hud_tip_text_background",
                 "alpha": "@hud.anim_title_background_alpha_in",
+                "visible": false,
                 "bindings": [
                   { "binding_name": "#hud_title_text_string", "binding_type": "global" },
                   { "binding_type": "view", "source_property_name": "(not ((#hud_title_text_string - ' ') = ''))", "target_property_name": "#visible" }
