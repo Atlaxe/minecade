@@ -1,17 +1,20 @@
 // Carry Race (2v2; docs/plans/block-party-minigames.md): one teammate walks a maze carrying
-// the other on their head, the one maze shared by both teams. The walker is blinded (the blindness
-// effect, so they truly can't see); the rider sees the whole maze: the rider guides the walker over
+// the other on their head, the one maze shared by both teams. The walker is blinded: a black screen
+// (the camera's fade, held and laid again before it lifts) over the blindness effect (the user,
+// 2026-12-17: completely blind); the rider sees the whole maze: the rider guides the walker over
 // voice, and has four items that call Left, Right, Straight and Back (a use shows that word on the
 // walker's own line, with a sound). First team to the
 // Finish wins; at time, the team nearer the Finish wins. The rider rides the walker with the players
 // pack (private_packs/players) when both are players and it's installed; otherwise the game keeps
-// the rider over the walker's head itself. The time left shows top left. Bots: a walker takes the
-// maze's shortest way, but unsure of it (slow, stopping to look about, now and then a wrong step);
-// a rider calls the next turn.
+// the rider over the walker's head itself. A player only ever walks under another player: a player
+// teamed with a bot rides it (the user, 2026-12-17). The time left shows top left. Bots: a walker
+// with a player riding it does what they call (turns that way and walks on till the next call);
+// one with a bot rider takes the maze's shortest way, but unsure of it (slow, stopping to look about,
+// now and then a wrong step); a bot rider calls the next turn.
 import { world, type Entity, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botArm, botSlip, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, item, onPlan, stepBot, walkPath, yawToward } from "./common.ts";
+import { BOT_WALK, botArm, botSlip, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, item, moveTo, now, onPlan, stepBot, walkPath, yawToward } from "./common.ts";
 import { middleOf, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -24,6 +27,14 @@ const RIDE = 1.67;
 const BOT_CALL = 40;
 /** Ticks the blindness lasts past the game's time (it is taken off at the end too). */
 const BLIND_EXTRA = 100;
+/** The walker's black screen: held this long (seconds), laid again every BLACK_AGAIN ticks before it lifts. */
+const BLACK_HOLD = 10;
+const BLACK_AGAIN = 160;
+/** How long a bot walker keeps to a player's call (ticks), and how fast it walks it. */
+const CALL_KEPT = 200;
+const CALL_PACE = 0.6;
+/** Each call's turn from the way it faces, in degrees (yaw grows turning right). */
+const CALL_TURN: Record<(typeof CALLS)[number], number> = { Left: -90, Right: 90, Straight: 0, Back: 180 };
 
 /** The rider on the walker's head with the players pack's riding. True when it took. */
 function mount(rider: Who, walker: Who): boolean {
@@ -82,11 +93,26 @@ export const CARRY_RACE: MinigameDef = {
   async play(play: Play): Promise<Outcome> {
     const { scope, sides, field, dimension } = play;
     const total = play.setting("playTime") * 20;
-    const walkers = sides.map((side) => side[0]);
-    const riders = sides.map((side) => side[1]);
+    // A player under a bot swaps with it: the bot walks, the player rides (to the walker's spawn).
+    const swapped = sides.map((side) => side[0]?.player !== undefined && side[1] !== undefined && side[1].player === undefined);
+    const walkers = sides.map((side, s) => (swapped[s] ? side[1] : side[0]));
+    const riders = sides.map((side, s) => (swapped[s] ? side[0] : side[1]));
+    sides.forEach((_, s) => {
+      const spawn = field.spawns[s * 2];
+      if (swapped[s] && spawn) moveTo(walkers[s], play.bodyOf(walkers[s]), spawn);
+    });
     const riding = sides.map((_, s) => (riders[s] ? mount(riders[s]!, walkers[s]) : false));
     scope.add(() => riders.forEach((rider) => rider && dismount(rider)));
     // The walkers see nothing: blindness until the end.
+    const blackOut = () => {
+      for (const walker of walkers) {
+        try {
+          walker.player?.camera.fade({ fadeTime: { fadeInTime: 0, holdTime: BLACK_HOLD, fadeOutTime: 0.5 }, fadeColor: { red: 0, green: 0, blue: 0 } });
+        } catch {
+          // gone
+        }
+      }
+    };
     for (const walker of walkers) {
       try {
         const body = play.bodyOf(walker);
@@ -95,10 +121,12 @@ export const CARRY_RACE: MinigameDef = {
         // gone
       }
     }
+    blackOut();
     scope.add(() =>
       walkers.forEach((walker) => {
         try {
           play.bodyOf(walker)?.removeEffect("blindness");
+          walker.player?.camera.clear();
         } catch {
           // gone
         }
@@ -106,8 +134,15 @@ export const CARRY_RACE: MinigameDef = {
     );
     const doubts = new Map<string, Doubt>();
     for (const rider of riders) if (rider) CALLS.forEach((call, slot) => play.give(rider, item(CALL_ITEMS[slot], { name: call }), slot));
+    /** A player's latest call to their bot walker: the way it walks, till when. */
+    const told = sides.map((): { yaw: number; until: number } | undefined => undefined);
     const call = (s: number, word: string) => {
       const walker = walkers[s];
+      const walkerBody = play.bodyOf(walker);
+      if (riders[s]?.player && walkerBody && !isPlayer(walkerBody)) {
+        const yaw = walkerBody.getRotation().y + CALL_TURN[word as (typeof CALLS)[number]];
+        told[s] = { yaw, until: now() + CALL_KEPT };
+      }
       play.tell(walker, `${word}!`, 30);
       const body = play.bodyOf(walker);
       if (body) dimension.playSound(sfx("note.pling"), body.location, { pitch: CALLS.indexOf(word as never) * 0.2 + 0.8 });
@@ -121,6 +156,7 @@ export const CARRY_RACE: MinigameDef = {
     const lastCall = sides.map(() => 0);
     let winner: number | undefined;
     await everyTick(play, total, (tick) => {
+      if (tick > 0 && tick % BLACK_AGAIN === 0) blackOut();
       sides.forEach((_, s) => {
         const maze = field;
         const finish = maze.regions(MARKUP.finish)[0];
@@ -156,7 +192,16 @@ export const CARRY_RACE: MinigameDef = {
             call(s, turnTo(body.getRotation().y, body.location, next));
           }
         }
-        if (!isPlayer(body)) unsureWalk(play, walker, body, tick, doubts, () => botWalkTo(play, walker, floor, standY, target, paths, BOT_WALK * 0.6));
+        // A bot walker under a player: their call's way (the walls stop it), standing still till the first.
+        if (!isPlayer(body) && rider?.player) {
+          const way = told[s];
+          if (!way || now() > way.until) botStop(play, walker);
+          else {
+            const rad = (way.yaw * Math.PI) / 180;
+            body.setRotation({ x: 0, y: way.yaw });
+            stepBot(body, -Math.sin(rad) * BOT_WALK * CALL_PACE, Math.cos(rad) * BOT_WALK * CALL_PACE);
+          }
+        } else if (!isPlayer(body)) unsureWalk(play, walker, body, tick, doubts, () => botWalkTo(play, walker, floor, standY, target, paths, BOT_WALK * 0.6));
       });
       if (tick % 5 === 0) play.clock(total - tick);
       return winner !== undefined;

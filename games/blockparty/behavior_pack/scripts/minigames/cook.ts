@@ -1,21 +1,24 @@
 // Country-Side Cooking (its id stays cook; FFA; docs/plans/block-party-minigames.md): one big farm and
-// kitchen everyone shares. A villager asks for a dish and everyone races to make it from what the
-// farm gives, then hands it over; each request scores by order of delivery (3, 2, 1), nobody shown
-// who's ahead. Most points after the requests wins. Recipes and sources are
+// kitchen everyone shares. A villager asks for one dish and everyone races to make it from what the
+// farm gives: the first to hand it over wins (the user, 2026-12-17: no rounds). Recipes and sources are
 // games/blockparty/minigames/cook.json's.
 // What to do is always in sight: the dish over the villager and top right, and the step papers
 // filling the player's inventory (the 27 slots above the hotbar): a paper a step, the step they're
 // on named yellow, a done step turned into a map named green. The step they're on sparkles for them
 // alone (its crops, animals and blocks), and any step can be worked ahead.
-// Only the hotbar holds things: the papers and locked fillers take every other slot, so nothing
-// lands there. The inventory screen still opens (no script can stop it), only to read the papers.
-// The farm: crops in the Crop fields (a use or a punch gives one, the crop back to its first stage
+// Only the hotbar holds things: the papers and locked blank slots (an item with no picture) take
+// every other slot, so nothing lands there. The inventory screen still opens (no script can stop it), only to read the papers.
+// The farm: crops in the Crop fields (a use or a punch gives one; a punch is read from the swing,
+// as Adventure mode hides a hit on a block the hand can't break, the crop back to its first stage
 // and growing again over the Regrow setting; pumpkins and melons gone and back; sugar cane and the
 // pond's kelp cut to their bottom block and growing back up), the Mushroom patch (back in 2 s),
-// animals roaming from their spawns (pigs, rabbits, sheep and chickens punched for meat die and are
-// back in 3 s; an empty hand on a chicken gives an egg, on a cow beef; a bucket on a cow milk),
+// animals roaming from their spawns, each with the game's invisible station entity on it to catch
+// a click (vanilla sends no use of an empty hand on a chicken): pigs, rabbits, sheep and chickens
+// punched for meat die and are back in 3 s; an empty hand on a chicken gives an egg, on a cow beef;
+// a bucket on a cow milk,
 // beehives (a bottle on a full one, its honey shown filling up again), apple and cocoa crates,
-// cabinets (a use finds a bowl, a bucket or a bottle, restocked a while after), and the barrel by
+// cabinets and counters (a use gives the bowl, bucket or bottle the dish needs that you don't have
+// yet, else whichever), and the barrel by
 // the pond (a fishing rod; a cast at the pond catches a fish, the next 5 s later).
 // The kitchen, the custom blocks pack's blocks run by this script (a use on one is canceled before
 // the pack's own right-click): stoves always lit; cooking pots private (each player's own contents
@@ -23,14 +26,15 @@
 // dish cooks); skillets shared and shown (what's on one is drawn on it; cooked in 3 s, then burnt if
 // nobody takes it in time, and anyone can take it); cutting boards shown the same way, cut with the
 // wooden sword everyone gets; sinks fill buckets and bottles; trash cans take what's in hand.
-// Dropped things are fair game for the mice (the game's silverfish), which eat them, bite now and
-// then (a push) and die to one hit. Nothing is eaten or drunk. Bots walk the farm and the kitchen
-// and deliver after a time around a good player's.
-import { BlockVolume, EntityComponentTypes, ItemLockMode, ItemStack, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
+// Food dropped on the floor brings a mouse (the game's silverfish) out of a mouse hole: it eats it,
+// then goes for whoever dropped it, biting now and then (a push), and dies to one hit; no mice
+// otherwise. Nothing is eaten or drunk. Bots walk the farm and the kitchen by the walkable way (round
+// walls, opening fence gates) and deliver after a time around a good player's.
+import { BlockVolume, EntityComponentTypes, EntitySwingSource, ItemLockMode, ItemStack, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/cook.json";
 import { MARKUP } from "./arenas.ts";
-import { blockAt, blockId, botArm, botHold, botLook, botStep, botWait, everyTick, flat, inside, item, onPlan, pick, placesBy, removeEntity, setBlock, sideMap, spawnIn, winnerBy } from "./common.ts";
+import { blockAt, blockId, botArm, botHold, botLook, botWait, botWalkTo, everyTick, flat, inside, item, onPlan, pick, openGates, placesBy, removeEntity, setBlock, sideMap, spawnIn } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -90,7 +94,7 @@ const BLOCK_KINDS: Readonly<Record<string, Kind>> = { [POT]: "pot", [SKILLET_BLO
 type Source = "cabinets" | "appleCrates" | "cocoaCrates" | "hives" | "barrel" | "crafting";
 /** The farm's own blocks, found by block id anywhere in the arena (the user: the map's blocks, never marks). */
 const SOURCES: Readonly<Record<Source, readonly string[]>> = {
-  cabinets: ["acacia", "bamboo", "birch", "cherry", "crimson", "dark_oak", "jungle", "mangrove", "oak", "spruce", "warped"].map((wood) => `minecade:${wood}_cabinet`),
+  cabinets: ["acacia", "bamboo", "birch", "cherry", "crimson", "dark_oak", "jungle", "mangrove", "oak", "spruce", "warped"].flatMap((wood) => ["cabinet", "counter", "counter_bend", "counter_corner"].map((kind) => `minecade:${wood}_${kind}`)),
   appleCrates: ["minecade:apple_crate"],
   cocoaCrates: ["minecade:cocoa_beans_sack"],
   hives: ["minecraft:beehive", "minecraft:bee_nest"],
@@ -148,7 +152,7 @@ const BURNT = "minecraft:charcoal";
 const PAPER = "minecraft:paper";
 const DONE = "minecraft:empty_map";
 /** What fills the inventory slots the papers don't, so nothing but the hotbar holds things. */
-const FILLER = "minecraft:light_gray_stained_glass_pane";
+const FILLER = "blockparty:locked_slot";
 const HOTBAR = 9;
 const INVENTORY = 36;
 
@@ -156,8 +160,6 @@ const INVENTORY = 36;
 const SKILLET_TICKS = 60;
 const CHOPS = 3;
 const CHOPPED = "Chopped ";
-/** Points by order of delivery. */
-const DELIVERY = [3, 2, 1];
 /** A dish this server has no item for (a kitchen food the blocks pack's cut left out) is this, named after it. */
 const STAND_IN = "minecraft:pumpkin_pie";
 /** How close (blocks, flat) to the villager a player carrying the dish hands it over. */
@@ -170,13 +172,13 @@ const RESPAWN = 60;
 const MUSHROOM_TICKS = 40;
 /** A beehive fills again over this, a honey level at a time. */
 const HIVE_TICKS = 100;
-/** A searched cabinet restocks after this. */
-const CABINET_TICKS = 100;
+/** A player's searches of the cabinets this close together count once (ticks). */
+const CABINET_TICKS = 10;
 /** The next fish bites this long after a catch (the user: 5 s). */
 const FISH_TICKS = 100;
-/** A killed mouse is back after this; how far (blocks) one smells a dropped item, and its step (every other tick). */
-const MOUSE_BACK = 200;
-const MOUSE_SMELL = 10;
+/** How far (blocks) one smells a dropped item, its step (every other tick), and how long it hunts its dropper after. */
+const MOUSE_SMELL = 24;
+const MOUSE_HUNT = 300;
 const MOUSE_STEP = 0.3;
 /** A mouse next to someone bites at these odds a second, then waits; the push's strength. */
 const BITE_REACH = 1.5;
@@ -282,7 +284,7 @@ export function howTo(key: string): string[] {
   if (key === BREAD) return [...howTo(WHEAT), "Craft 3 wheat into bread"];
   if (key === WATER_BUCKET || key === POTION) return [...howTo(key === POTION ? BOTTLE : BUCKET), "Fill it at a sink"];
   if (key === HONEY) return [...howTo(BOTTLE), "Use it on a full beehive"];
-  if (CABINET_ITEMS.includes(key)) return [`Search the cabinets for a ${nameOf(key)}`];
+  if (CABINET_ITEMS.includes(key)) return [`Take a ${nameOf(key)} from a cabinet or counter`];
   if (FISH.includes(key)) return ["Take the fishing rod from the barrel", "Cast it at the pond"];
   if (Object.values(CRATES).includes(key)) return [`Take some from the ${nameOf(key)} crates`];
   const animal = animalFor(key);
@@ -321,14 +323,14 @@ export function stepsOf(dish: Dish): Step[] {
 function paperOf(step: Step, index: number, state: "done" | "now" | "later"): ItemStack {
   const stack = new ItemStack(state === "done" ? DONE : PAPER, 1);
   stack.nameTag = `${state === "done" ? "§a" : state === "now" ? "§e" : "§f"}${index + 1}. ${step.title}${state === "done" ? " (done)" : ""}`;
-  stack.setLore(step.how.map((line) => `§7${line}`));
+  // Bullet points, a space in from the edge (the user, 2026-12-17).
+  stack.setLore(step.how.map((line) => `§7 - ${line}`));
   stack.lockMode = ItemLockMode.slot;
   return stack;
 }
 
 function fillerItem(): ItemStack {
   const stack = new ItemStack(FILLER, 1);
-  stack.nameTag = "§7Hotbar only";
   stack.lockMode = ItemLockMode.slot;
   return stack;
 }
@@ -478,11 +480,11 @@ export const COOK: MinigameDef = {
   id: "cook",
   name: "Country-Side Cooking",
   kind: "ffa",
-  rules: "Make the dish the villager asks for from the farm and the kitchen, and hand it over. First served scores the most.",
+  rules: "Make the dish the villager asks for from the farm and the kitchen, and hand it over. First to serve it wins.",
   tutorial: [
     {
       objective:
-        "The villager asks for a dish. Your inventory holds its steps as papers; the step you're on sparkles. Gather from the farm, cook in the kitchen and bring the dish to the villager. Only your hotbar holds things. Throw away junk in a trash can: the mice eat what's dropped, and bite.",
+        "The villager asks for a dish. Your inventory holds its steps as papers; the step you're on sparkles. Gather from the farm, cook in the kitchen and bring the dish to the villager first to win. Only your hotbar holds things. Throw away junk in a trash can: food on the floor brings out a mouse that bites whoever dropped it.",
       controls: [
         { input: "use", what: "Harvest, search cabinets, use the kitchen" },
         { input: "attack", what: "Punch animals and crops, cut with the sword" },
@@ -502,13 +504,11 @@ export const COOK: MinigameDef = {
     const box: WorldBox = { min: field.min, max: { x: field.min.x + field.size[0] - 1, y: field.min.y + field.size[1] - 1, z: field.min.z + field.size[2] - 1 } };
     const everyone = sides.flat();
     const sideOf = sideMap(sides);
-    const requests = play.setting("requests");
     const requestTime = play.setting("requestTime") * 20;
     const cookTime = play.setting("cookTime") * 20;
     const regrow = play.setting("regrow") * 20;
     const burnTicks = play.setting("burnTime") * 20;
     const miceCount = play.setting("mice");
-    const scores = sides.map(() => 0);
     const lastUse = new Map<string, number>();
     let open = false;
     const whoIs = (player: Player): Who | undefined => everyone.find((one) => one.player?.id === player.id);
@@ -897,22 +897,57 @@ export const COOK: MinigameDef = {
 
     // ---- Animals and mice -------------------------------------------------------------------
     /** The animals, free to roam from their spawns; one punched for meat is back there after RESPAWN. */
-    const beasts: { type: string; spot: Spot; entity?: Entity; back?: number }[] = [];
-    for (const [type, info] of Object.entries(ANIMALS)) for (const spot of field.points(info.mark)) beasts.push({ type, spot, entity: spawnIn(play, type, spot, spot.yaw) });
+    const beasts: { type: string; spot: Spot; entity?: Entity; helper?: Entity; back?: number }[] = [];
+    /** An animal with something for a use (a chicken's egg, a cow's milk) carries the station entity, which catches the click. */
+    const withHelper = (beast: (typeof beasts)[number]) => {
+      const info = ANIMALS[beast.type];
+      if (!beast.entity || (!info.hand && !info.bucket)) return;
+      removeEntity(beast.helper);
+      beast.helper = spawnIn(play, STATION, beast.entity.location, undefined, "");
+      try {
+        if (beast.type === "minecraft:cow") beast.helper?.triggerEvent("blockparty:tall");
+      } catch {
+        // stays short
+      }
+    };
+    for (const [type, info] of Object.entries(ANIMALS)) {
+      for (const spot of field.points(info.mark)) {
+        const beast = { type, spot, entity: spawnIn(play, type, spot, spot.yaw) };
+        beasts.push(beast);
+        withHelper(beast);
+      }
+    }
     const tickBeasts = (now: number) => {
       for (const beast of beasts) {
         if (beast.entity?.isValid) continue;
         beast.entity = undefined;
+        removeEntity(beast.helper);
+        beast.helper = undefined;
         beast.back ??= now + RESPAWN;
         if (now < beast.back) continue;
         beast.entity = spawnIn(play, beast.type, beast.spot, beast.spot.yaw);
         beast.back = undefined;
+        withHelper(beast);
       }
     };
+    /** Each helper kept on its animal. */
+    const followBeasts = () => {
+      for (const beast of beasts) {
+        if (!beast.entity?.isValid || !beast.helper?.isValid) continue;
+        try {
+          beast.helper.teleport(beast.entity.location);
+        } catch {
+          // gone
+        }
+      }
+    };
+    const beastOf = (entity: Entity) => beasts.find((one) => one.entity?.isValid && (one.entity.id === entity.id || one.helper?.id === entity.id));
     const holes = field.points(MARKUP.mice);
-    const mice: { entity?: Entity; back?: number; bit?: number }[] = holes.length > 0 ? Array.from({ length: miceCount }, (_, i) => ({ back: system.currentTick + i * 20 })) : [];
+    /** The mice out now: each after the food that brought it, then after whoever dropped it, till it gives up. */
+    const mice: { entity: Entity; food?: Entity; dropper?: Who; until: number; bit?: number }[] = [];
     /** The dropped items in the arena (refreshed now and then): the mice's food. */
     let loose: Entity[] = [];
+    const seenLoose = new Set<string>();
     const findLoose = () => {
       try {
         const middle = { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, z: (box.min.z + box.max.z) / 2 };
@@ -920,51 +955,57 @@ export const COOK: MinigameDef = {
       } catch {
         loose = [];
       }
+      // New food on the floor brings out a mouse (the most the Mice setting allows), out to get its dropper.
+      for (const food of loose) {
+        if (seenLoose.has(food.id)) continue;
+        seenLoose.add(food.id);
+        if (mice.length >= miceCount) continue;
+        const dropper = everyone
+          .map((who) => ({ who, body: who.player }))
+          .filter((one) => one.body?.isValid)
+          .sort((a, b) => flat(a.body!.location, food.location) - flat(b.body!.location, food.location))[0];
+        const hole = holes.length > 0 ? [...holes].sort((a, b) => flat(a, food.location) - flat(b, food.location))[0] : { x: food.location.x + 2, y: food.location.y, z: food.location.z };
+        const entity = spawnIn(play, MOUSE, hole);
+        if (entity) mice.push({ entity, food, dropper: dropper && flat(dropper.body!.location, food.location) < 6 ? dropper.who : undefined, until: system.currentTick + MOUSE_HUNT });
+      }
     };
     const tickMice = (now: number) => {
-      for (const mouse of mice) {
+      for (const mouse of [...mice]) {
         const body = mouse.entity;
-        if (!body?.isValid) {
-          mouse.entity = undefined;
-          mouse.back ??= now + MOUSE_BACK;
-          if (now >= mouse.back) {
-            mouse.entity = spawnIn(play, MOUSE, pick(holes, play.random));
-            mouse.back = undefined;
-          }
+        if (!body.isValid || now > mouse.until) {
+          removeEntity(body);
+          mice.splice(mice.indexOf(mouse), 1);
           continue;
         }
         const at = body.location;
-        let food: Entity | undefined;
-        let gap = MOUSE_SMELL;
-        for (const one of loose) {
-          if (!one.isValid || Math.abs(one.location.y - at.y) > 3) continue;
-          const away = flat(at, one.location);
-          if (away < gap) [food, gap] = [one, away];
-        }
-        if (!food) continue;
-        if (gap < 0.8) {
-          removeEntity(food);
+        // Its food first; once that's eaten (or gone), whoever dropped it.
+        if (mouse.food && !mouse.food.isValid) mouse.food = undefined;
+        const goal = mouse.food?.location ?? (mouse.dropper ? play.bodyOf(mouse.dropper)?.location : undefined);
+        if (!goal) continue;
+        const gap = flat(at, goal);
+        if (mouse.food && gap < 0.8) {
+          removeEntity(mouse.food);
+          mouse.food = undefined;
           sound("random.eat", at, 0.6);
           continue;
         }
+        if (!mouse.food && gap < 1) continue;
         const step = Math.min(MOUSE_STEP, gap) / gap;
         try {
-          body.tryTeleport({ x: at.x + (food.location.x - at.x) * step, y: at.y, z: at.z + (food.location.z - at.z) * step }, { checkForBlocks: true, facingLocation: food.location });
+          body.tryTeleport({ x: at.x + (goal.x - at.x) * step, y: at.y, z: at.z + (goal.z - at.z) * step }, { checkForBlocks: true, facingLocation: goal });
         } catch {
           // gone
         }
       }
     };
-    /** Now and then a mouse next to someone bites: a push. */
+    /** Now and then a mouse next to whoever dropped its food bites them: a push. Nobody else. */
     const bite = (now: number) => {
       for (const mouse of mice) {
         const body = mouse.entity;
-        if (!body?.isValid || now < (mouse.bit ?? 0) + BITE_GAP) continue;
-        const victim = everyone.find((who) => {
-          const target = play.bodyOf(who);
-          return target && flat(target.location, body.location) <= BITE_REACH && Math.abs(target.location.y - body.location.y) <= 1.5;
-        });
-        if (!victim || play.random() >= BITE_ODDS) continue;
+        const victim = mouse.dropper;
+        if (!body.isValid || !victim || now < (mouse.bit ?? 0) + BITE_GAP) continue;
+        const target = play.bodyOf(victim);
+        if (!target || flat(target.location, body.location) > BITE_REACH || Math.abs(target.location.y - body.location.y) > 1.5 || play.random() >= BITE_ODDS) continue;
         mouse.bit = now;
         play.push(victim, body.location, BITE_PUSH);
         play.tell(victim, "A mouse bit you!", 30);
@@ -973,15 +1014,25 @@ export const COOK: MinigameDef = {
     };
 
     // ---- Cabinets, hives, crates, the barrel ------------------------------------------------
-    const cabinets = new Map(found.cabinets.map((at) => [keyOf(at), { at, item: pick(CABINET_ITEMS, play.random) as string | undefined, back: undefined as number | undefined }]));
+    const cabinets = new Map(found.cabinets.map((at) => [keyOf(at), { at }]));
+    /** A player's last cabinet search (a held use repeats). */
+    const searched = new Map<string, number>();
+    /** The bowl, bucket or bottle the dish needs that a player hasn't got yet, else any of them. */
+    const neededContainer = (player: Player): string => {
+      const have = hotbarOf(player);
+      const wanted = steps.flatMap((step) => {
+        const key = step.key ?? "";
+        if (CABINET_ITEMS.includes(key)) return [key];
+        if (key === WATER_BUCKET || key === "minecraft:milk_bucket") return [BUCKET];
+        if (key === POTION || key === HONEY) return [BOTTLE];
+        return [];
+      });
+      return wanted.find((id) => !have.has(id)) ?? wanted[0] ?? pick(CABINET_ITEMS, play.random);
+    };
     const hives = new Map(found.hives.map((at) => [keyOf(at), { at, level: 5, next: 0 }]));
     for (const hive of hives.values()) withState(hive.at, "honey_level", 5);
     const fishAt = new Map<string, number>();
     const tickRestock = (now: number) => {
-      for (const cabinet of cabinets.values()) {
-        if (cabinet.item || now < (cabinet.back ?? 0)) continue;
-        cabinet.item = pick(CABINET_ITEMS, play.random);
-      }
       // A beehive's honey shows filling up again, a level at a time.
       for (const hive of hives.values()) {
         if (hive.level >= 5 || now < hive.next) continue;
@@ -994,13 +1045,11 @@ export const COOK: MinigameDef = {
       const now = system.currentTick;
       const key = keyOf(at);
       if (mark === "cabinets") {
-        const cabinet = cabinets.get(key);
-        if (!cabinet) return;
-        if (!cabinet.item) return play.tell(who, "Empty. It restocks soon.", 30);
-        giveItem(player, cabinet.item);
-        play.tell(who, `You found a ${nameOf(cabinet.item)}.`, 30);
-        cabinet.item = undefined;
-        cabinet.back = now + CABINET_TICKS;
+        if (!cabinets.has(key) || now - (searched.get(player.id) ?? -999) < CABINET_TICKS) return;
+        searched.set(player.id, now);
+        const found = neededContainer(player);
+        giveItem(player, found);
+        play.tell(who, `You found a ${nameOf(found)}.`, 30);
         return sound("random.chestopen", at, 0.5);
       }
       if (mark === "appleCrates" || mark === "cocoaCrates") {
@@ -1075,22 +1124,32 @@ export const COOK: MinigameDef = {
         if (who && player.isValid) harvest(at, crop, who, player);
       });
     });
-    // A punch on a crop harvests it; on a cutting board, cuts.
-    scope.subscribe(world.afterEvents.entityHitBlock, ({ damagingEntity, hitBlock }) => {
-      if (damagingEntity.typeId !== "minecraft:player" || !open) return;
-      const player = damagingEntity as Player;
+    // A punch on a crop harvests it; on a cutting board, cuts. Read from the swing and what it looks at:
+    // Adventure mode sends no hit on a block the hand can't break (the user, 2026-12-17: punches did nothing).
+    scope.subscribe(world.afterEvents.playerSwingStart, ({ player, swingSource }) => {
+      if (swingSource !== EntitySwingSource.Attack || !open) return;
       const who = whoIs(player);
       if (!who) return;
-      const crop = cropOf(hitBlock.typeId);
-      if (crop) return harvest(hitBlock.location, crop, who, player);
-      const station = stations.get(keyOf(hitBlock.location));
-      if (station?.kind === "board") chop(who, player, station);
+      try {
+        const hit = player.getBlockFromViewDirection({ maxDistance: 5 });
+        if (!hit) return;
+        // An animal or a station in front of the block takes the punch instead (entityHitEntity).
+        const eye = player.getHeadLocation();
+        const blockGap = Math.hypot(hit.block.location.x + 0.5 - eye.x, hit.block.location.y + 0.5 - eye.y, hit.block.location.z + 0.5 - eye.z);
+        if (player.getEntitiesFromViewDirection({ maxDistance: 5 }).some((one) => one.distance < blockGap - 0.5)) return;
+        const crop = cropOf(hit.block.typeId);
+        if (crop) return harvest(hit.block.location, crop, who, player);
+        const station = stations.get(keyOf(hit.block.location));
+        if (station?.kind === "board") chop(who, player, station);
+      } catch {
+        // gone
+      }
     });
     // A use on an entity: a station's, an animal, a mouse or the villager is the game's.
     scope.subscribeBefore(world.beforeEvents.playerInteractWithEntity, (event) => {
       const { player, target } = event;
       const station = byEntity.get(target.id);
-      const beast = beasts.find((one) => one.entity?.id === target.id);
+      const beast = beastOf(target);
       const isVillager = villager?.id === target.id;
       if (!station && !beast && !isVillager && target.typeId !== MOUSE) return;
       event.cancel = true;
@@ -1131,15 +1190,16 @@ export const COOK: MinigameDef = {
         puff("minecraft:basic_smoke_particle", hitEntity.location, 0.3);
         return removeEntity(hitEntity);
       }
-      const beast = beasts.find((one) => one.entity?.isValid && one.entity.id === hitEntity.id);
-      if (!beast) return;
+      const beast = beastOf(hitEntity);
+      if (!beast?.entity) return;
       const meat = ANIMALS[beast.type].punch;
       if (!meat) return play.tell(who, "Use a bucket on it for milk, or an empty hand.", 40);
       giveItem(player, meat);
       sound("random.pop", hitEntity.location, 0.6);
       puff("minecraft:basic_smoke_particle", hitEntity.location, 0.5, 0.4);
       removeEntity(beast.entity);
-      beast.entity = undefined;
+      removeEntity(beast.helper);
+      beast.entity = beast.helper = undefined;
       beast.back = system.currentTick + RESPAWN;
     });
     // Nothing is eaten or drunk (milk, water bottles and honey are ingredients); the rod catches fish.
@@ -1157,11 +1217,10 @@ export const COOK: MinigameDef = {
     // ---- Serving ----------------------------------------------------------------------------
     let dish: Dish = DISHES[0];
     let steps: Step[] = [];
-    let delivered: number[] = [];
+    const delivered: number[] = [];
     const served = (side: number) => {
       delivered.push(side);
-      scores[side] += DELIVERY[delivered.length - 1] ?? 0;
-      for (const who of sides[side]) if (who.player) play.tell(who, `Served ${dish.name}!`, 60);
+      play.say(`${sides[side].map((who) => who.name).join(" and ")} served ${dish.name} first!`);
       if (villager?.isValid) {
         sound("random.levelup", villager.location, 0.6);
         for (let i = 0; i < 8; i++) puff("minecraft:villager_happy", villager.location, 1.6, 0.4);
@@ -1292,7 +1351,15 @@ export const COOK: MinigameDef = {
     // animal, a cabinet, a crate or a station, a look and a swing there, a moment, then the next;
     // an all-bot side delivers at a time drawn around a good player's.
     const jobs = new Map<string, { to: Vector3; crop?: Crop; until?: number }>();
+    const paths = new Map<string, { path: Vector3[]; at: number }>();
     const nextJob = (): { to: Vector3; crop?: Crop } => {
+      // Mostly where the dish's ingredients come from (the harvest areas, the animals, the cabinets).
+      const step = pick(steps.filter((one) => one.key !== undefined), play.random);
+      if (step?.key && play.random() < 0.7) {
+        const crop = CROPS.find((one) => one.item === step.key);
+        const spot = pick(crop ? (cropSpots.get(step.key) ?? []) : route(step.key, new Map()), play.random);
+        if (spot) return { to: crop ? spot : { x: Math.floor(spot.x), y: Math.floor(spot.y), z: Math.floor(spot.z) }, crop };
+      }
       const crops = [...cropSpots.entries()].flatMap(([id, list]) => list.map((at) => ({ to: at, crop: CROPS.find((one) => one.item === id) })));
       const places: { to: Vector3; crop?: Crop }[] = [
         ...crops,
@@ -1314,7 +1381,12 @@ export const COOK: MinigameDef = {
             jobs.set(who.key, job);
           }
           if (job.until !== undefined) continue;
-          if (!botStep(play, who, { x: job.to.x + 0.5, y: body.location.y, z: job.to.z + 0.5 }, undefined, 1.4) && flat(body.location, job.to) > 1.8) continue;
+          // By the walkable way round the walls, opening fence gates (the user, 2026-12-17).
+          openGates(play, body);
+          const standY = Math.floor(body.location.y + 0.01);
+          const floor = { min: { ...box.min, y: standY }, max: { ...box.max, y: standY } };
+          const there = botWalkTo(play, who, floor, standY, { x: job.to.x + 0.5, y: standY, z: job.to.z + 0.5 }, paths);
+          if (!there && flat(body.location, { x: job.to.x + 0.5, y: 0, z: job.to.z + 0.5 }) > 1.8) continue;
           job.until = tick + botWait(play, 20 + Math.floor(play.random() * 25));
           botLook(play, who, job.to);
           botArm(play, who);
@@ -1324,70 +1396,64 @@ export const COOK: MinigameDef = {
     };
 
     for (const who of everyone) play.give(who, item(SWORD), 0);
-    for (let request = 1; request <= requests && !scope.disposed; request++) {
-      dish = pick(menu, play.random);
-      steps = stepsOf(dish);
-      delivered = [];
-      for (const station of stations.values()) {
-        clearStation(station);
-        tickStation(station, system.currentTick, 1);
-      }
-      pots.clear();
-      laid.clear();
-      open = true;
-      try {
-        if (villager?.isValid) villager.nameTag = dish.name;
-      } catch {
-        // gone
-      }
-      play.status(recipeLine(dish));
-      play.notice(`Request ${request}: ${dish.name}!\nYour steps are papers in your inventory`, 120);
-      // An all-bot side's delivery time: a Medium bot's (botWait), so a slower level can miss a request.
-      const botAt = new Map(sides.map((side, s) => [s, side.every((who) => !who.player) ? botWait(play, Math.floor(requestTime * (0.35 + play.random() * 0.45))) : -1]));
-      for (const who of everyone) if (!who.player) botHold(play, who, SWORD);
-      await everyTick(play, requestTime, (tick) => {
-        const now = system.currentTick;
-        work(tick, botAt);
-        if (tick % 2 === 0) {
-          for (const station of stations.values()) tickStation(station, now, tick);
-          tickMice(now);
-        }
-        if (tick % 5 === 0) {
-          tickBeasts(now);
-          serveNear();
-          play.clock(requestTime - tick);
-        }
-        if (tick % 10 === 0) {
-          findLoose();
-          tickRegrow(now);
-          tickRestock(now);
-          tickPots(now, tick);
-          for (const who of everyone) {
-            const player = who.player;
-            if (!player?.isValid) continue;
-            const step = papers(who, player);
-            sparkle(player, step.now, step.have);
-          }
-        }
-        if (tick % 20 === 0) bite(now);
-        // All-bot sides deliver at their time, the dish held up to the villager.
-        for (const [side, at] of botAt) {
-          if (at < 0 || tick < at || delivered.includes(side)) continue;
-          for (const who of sides[side]) {
-            botHold(play, who, dish.id);
-            if (villagerSpot) botLook(play, who, villagerSpot);
-            botArm(play, who);
-          }
-          served(side);
-        }
-        return delivered.length >= sides.length;
-      });
-      open = false;
-      play.clock(undefined);
-      await scope.wait(30);
+    dish = pick(menu, play.random);
+    steps = stepsOf(dish);
+    open = true;
+    try {
+      if (villager?.isValid) villager.nameTag = dish.name;
+    } catch {
+      // gone
     }
+    play.status(recipeLine(dish));
+    play.notice(`The villager wants ${dish.name}!\nYour steps are papers in your inventory`, 120);
+    // An all-bot side's delivery time: a Medium bot's (botWait), so a slower level can miss it.
+    const botAt = new Map(sides.map((side, s) => [s, side.every((who) => !who.player) ? botWait(play, Math.floor(requestTime * (0.35 + play.random() * 0.45))) : -1]));
+    for (const who of everyone) if (!who.player) botHold(play, who, SWORD);
+    await everyTick(play, requestTime, (tick) => {
+      const now = system.currentTick;
+      work(tick, botAt);
+      if (tick % 2 === 0) {
+        for (const station of stations.values()) tickStation(station, now, tick);
+        tickMice(now);
+        followBeasts();
+      }
+      if (tick % 5 === 0) {
+        tickBeasts(now);
+        serveNear();
+        play.clock(requestTime - tick);
+      }
+      if (tick % 10 === 0) {
+        findLoose();
+        tickRegrow(now);
+        tickRestock(now);
+        tickPots(now, tick);
+        for (const who of everyone) {
+          const player = who.player;
+          if (!player?.isValid) continue;
+          const step = papers(who, player);
+          sparkle(player, step.now, step.have);
+        }
+      }
+      if (tick % 20 === 0) bite(now);
+      // All-bot sides deliver at their time, the dish held up to the villager.
+      for (const [side, at] of botAt) {
+        if (at < 0 || tick < at || delivered.includes(side)) continue;
+        for (const who of sides[side]) {
+          botHold(play, who, dish.id);
+          if (villagerSpot) botLook(play, who, villagerSpot);
+          botArm(play, who);
+        }
+        served(side);
+      }
+      // The first served wins: it's over.
+      return delivered.length > 0;
+    });
+    open = false;
+    play.clock(undefined);
     play.status("");
-    if (sides.every((side) => side.length === 1)) return { places: placesBy(sides.map((side) => side[0].key), (key) => scores[sideOf.get(key) ?? 0]) };
-    return { winner: winnerBy(scores) };
+    await scope.wait(30);
+    const first = delivered[0];
+    if (sides.every((side) => side.length === 1)) return { places: placesBy(sides.map((side) => side[0].key), (key) => (sideOf.get(key) === first ? 1 : 0)) };
+    return { winner: first };
   },
 };

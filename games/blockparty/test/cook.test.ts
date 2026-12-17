@@ -38,7 +38,7 @@ describe("Country-Side Cooking", () => {
       for (const step of steps) expect(step.how.length, `${dish.name}: ${step.title}`).toBeGreaterThan(0);
     }
     expect(howTo("minecraft:carrot*")).toEqual(["Harvest it in the fields", "Cut it on a cutting board with your wooden sword"]);
-    expect(howTo("minecraft:milk_bucket")).toEqual(["Search the cabinets for a bucket", "Use it on a cow"]);
+    expect(howTo("minecraft:milk_bucket")).toEqual(["Take a bucket from a cabinet or counter", "Use it on a cow"]);
   });
 
   it("shows on a skillet or board what its textures draw, in the same order", () => {

@@ -14,6 +14,7 @@ import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt,
 import { FADED_PROPERTY } from "../fade.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
 import { WRONG } from "../feelings.ts";
+import { sfx } from "../sounds.ts";
 import { dyedLeather, dyeName, type LeatherPiece } from "@minecade/minigame-core/config";
 import { TEST_ARENAS, layTestArena, testArenaCopies, testArenaField } from "./test-arenas.ts";
 import { middleOf, secondsText, type Field, type MinigameDef, type Play, type Spot, type WorldBox } from "./kit.ts";
@@ -1457,10 +1458,45 @@ export function throwFrom(play: Play, from: Entity, to: Vector3, options: { type
   return ball;
 }
 
+/** A block a walk goes through: nothing in the way, or what a player walks through (a bot opens a gate: openGates). */
+function walkable(id: string): boolean {
+  return (walkThrough(id) && !id.includes("lava")) || id.includes("carpet") || id.includes("fence_gate") || CROP_PLANTS.test(id);
+}
+const CROP_PLANTS = /wheat|carrots|potatoes|beetroot|sweet_berry|cornflower/;
+
+/** Fence gates within reach of a bot swing open as it walks through, and shut behind it (the user, 2026-12-17). */
+export function openGates(play: Play, body: Entity): void {
+  const at = body.location;
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      const cell = { x: Math.floor(at.x) + dx, y: Math.floor(at.y), z: Math.floor(at.z) + dz };
+      const block = blockAt(play.dimension, cell);
+      if (!block?.typeId.includes("fence_gate")) continue;
+      try {
+        if (block.permutation.getState("open_bit" as never) === true) continue;
+        block.setPermutation(block.permutation.withState("open_bit" as never, true as never));
+        play.dimension.playSound(sfx("open.fence_gate"), cell, { volume: 0.5 });
+        play.scope.timeout(() => {
+          try {
+            const now = blockAt(play.dimension, cell);
+            if (now?.typeId.includes("fence_gate")) now.setPermutation(now.permutation.withState("open_bit" as never, false as never));
+          } catch {
+            // unloaded
+          }
+        }, 40);
+      } catch {
+        // no such state, or unloaded
+      }
+    }
+  }
+}
+
 /**
  * The shortest walk over a flat floor (a maze's): from `from` to `to`, through cells whose two
- * blocks a player stands in (at `standY` and over it) are free, inside `box`'s footprint. The cell
- * middles to walk through, the first after `from`, or [] when there's no way.
+ * blocks a player stands in (at `standY` and over it) are free (air, water, carpet, a fence gate a bot
+ * opens on its way, and the plants a player walks through), inside `box`'s footprint. A goal cell
+ * that's a block (a cabinet, a crop's crate) is reached at its side. The cell middles to walk
+ * through, the first after `from`, or [] when there's no way.
  */
 export function walkPath(dimension: Dimension, box: WorldBox, standY: number, from: Vector3, to: Vector3): Vector3[] {
   const x0 = box.min.x;
@@ -1470,8 +1506,7 @@ export function walkPath(dimension: Dimension, box: WorldBox, standY: number, fr
   const open = (x: number, z: number) => {
     const a = blockId(dimension, { x: x0 + x, y: standY, z: z0 + z });
     const b = blockId(dimension, { x: x0 + x, y: standY + 1, z: z0 + z });
-    const passable = (id: string) => id === "minecraft:air" || id.includes("water") || id.includes("carpet") || id === "";
-    return passable(a) && passable(b);
+    return walkable(a) && walkable(b);
   };
   const sx = Math.floor(from.x) - x0;
   const sz = Math.floor(from.z) - z0;
@@ -1482,11 +1517,18 @@ export function walkPath(dimension: Dimension, box: WorldBox, standY: number, fr
   const start = sx * d + sz;
   came[start] = start;
   const queue = [start];
+  const goalOpen = tx >= 0 && tz >= 0 && tx < w && tz < d && open(tx, tz);
+  /** Where the walk ends: the goal, or beside it when it's a block. */
+  let end = tx * d + tz;
   for (let head = 0; head < queue.length; head++) {
     const at = queue[head];
     const x = Math.floor(at / d);
     const z = at % d;
     if (x === tx && z === tz) break;
+    if (!goalOpen && Math.abs(x - tx) + Math.abs(z - tz) === 1) {
+      end = at;
+      break;
+    }
     for (const [dx, dz] of [
       [1, 0],
       [-1, 0],
@@ -1502,10 +1544,9 @@ export function walkPath(dimension: Dimension, box: WorldBox, standY: number, fr
       queue.push(next);
     }
   }
-  const goal = tx * d + tz;
-  if (tx < 0 || tz < 0 || tx >= w || tz >= d || came[goal] < 0) return [];
+  if (end < 0 || end >= w * d || came[end] < 0) return [];
   const path: Vector3[] = [];
-  for (let at = goal; at !== start; at = came[at]) path.push({ x: x0 + Math.floor(at / d) + 0.5, y: standY, z: z0 + (at % d) + 0.5 });
+  for (let at = end; at !== start; at = came[at]) path.push({ x: x0 + Math.floor(at / d) + 0.5, y: standY, z: z0 + (at % d) + 0.5 });
   return path.reverse();
 }
 

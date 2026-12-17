@@ -518,12 +518,11 @@ export const ARENAS: ArenaConfig[] = [
       [MARKUP.mice]: post("Mouse holes (silverfish spawns)", 2),
     },
     settings: {
-      requests: setting("Requests", 3, 1, 5),
-      requestTime: setting("Time per request", 120, 30, 300, SECONDS),
+      requestTime: setting("Time", 180, 30, 600, SECONDS),
       cookTime: setting("The pot cooks for", 5, 1, 20, SECONDS),
       regrow: setting("Crops grow back in", 6, 1, 30, SECONDS),
       burnTime: setting("Skillet food burns after", 8, 2, 30, SECONDS),
-      mice: setting("Mice at once", 3, 0, 10),
+      mice: setting("Mice at most (only for dropped food)", 3, 0, 10),
     },
     adjustable: {
       ...Object.fromEntries(
