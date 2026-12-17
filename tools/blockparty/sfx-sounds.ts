@@ -57,8 +57,10 @@ let count = 0;
 for (const [id, def] of Object.entries(vanilla)) {
   // Music discs: vanilla's stop 64 blocks from where they started, so the board camera lost the music
   // (2026-12-17). sounds.ts playMusic plays these copies instead.
+  // Full base volume too: vanilla's 0.5 made the minigame music very quiet (the user, 2026-12-17).
   if (def.category === "record" && id.startsWith("record.")) {
-    defs[MUSIC + id.slice("record.".length)] = { ...def, min_distance: MUSIC_DISTANCE, max_distance: MUSIC_DISTANCE * 2 };
+    const sounds = (def.sounds ?? []).map((s) => (typeof s === "string" ? s : { ...(s as object), volume: 1 }));
+    defs[MUSIC + id.slice("record.".length)] = { ...def, sounds, min_distance: MUSIC_DISTANCE, max_distance: MUSIC_DISTANCE * 2 };
     continue;
   }
   if (def.category === "music") continue;

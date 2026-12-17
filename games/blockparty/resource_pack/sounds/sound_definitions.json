@@ -6858,7 +6858,7 @@
     {
      "name": "sounds/music/game/records/13",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6871,7 +6871,7 @@
     {
      "name": "sounds/music/game/records/cat",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6884,7 +6884,7 @@
     {
      "name": "sounds/music/game/records/blocks",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6897,7 +6897,7 @@
     {
      "name": "sounds/music/game/records/chirp",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6910,7 +6910,7 @@
     {
      "name": "sounds/music/game/records/far",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6923,7 +6923,7 @@
     {
      "name": "sounds/music/game/records/mall",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6936,7 +6936,7 @@
     {
      "name": "sounds/music/game/records/mellohi",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6949,7 +6949,7 @@
     {
      "name": "sounds/music/game/records/stal",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6962,7 +6962,7 @@
     {
      "name": "sounds/music/game/records/strad",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6975,7 +6975,7 @@
     {
      "name": "sounds/music/game/records/ward",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -6988,7 +6988,7 @@
     {
      "name": "sounds/music/game/records/11",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -7001,7 +7001,7 @@
     {
      "name": "sounds/music/game/records/wait",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -7416,7 +7416,7 @@
     {
      "name": "sounds/music/game/records/pigstep_master",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -14021,7 +14021,7 @@
     {
      "name": "sounds/music/game/records/otherside",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -15631,7 +15631,7 @@
     {
      "name": "sounds/music/game/records/5",
      "stream": true,
-     "volume": 0.5
+     "volume": 1
     }
    ],
    "min_distance": 1000
@@ -17883,7 +17883,7 @@
     {
      "name": "sounds/music/game/records/relic",
      "stream": true,
-     "volume": 0.5,
+     "volume": 1,
      "load_on_low_memory": true
     }
    ],
@@ -19427,7 +19427,7 @@
     {
      "name": "sounds/music/game/records/creator",
      "stream": true,
-     "volume": 0.5
+     "volume": 1
     }
    ],
    "min_distance": 1000
@@ -19439,7 +19439,7 @@
     {
      "name": "sounds/music/game/records/creator_music_box",
      "stream": true,
-     "volume": 0.5
+     "volume": 1
     }
    ],
    "min_distance": 1000
@@ -19451,7 +19451,7 @@
     {
      "name": "sounds/music/game/records/precipice",
      "stream": true,
-     "volume": 0.5
+     "volume": 1
     }
    ],
    "min_distance": 1000
@@ -21243,7 +21243,7 @@
     {
      "name": "sounds/music/game/records/tears",
      "stream": true,
-     "volume": 0.5
+     "volume": 1
     }
    ],
    "min_distance": 1000
@@ -21282,7 +21282,7 @@
     {
      "name": "sounds/music/game/records/lava_chicken",
      "stream": true,
-     "volume": 0.5
+     "volume": 1
     }
    ],
    "min_distance": 1000
@@ -25171,7 +25171,7 @@
     {
      "name": "sounds/music/game/records/bounce",
      "stream": true,
-     "volume": 0.5
+     "volume": 1
     }
    ],
    "min_distance": 1000
@@ -28876,7 +28876,7 @@
    "sounds": [
     {
      "name": "sounds/music/game/records/flurry",
-     "volume": 0.5,
+     "volume": 1,
      "stream": true
     }
    ],

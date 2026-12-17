@@ -399,6 +399,13 @@ function walkStraight(play: Play, who: Who, target: Vector3, speed: number, near
 const SPRINT_JUMP_PACE = 0.25;
 const SPRINT_JUMP_FROM = 6;
 const SPRINT_JUMP_ODDS = 0.5;
+/** A bot asked to walk at a full pace sprints when its spot is farther than this, as players do (the user, 2026-12-17: bots never sprinted). */
+const SPRINT_FROM = 4;
+
+/** A bot's pace for a walk at `speed` with `gap` blocks to go: a sprint when it's a full-pace walk and a long way. */
+function walkPace(play: Play, speed: number, gap: number): number {
+  return botPace(play, speed >= BOT_WALK && gap > SPRINT_FROM ? Math.max(speed, BOT_RUN) : speed);
+}
 
 /** A bot stands still (keeping its fall), unless a push is carrying it. */
 export function botStop(play: Play, who: Who): void {
@@ -1048,6 +1055,34 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, le
   return stops;
 }
 
+/** Games whose bots wade and swim across water on their way rather than jump round it (botsWade). */
+const wading = new WeakSet<Play>();
+/** How far ahead a wading bot looks for water on its way, blocks. */
+const WADE_LOOK = 12;
+
+/**
+ * This game's bots go through water as players do (the user, 2026-12-17, Mini Survival Games: they
+ * tried to jump over it and got stuck): water on the way ahead, they walk straight on, wading where
+ * it's shallow and swimming over the top where it's deep (stepBot), never routing round it. Only for a
+ * game whose water doesn't hurt.
+ */
+export function botsWade(play: Play): void {
+  wading.add(play);
+}
+
+/** Whether there's water on the ground on the straight way from `at` toward `target` (up to WADE_LOOK blocks). */
+function waterOnWay(dimension: Dimension, at: Vector3, target: Vector3): boolean {
+  const gap = flat(at, target);
+  const ux = (target.x - at.x) / gap;
+  const uz = (target.z - at.z) / gap;
+  for (let d = 0; d <= Math.min(gap, WADE_LOOK); d += 0.5) {
+    const x = at.x + ux * d;
+    const z = at.z + uz * d;
+    for (const dy of [0, -1]) if (blockId(dimension, { x, y: at.y + dy, z }).includes("water")) return true;
+  }
+  return false;
+}
+
 /**
  * A bot after a spot (a player), as a player goes: straight while the way ahead is ground (hopping up
  * a block), and when a wall or a gap is in the way, along a route round it (planRoute), over steps
@@ -1066,12 +1101,16 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
     routes.delete(body.id);
     return true;
   }
+  if (wading.has(play) && waterOnWay(play.dimension, at, target)) {
+    routes.delete(body.id);
+    return walkStraight(play, who, target, speed, near);
+  }
   const tick = system.currentTick;
   let route = routes.get(body.id);
   // A route that's gone stale (it missed a jump, got stuck, was pushed) is dropped.
   if (route && (tick - route.stamp > STOP_TICKS || (standing(body) && Math.abs(route.stops[0].y - at.y) > 1.5))) route = undefined;
   if (!standing(body)) return walkStraight(play, who, route?.stops[0] ?? target, speed, near);
-  let pace = botPace(play, speed);
+  let pace = walkPace(play, speed, gap);
   if (!route?.stops.length) {
     routes.delete(body.id);
     const ux = (target.x - at.x) / gap;
@@ -1081,7 +1120,6 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
     if (typeof front === "number" && (front === 1 || typeof ahead === "number")) {
       // A long way over level ground, it sprint jumps as players do (the user, 2026-12-17): at a run, hopping whenever it lands.
       const open = gap > SPRINT_JUMP_FROM && front === 0 && [1, 2, 3, 4].every((d) => groundLevel(play.dimension, at.x + ux * d, at.z + uz * d, at.y) === 0);
-      if (open && speed >= BOT_WALK) pace = Math.max(pace, botPace(play, BOT_RUN));
       stepBot(body, ux * Math.min(pace, gap), uz * Math.min(pace, gap), front === 1 ? 1 : 0);
       if (open && pace >= SPRINT_JUMP_PACE && play.random() < SPRINT_JUMP_ODDS) hop(body);
       return false;
@@ -1604,7 +1642,7 @@ export function botWalkTo(play: Play, who: Who, box: WorldBox, standY: number, t
     paths.set(who.key, plan);
   }
   const next = plan.path[0];
-  const step = botPace(play, speed);
+  const step = walkPace(play, speed, flat(body.location, to));
   if (!next) return stepToward(body, to, step, 0.4);
   if (stepToward(body, next, step, 0.25)) plan.path.shift();
   return plan.path.length === 0 && flat(body.location, to) < 0.6;

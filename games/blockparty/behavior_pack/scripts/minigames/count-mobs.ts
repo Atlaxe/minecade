@@ -29,10 +29,12 @@ const UNSEEN = 20 * 60 * 10;
 const SHEEP_STEP = 0.16;
 /** The flock: the pen's most, and this many more waiting outside; never more than FLOCK_MAX. */
 const FLOCK_SPARE = 8;
-const FLOCK_MAX = 40;
-/** Ticks between comings or goings, at random between these. */
-const GAP_MIN = 10;
-const GAP_MAX = 28;
+const FLOCK_MAX = 50;
+/** Ticks between comings or goings, at random between these (the user, 2026-12-17: more sheep, more often). */
+const GAP_MIN = 6;
+const GAP_MAX = 18;
+/** The odds a coming or going is a coming, while the pen has room: the pen fills up over the game (the named count ends above 10). */
+const IN_ODDS = 0.7;
 /** Ticks before the end when no new coming or going starts, so every walk is over by then. */
 const SETTLE = 90;
 /** Ticks between the sheep of a group setting off, so they file through the gate. */
@@ -160,7 +162,8 @@ export const COUNT_MOBS: MinigameDef = {
     const size = Math.min(FLOCK_MAX, most + FLOCK_SPARE);
     for (let i = 0; i < size; i++) {
       const g = i % gates.length;
-      const gray = Math.floor(play.random() * GRAYS.length);
+      // Every other sheep is the named color, so it ends well above 10 in a full pen (the user, 2026-12-17).
+      const gray = named >= 0 && i % 2 === 0 ? named : Math.floor(play.random() * GRAYS.length);
       const at = waitAt(g);
       const entity = spawnIn(play, "minecraft:sheep", at, yawToward(at, penMiddle));
       if (!entity) continue;
@@ -228,7 +231,7 @@ export const COUNT_MOBS: MinigameDef = {
         const settled = flock.filter((one) => one.state === "in").length;
         const room = most - headed;
         const waiting = flock.some((one) => one.state === "out");
-        const goIn = waiting && room > 0 && (settled === 0 || play.random() < 0.55);
+        const goIn = waiting && room > 0 && (settled === 0 || play.random() < IN_ODDS);
         if (goIn) comeIn(tick, Math.min(group, room));
         else if (settled > 0) goOut(tick, group);
       }

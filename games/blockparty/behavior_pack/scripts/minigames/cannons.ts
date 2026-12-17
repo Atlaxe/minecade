@@ -3,8 +3,8 @@
 // teammate works them (the user, 2026-12-17): pick up one TNT at the team's Ammo point (its name tag
 // floats over it; one at a time), right click a cannon with it to load it (up to 3, shown in its bay
 // and as a tiny TNT on the wick), even while a teammate sits in it; right click a loaded cannon to
-// climb in, aim by looking (it turns and the barrel tilts), and fire with the flint and steel, at
-// most once every cooldown. Firing an empty cannon puts you back out (no sneaking needed). The shot is a lit TNT
+// climb in, aim by looking (it turns to face where you look and the barrel tilts), and fire with a
+// left click (no flint and steel: the user, 2026-12-17), at most once every cooldown. Firing an empty cannon puts you back out (no sneaking needed). The shot is a lit TNT
 // flown by script on a snowball's arc; where it lands it blows up for real, breaking every block
 // round it but barriers and water, and in the other team's Target it sets the blocks on fire too.
 // The score is how many blocks each team blew off the other's ship (its Target), counted after
@@ -13,7 +13,7 @@
 // vanilla blast from a shot is canceled. Each Ammo mark gets a small pile of TNT blocks, only into
 // air so a map's own art stays. Bots run the same loop from beside the cannon: ammo, load, fire with
 // some error.
-import { EntityComponentTypes, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
+import { EntityComponentTypes, EntitySwingSource, system, world, type Entity, type Player, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP, PAINTER_TEAMS } from "./arenas.ts";
 import { BOT_WALK, blockId, blocksOf, botAim, botArm, botHold, botLook, botStep, everyTick, flat, inside, isPlayer, item, now, onPlan, removeEntity, setBlock, sideMap, spawnIn, winnerBy, yawToward } from "./common.ts";
@@ -34,7 +34,6 @@ const FUSE = 70;
 const BLAST = 3.5;
 const POWER = 3;
 /** The firing item, and the TNT a player carries. */
-const FIRE_ITEM = "minecraft:flint_and_steel";
 const AMMO_ITEM = "minecraft:tnt";
 /** The cannon entity, its properties (cannon.json), and its barrel's reach in front of the mark. */
 const CANNON = "blockparty:cannon";
@@ -42,6 +41,7 @@ const AMMO = "blockparty:ammo";
 /** The most TNT a cannon holds (the user, 2026-12-17). */
 const MAX_AMMO = 3;
 const PITCH = "blockparty:pitch";
+const YAW = "blockparty:yaw";
 const MUZZLE = 1.7;
 const MUZZLE_UP = 0.75;
 /** Blocks that don't count as ship. */
@@ -88,13 +88,13 @@ export const CANNONS: MinigameDef = {
   id: "cannons",
   name: "Cannon Duel",
   kind: "2v2",
-  rules: "Take TNT from your Ammo to a cannon, load up to 3, climb in, aim and fire with the flint and steel. Blow more of their ship away than they do of yours.",
+  rules: "Take TNT from your Ammo to a cannon, load up to 3, climb in, aim by looking and left click to fire. Blow more of their ship away than they do of yours.",
   tutorial: [
     {
-      objective: "Pick up one TNT at your Ammo and right click a cannon with it to load it. It holds 3, and teammates can load it while you sit in it. Right click it to climb in, aim by looking, and fire with the flint and steel. Fire an empty cannon to climb out. The team that breaks the most of the other ship wins. Water is out.",
+      objective: "Pick up one TNT at your Ammo and right click a cannon with it to load it. It holds 3, and teammates can load it while you sit in it. Right click it to climb in, aim by looking, and left click to fire. Fire an empty cannon to climb out. The team that breaks the most of the other ship wins. Water is out.",
       controls: [
         { input: "use", item: "textures/blocks/tnt_side", what: "Load, climb in" },
-        { input: "use", item: "textures/items/flint_and_steel", what: "Fire" },
+        { input: "attack", what: "Fire" },
       ],
     },
   ],
@@ -123,12 +123,22 @@ export const CANNONS: MinigameDef = {
     const carrying = new Set<string>();
     const shots: Shot[] = [];
     const cannons: Cannon[] = [];
+    /** Turns a cannon to face `yaw`: the body for its seat and shots, and the model by a property (the client never showed the body's turn: the user, 2026-12-17). */
+    const turn = (cannon: Cannon, yaw: number) => {
+      try {
+        cannon.body.setRotation({ x: 0, y: yaw });
+        cannon.body.setProperty(YAW, Math.round(((((yaw + 180) % 360) + 360) % 360) - 180));
+      } catch {
+        // gone
+      }
+    };
     teams.forEach((team, side) => {
       for (const mark of field.points(`${MARKUP.cannon}.${team.id}`)) {
         const body = spawnIn(play, CANNON, mark, mark.yaw ?? 0);
         if (body) cannons.push({ body, side, ammo: 0, readyAt: 0 });
       }
     });
+    for (const cannon of cannons) turn(cannon, cannon.body.getRotation().y);
     ammo.forEach((pile) => pile && buildPile(play, pile));
     const startBlocks = targets.map((box) => shipBlocks(play, box));
     /** Blocks each team has blown off the other's ship. */
@@ -138,7 +148,6 @@ export const CANNONS: MinigameDef = {
       const at = ammo[s];
       if (at) spawnIn(play, "blockparty:kitchen_station", { x: at.x, y: at.y + 1.6, z: at.z }, undefined, `${team.color}Ammo`);
     });
-    for (const who of everyone) play.give(who, item(FIRE_ITEM, { name: "Fire" }), 0);
     const showScores = () => {
       for (const who of everyone) if (who.player) play.score(who, `Blocks hit ${broken[sideOf.get(who.key) ?? 0]}`);
     };
@@ -161,7 +170,7 @@ export const CANNONS: MinigameDef = {
     const load = (who: Who, cannon: Cannon): boolean => {
       if (cannon.ammo >= MAX_AMMO || !carrying.has(who.key)) return false;
       carrying.delete(who.key);
-      if (who.player) who.player.getComponent(EntityComponentTypes.Inventory)?.container?.setItem(1, undefined);
+      if (who.player) who.player.getComponent(EntityComponentTypes.Inventory)?.container?.setItem(0, undefined);
       setAmmo(cannon, cannon.ammo + 1);
       dimension.playSound(sfx("random.click"), cannon.body.location, { volume: 1, pitch: 0.8 });
       return true;
@@ -224,17 +233,11 @@ export const CANNONS: MinigameDef = {
       if (cannon.ammo <= 0) climbOut(cannon);
       else if (!fire(cannon, player.getViewDirection())) play.tell(who, "Cooling down...", 20);
     };
-    // The flint and steel's use: in the air, or on a block (never lighting it).
-    scope.subscribe(world.afterEvents.itemUse, ({ source, itemStack }) => {
-      if (itemStack.typeId !== FIRE_ITEM) return;
-      const who = everyone.find((one) => one.player?.id === source.id);
+    // A left click while riding a cannon fires it (the user, 2026-12-17: no flint and steel).
+    scope.subscribe(world.afterEvents.playerSwingStart, ({ player, swingSource }) => {
+      if (swingSource !== EntitySwingSource.Attack || !riddenBy(player)) return;
+      const who = everyone.find((one) => one.player?.id === player.id);
       if (who && !play.isOut(who)) fireAlongView(who);
-    });
-    scope.subscribeBefore(world.beforeEvents.playerInteractWithBlock, (event) => {
-      if (event.itemStack?.typeId !== FIRE_ITEM) return;
-      event.cancel = true;
-      const who = everyone.find((one) => one.player?.id === event.player.id);
-      if (who && event.isFirstEvent) system.run(() => !play.isOut(who) && fireAlongView(who));
     });
     // A shot goes off: a real blast that breaks blocks (not barriers or water), on fire in the Target.
     const blow = (shot: Shot) => {
@@ -297,7 +300,7 @@ export const CANNONS: MinigameDef = {
         }
         const look = rider.getRotation();
         try {
-          cannon.body.setRotation({ x: 0, y: look.y });
+          turn(cannon, look.y);
           cannon.body.setProperty(PITCH, Math.round(Math.max(-60, Math.min(60, look.x))));
         } catch {
           // gone
@@ -318,7 +321,7 @@ export const CANNONS: MinigameDef = {
         // Picking up one TNT at the team's Ammo.
         if (!carrying.has(who.key) && ammo[s] && flat(body.location, ammo[s]) < NEAR) {
           carrying.add(who.key);
-          if (who.player) play.give(who, item(AMMO_ITEM, { name: "TNT" }), 1);
+          if (who.player) play.give(who, item(AMMO_ITEM, { name: "TNT" }), 0);
           else {
             botLook(play, who, ammo[s]);
             botArm(play, who);
@@ -332,21 +335,16 @@ export const CANNONS: MinigameDef = {
         const empty = nearestCannon(s, body.location, false);
         if (ready && !ready.rider && (!carrying.has(who.key) || !empty || flat(body.location, ready.body.location) <= flat(body.location, empty.body.location))) {
           if (flat(body.location, ready.body.location) > NEAR) botStep(play, who, ready.body.location, BOT_WALK, 1);
-          else if (load(who, ready)) botHold(play, who, FIRE_ITEM);
+          else if (load(who, ready)) botHold(play, who, undefined);
           else if (now() >= ready.readyAt) {
             // A Medium bot's shot lands about 4 blocks off (botAim); the arc lifts with the distance.
             const spread = botAim(play, 4);
             const from = ready.body.location;
             const aim = { x: goal.x + (play.random() - 0.5) * spread - from.x, y: goal.y + flat(from, goal) * 0.08 - from.y - MUZZLE_UP, z: goal.z + (play.random() - 0.5) * spread - from.z };
             const length = Math.hypot(aim.x, aim.y, aim.z) || 1;
-            try {
-              ready.body.setRotation({ x: 0, y: yawToward(from, goal) });
-            } catch {
-              // gone
-            }
+            turn(ready, yawToward(from, goal));
             botLook(play, who, goal);
             botArm(play, who);
-            botHold(play, who, FIRE_ITEM);
             fire(ready, { x: aim.x / length, y: aim.y / length, z: aim.z / length });
           }
         } else if (carrying.has(who.key) && empty) {
@@ -355,7 +353,7 @@ export const CANNONS: MinigameDef = {
             botLook(play, who, empty.body.location);
             botArm(play, who);
             load(who, empty);
-            botHold(play, who, FIRE_ITEM);
+            botHold(play, who, undefined);
           }
         } else if (!carrying.has(who.key) && ammo[s]) botStep(play, who, ammo[s], BOT_WALK, 1);
       }

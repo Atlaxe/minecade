@@ -1,12 +1,14 @@
 // Montecarlo (FFA; docs/plans/block-party-minigames.md): a run of hallways, each ending in a
 // wall of doors, all shut at the start: one (or two) lead on to the next hallway, the walls behind
 // the right ones (the Door passages marks) cleared when the game lays it so the way on is open. Through the last
-// hallway's right door is the Finish. There are no checkpoints: a player who gets through a door just
-// keeps walking, and only a wrong door sends them back to the very first hallway's start, every
-// door left as it was (a right door opened stays open). Fastest through wins; at time the rest place by
+// hallway's right door is the Finish. A player who gets through a door just keeps walking; a wrong
+// door sends them back to their checkpoint, the start of the hallway they reached through their last
+// right door (the user, 2026-12-17), every door left as it was (a right door opened stays open). Fastest through wins; at time the rest place by
 // hallways passed, then by who got there first. Each player runs their own corridor of the map (the
 // user, 2026-12-17: the map has one for each, so it's no longer tiled), with its own right doors at
-// random; a wall of doors always keeps at least one wrong door and one right one. A map with one
+// random, more of them early: 3 in 4 of the first wall's doors are right, half the second's, a quarter
+// from the third on (the user, 2026-12-17); a wall of doors always keeps at least one wrong door and
+// one right one, and a door with no Door passage near it to clear is never a right one. A map with one
 // course of hallways one after another still plays as before, everyone on it.
 // The doors are the map's own (the user, 2026-12-17: any wood, found in or round each Doors mark), or
 // oak doors hung where a doorway has none (the test arena's): open one and a right door stays open, so
@@ -26,6 +28,22 @@ import { sfx } from "../sounds.ts";
 const DOOR = "minecraft:wooden_door";
 const CREEPER = "blockparty:creeper";
 const SKELETON = "blockparty:skeleton";
+/** The share of a wall's doors that are right: the first wall's, the second's, and every one after (the user, 2026-12-17). */
+const RIGHT_SHARES = [0.75, 0.5];
+const RIGHT_SHARE_LATER = 0.25;
+/** How far a right door's Door passage may be from it (blocks, middle to middle). */
+const PASSAGE_NEAR = 4;
+
+/** A wall's right doors at random: its share of them, at least one, never all. */
+function pickRight(doors: Door[][], random: () => number): Set<Door> {
+  const right = new Set<Door>();
+  doors.forEach((group, wall) => {
+    const count = Math.max(1, Math.min(group.length - 1, Math.round(group.length * (RIGHT_SHARES[wall] ?? RIGHT_SHARE_LATER))));
+    for (const door of shuffled(group, random).slice(0, count)) right.add(door);
+  });
+  return right;
+}
+
 /** Ticks from a wrong door opening to its mob striking. */
 const STRIKE = 14;
 
@@ -145,14 +163,13 @@ function setOpen(dimension: Dimension, door: Door, open: boolean): void {
   }
 }
 
-function courseOf(field: Field, rightDoors: number, random: () => number): Course | undefined {
+function courseOf(field: Field, random: () => number): Course | undefined {
   const hallways = field.regions(MARKUP.hallways);
   const starts = field.points(MARKUP.hallwayStarts);
   const finish = field.regions(MARKUP.finish)[0];
   if (hallways.length === 0 || !finish) return undefined;
   const doors = doorsOf(field);
-  const right = new Set<Door>();
-  for (const group of doors) for (const door of shuffled(group, random).slice(0, Math.min(rightDoors, Math.max(1, group.length - 1)))) right.add(door);
+  const right = pickRight(doors, random);
   return { hallways, starts, doors, right, finish, passages: field.regions(MARKUP.passages) };
 }
 
@@ -162,7 +179,7 @@ function courseOf(field: Field, rightDoors: number, random: () => number): Cours
  * along it), passed nearest the start first. Each stretch between walls is a hallway of the course,
  * the last leading to the Finish. Undefined when the spawn stands in no hallway, or it has no doors.
  */
-function corridorOf(field: Field, spawn: Vector3, rightDoors: number, random: () => number): Course | undefined {
+function corridorOf(field: Field, spawn: Vector3, random: () => number): Course | undefined {
   const corridor = field.regions(MARKUP.hallways).find((box) => inside(box, spawn, 0.5));
   const finish = field.regions(MARKUP.finish)[0];
   if (!corridor || !finish) return undefined;
@@ -184,20 +201,30 @@ function corridorOf(field: Field, spawn: Vector3, rightDoors: number, random: ()
   const hallways = [...rows.map((row, i) => stretch(i === 0 ? edge : rows[i - 1] + dir, row - dir)), stretch(rows[rows.length - 1] + dir, far)];
   const starts: Spot[] = [start, ...hallways.slice(1).map((box) => ({ ...middleOf(box), y: start.y }))];
   const doors = [...rows.map((row) => doorBoxes.filter((box) => along(box.min) === row).map((box) => doorOf(box, start))), []];
-  const right = new Set<Door>();
-  for (const group of doors) for (const door of shuffled(group, random).slice(0, Math.min(rightDoors, Math.max(1, group.length - 1)))) right.add(door);
+  const right = pickRight(doors, random);
   return { hallways, starts, doors, right, finish, passages: field.regions(MARKUP.passages).filter((box) => inside(corridor, middleOf(box), 0.5)) };
 }
 
-/** Clears the wall behind each right door: the nearest Door passage not already taken, so the way on is open. */
+/**
+ * Clears the wall behind each right door: the nearest Door passage not already taken, so the way on is
+ * open. A right door with no passage near it is made a wrong one (its way on would stay walled), unless
+ * it's its wall's last right door.
+ */
 function openPassages(dimension: Dimension, course: Course): void {
   const free = [...course.passages];
+  const gap = (box: WorldBox, at: Vector3) => Math.hypot(middleOf(box).x - at.x, middleOf(box).z - at.z);
   for (const group of course.doors) {
     for (const door of group) {
-      if (!course.right.has(door) || free.length === 0) continue;
+      if (!course.right.has(door)) continue;
       const at = middleOf(door.region);
-      free.sort((a, b) => Math.hypot(middleOf(a).x - at.x, middleOf(a).z - at.z) - Math.hypot(middleOf(b).x - at.x, middleOf(b).z - at.z));
-      const passage = free.shift()!;
+      free.sort((a, b) => gap(a, at) - gap(b, at));
+      const passage = free[0];
+      if ((!passage || gap(passage, at) > PASSAGE_NEAR) && group.filter((one) => course.right.has(one)).length > 1) {
+        course.right.delete(door);
+        continue;
+      }
+      if (!passage) continue;
+      free.shift();
       fill(dimension, passage.min, passage.max, "minecraft:air");
     }
   }
@@ -235,11 +262,10 @@ export const MONTECARLO: MinigameDef = {
     const everyone = play.sides.flat();
     const tiles = tilesOf(field);
     const total = play.setting("playTime") * 20;
-    const rightDoors = play.setting("rightDoors");
     const backAfter = play.setting("backAfter") * 2;
     // Each player's own corridor when the map has one for each (its spawn's), else the course of hallways one after another.
     const spawnAt = inOrder(field.spawns, everyone.map(() => 1)).flat();
-    const courses = new Map(everyone.map((who, i) => [who.key, (tiles.length === 1 && spawnAt[i] ? corridorOf(field, spawnAt[i], rightDoors, play.random) : undefined) ?? courseOf(tiles[i] ?? tiles[0], rightDoors, play.random)]));
+    const courses = new Map(everyone.map((who, i) => [who.key, (tiles.length === 1 && spawnAt[i] ? corridorOf(field, spawnAt[i], play.random) : undefined) ?? courseOf(tiles[i] ?? tiles[0], play.random)]));
     // The map's own doors are used as they are; a doorway with none (the test arena's) gets an oak door.
     for (const course of courses.values()) {
       for (const door of course?.doors.flat() ?? []) {
@@ -334,10 +360,9 @@ export const MONTECARLO: MinigameDef = {
         if (backAt !== undefined) {
           if (tick >= backAt) {
             goingBack.delete(who.key);
-            // Back to the very first hallway; every door stays as it was.
-            here.set(who.key, 0);
+            // Back to their checkpoint: the start of the hallway they're in (a wrong door "killed" them); every door stays as it was.
             aim.delete(who.key);
-            const start = course.starts[0];
+            const start = course.starts[here.get(who.key) ?? 0] ?? course.starts[0];
             if (start) moveTo(who, body, start);
           }
           continue;
@@ -352,7 +377,7 @@ export const MONTECARLO: MinigameDef = {
         // (a right door's leads on; a doorway with no door in it, a wrong one, strikes).
         const opened = doors.find((door) => !course.right.has(door) && !sprung.has(door) && isOpen(dimension, door));
         const entered = doors.find((door) => inside(door.region, body.location, 0.1));
-        // A right door entered just carries on through: no checkpoint, no move.
+        // A right door entered just carries on through: no move (the next hallway becomes their checkpoint).
         const wrong = opened ?? (entered && !course.right.has(entered) ? entered : undefined);
         if (wrong) {
           tried.get(who.key)?.add(wrong);

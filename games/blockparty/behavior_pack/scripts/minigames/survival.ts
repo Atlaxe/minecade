@@ -2,7 +2,9 @@
 // starts on a pedestal around a stash of chests in the middle, more chests around the arena. On Go,
 // grab gear and fight; real damage, after a few moments when nobody can hurt anyone. Later the border
 // closes in toward the middle (a square, shown as walls of particles round everyone near it, the user
-// 2026-12-16), and outside it costs a heart a second. Last one standing wins; at time
+// 2026-12-16, and fire on the ground along it that moves in with it, the old line put out: the user,
+// 2026-12-17; fire doesn't spread or burn out while it plays), and outside it costs a heart a second.
+// Bots wade and swim through water rather than jump over it (common.ts, botsWade). Last one standing wins; at time
 // the rest place by hearts left. The game scans the arena for every container already in the map (chest,
 // trapped chest, copper chests, barrel, shulker boxes) and fills it from
 // games/blockparty/minigames/survival.json (the ones near the middle get the better loot). Bots go to the
@@ -10,10 +12,10 @@
 // clock top left counts down the no-fighting moments (the line top right says so meanwhile), then the
 // game's time; the border's start is said in the dialogue box, and anyone outside it is told so.
 // Nothing shows who's left (the user, 2026-11-27: nobody sees who's winning).
-import { type Container, ItemStack, type Vector3 } from "@minecraft/server";
+import { type Container, type Dimension, ItemStack, world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/survival.json";
-import { blockAt, botHold, botStep, byWeight, everyTick, flat, Hearts, isPlayer, nearestOf, onPlan, placesByOut, sideMap } from "./common.ts";
+import { blockAt, blockId, botHold, botsWade, botStep, byWeight, everyTick, flat, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock, sideMap } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -29,6 +31,11 @@ const WALL_BELOW = 1;
 const WALL_ABOVE = 4;
 const WALL_STEP = 1;
 const WALL_PARTICLE = "minecraft:basic_flame_particle";
+const FIRE = "minecraft:fire";
+/** Ticks between putting the border's fire back where it went out (stamped out, rained on). */
+const FIRE_KEEP = 20;
+/** What fire goes in place of rather than on top of: plants and thin things on the ground. */
+const THIN = /grass|fern|flower|bush|sapling|tulip|dandelion|poppy|orchid|allium|bluet|daisy|lily|rose|peony|lilac|petals|vine|snow_layer|carpet|dead_bush|mushroom/;
 /** Every vanilla container a map builder places: chests, copper chests (any wear, waxed), barrels, shulker boxes. Not ender chests (shared). */
 const CONTAINER = /^minecraft:(?:chest|trapped_chest|barrel|(?:waxed_)?(?:(?:exposed|weathered|oxidized)_)?copper_chest|(?:\w+_)?shulker_box)$/;
 
@@ -86,6 +93,15 @@ export const SURVIVAL: MinigameDef = {
     };
     const hearts = new Hearts(play, (who) => out(who, "is out"));
     play.hits("none");
+    botsWade(play);
+    // The border's fire stays where it's put: no spreading, no burning out.
+    const fireTick = world.gameRules.doFireTick;
+    world.gameRules.doFireTick = false;
+    const fire = new BorderFire(dimension, field.min, field.size);
+    scope.add(() => {
+      fire.clear();
+      world.gameRules.doFireTick = fireTick;
+    });
     // The chests, filled: every container already in the map. Those within half the arena's radius of the middle get the better loot.
     // shortcut: scans the whole arena box on Go in one tick, fine for a 100-block arena, split over ticks if it ever hitches.
     const chests: { at: Spot; loot: string[]; opened: boolean }[] = [];
@@ -140,6 +156,7 @@ export const SURVIVAL: MinigameDef = {
       // The border: from the arena's edge to its end size, over the time after it starts closing.
       const radius = t < borderStart ? startRadius : startRadius - ((startRadius - borderEnd) * Math.min(1, (t - borderStart) / Math.max(1, total - borderStart)));
       if (t >= borderStart && t % BORDER_SHOW === 0) showBorder(play, middle, radius);
+      if (t >= borderStart && borderStart > 0) fire.at(middle, radius, t % FIRE_KEEP === 0);
       for (const who of play.inPlay()) {
         const body = play.bodyOf(who);
         if (!body) continue;
@@ -218,6 +235,77 @@ function showBorder(play: Play, middle: Vector3, radius: number): void {
         }
       }
     }
+  }
+}
+
+/**
+ * Fire on the ground along the border's square: lit where the border is now, the line before put out as
+ * it moves in. The ground under each block of the line is the highest block in the arena there.
+ */
+class BorderFire {
+  /** The line lit now (keys of the fire's spots), and its spots. */
+  private lit = new Map<string, Vector3>();
+  private radius = -1;
+  /** Each column's fire spot (or none), found once. */
+  private readonly spots = new Map<string, Vector3 | null>();
+
+  private readonly dimension: Dimension;
+  private readonly min: Vector3;
+  private readonly size: readonly number[];
+
+  constructor(dimension: Dimension, min: Vector3, size: readonly number[]) {
+    this.dimension = dimension;
+    this.min = min;
+    this.size = size;
+  }
+
+  /** The fire for a border `radius` round `middle`: moved when the border's moved a block, else relit where it went out when `keep`. */
+  at(middle: Vector3, radius: number, keep: boolean): void {
+    const r = Math.floor(radius);
+    if (r === this.radius) {
+      if (keep) for (const spot of this.lit.values()) if (blockId(this.dimension, spot) !== FIRE) setBlock(this.dimension, spot, FIRE);
+      return;
+    }
+    this.radius = r;
+    const next = new Map<string, Vector3>();
+    const lo = { x: Math.floor(middle.x - r), z: Math.floor(middle.z - r) };
+    const hi = { x: Math.floor(middle.x + r), z: Math.floor(middle.z + r) };
+    for (let x = lo.x; x <= hi.x; x++) {
+      for (let z = lo.z; z <= hi.z; z++) {
+        if (x !== lo.x && x !== hi.x && z !== lo.z && z !== hi.z) continue;
+        const spot = this.spotOf(x, z);
+        if (spot) next.set(`${x},${z}`, spot);
+      }
+    }
+    for (const [key, spot] of this.lit) if (!next.has(key) && blockId(this.dimension, spot) === FIRE) setBlock(this.dimension, spot, "minecraft:air");
+    for (const spot of next.values()) setBlock(this.dimension, spot, FIRE);
+    this.lit = next;
+  }
+
+  /** Puts the whole line out. */
+  clear(): void {
+    for (const spot of this.lit.values()) if (blockId(this.dimension, spot) === FIRE) setBlock(this.dimension, spot, "minecraft:air");
+    this.lit.clear();
+  }
+
+  /** Where fire goes in a column: over its highest solid block in the arena (or in place of a plant on it); none over water, lava or nothing. */
+  private spotOf(x: number, z: number): Vector3 | undefined {
+    const key = `${x},${z}`;
+    if (this.spots.has(key)) return this.spots.get(key) ?? undefined;
+    let found: Vector3 | undefined;
+    const inArena = x >= this.min.x && x < this.min.x + this.size[0] && z >= this.min.z && z < this.min.z + this.size[2];
+    for (let y = this.min.y + this.size[1] - 1; inArena && y >= this.min.y; y--) {
+      const id = blockId(this.dimension, { x, y, z });
+      if (id === "" || id === "minecraft:air" || id.includes("leaves")) continue;
+      if (/water|lava/.test(id)) break;
+      if (THIN.test(id)) continue;
+      const above = { x, y: y + 1, z };
+      const over = blockId(this.dimension, above);
+      if (over === "minecraft:air" || THIN.test(over)) found = above;
+      break;
+    }
+    this.spots.set(key, found ?? null);
+    return found;
   }
 }
 

@@ -432,7 +432,6 @@ export const ARENAS: ArenaConfig[] = [
     regions: { [MARKUP.hallways]: region("Hallways", 4), [MARKUP.doors]: region("Doors", 12), [MARKUP.passages]: region("Door passages (wall to clear behind a right door)", 4), [MARKUP.finish]: region("Finish") },
     settings: {
       playTime: playTime(60, 30, 120),
-      rightDoors: setting("Right doors per hallway", 1, 1, 2),
       backAfter: setting("Back after a wrong door", 10, 0, 40, TENTHS),
     },
     adjustable: {
@@ -546,7 +545,7 @@ export const ARENAS: ArenaConfig[] = [
     regions: { [MARKUP.pen]: region("Pen") },
     settings: {
       roundTime: setting("Time", 30, 10, 90, SECONDS),
-      mostSheep: setting("Most sheep in the pen", 16, 4, 30),
+      mostSheep: setting("Most sheep in the pen", 30, 4, 45),
       fov: setting("Camera field of view", 70, 30, 110, "degrees"),
     },
   }),

@@ -7,7 +7,7 @@
 // everyone (Go, Turning, Freeze) and the time left top left. First over the Finish wins; when time
 // runs out the rest place by how close they got. Bots walk while it looks away and stop at the
 // warning, now and then a moment late.
-import type { Player } from "@minecraft/server";
+import { world, type Player } from "@minecraft/server";
 import { SHOWN } from "../animations.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, botSlip, botStep, botStop, everyTick, flat, moveTo, onPlan, placesBy, spawnIn } from "./common.ts";
@@ -163,7 +163,14 @@ export const MOB_FREEZE: MinigameDef = {
             // unloaded
           }
         }
-        sound("mob.warden.sonic_boom");
+        // Heard across the whole map (the user, 2026-12-17): played at each player, twice over for loudness (volume tops out at 1).
+        for (const player of world.getAllPlayers()) {
+          try {
+            for (let layer = 0; layer < 2; layer++) player.playSound(sfx("mob.warden.sonic_boom"));
+          } catch {
+            // gone
+          }
+        }
         const start = starts.get(who.key);
         if (start) moveTo(who, body, start);
         play.tell(who, "§cIt saw you move!", 40);

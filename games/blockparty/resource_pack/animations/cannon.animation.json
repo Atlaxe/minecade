@@ -4,6 +4,13 @@
     "animation.blockparty.cannon.aim": {
       "loop": true,
       "bones": {
+        "root": {
+          "rotation": [
+            0,
+            "q.property('blockparty:yaw') - q.body_y_rotation",
+            0
+          ]
+        },
         "barrel": {
           "rotation": [
             "q.property('blockparty:pitch')",

@@ -12,7 +12,7 @@
 // bot), else they wait a step short of it, backing out of a lane when a cart comes; over the water
 // they jump from the bank to a log that will be there when they land (common.ts, botLeap), log to
 // log, and on to the far bank, jumping back when their log nears the lane's end.
-import type { Entity, Vector3 } from "@minecraft/server";
+import type { Dimension, Entity, Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
 import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botSlip, botStep, botStop, everyTick, flat, jumpTicks, moveTo, onPlan, pick, placesBy, removeEntity, setBlock, spawnIn, walkThrough } from "./common.ts";
@@ -25,6 +25,19 @@ const LOG = "minecraft:oak_log";
 const WATER = "minecraft:water";
 /** How close a cart gets to hit a player. */
 const HIT = 0.9;
+/** Half a player's width: a corner of them over a rail counts as standing on it. */
+const HALF_WIDTH = 0.3;
+
+/** Whether someone stands on a rail, or partly on one (the user, 2026-12-17: only they get hit). */
+function onRails(dimension: Dimension, at: Vector3): boolean {
+  for (const dx of [-HALF_WIDTH, HALF_WIDTH]) {
+    for (const dz of [-HALF_WIDTH, HALF_WIDTH]) {
+      const foot = { x: Math.floor(at.x + dx), y: Math.floor(at.y + 0.01), z: Math.floor(at.z + dz) };
+      if (blockId(dimension, foot).includes("rail")) return true;
+    }
+  }
+  return false;
+}
 
 interface Lane {
   box: WorldBox;
@@ -287,7 +300,9 @@ export const MINECARTS: MinigameDef = {
         }
         for (const who of play.inPlay()) {
           const body = play.bodyOf(who);
-          if (!body || resting.has(who.key) || finished.includes(who.key) || flat(body.location, at) > HIT || Math.abs(body.location.y - at.y) > 1.5) continue;
+          if (!body || resting.has(who.key) || finished.includes(who.key) || flat(body.location, at) > HIT + HALF_WIDTH || Math.abs(body.location.y - at.y) > 1.5) continue;
+          // A TNT cart blows up anyone near; a plain one on rails only hits who's on them (a lane laid without rails hits by distance).
+          if (!cart.tnt && onRails(dimension, at) && !onRails(dimension, body.location)) continue;
           if (cart.tnt) {
             try {
               dimension.spawnParticle("minecraft:huge_explosion_emitter", at);

@@ -568,6 +568,12 @@ export class MinigameRunner {
         scope.interval(() => {
           for (const who of everyone) if (who.player && this.outs.has(who.key)) keepInside(who.player, field);
         }, 5);
+        // No block drops anything in Block Party (the user, 2026-12-17: Minecart Dodge's dripleaves dropped again and again).
+        world.gameRules.doTileDrops = false;
+        // Nothing wears out in a minigame (the user, 2026-12-17): the script API has no unbreakable, so a damaged tool or armor piece is mended.
+        scope.interval(() => {
+          for (const who of everyone) if (who.player) mendAll(who.player);
+        }, 10);
         // What the map dropped as it was laid (a flower on stone) never gets picked up (the user, 2026-12-17): swept till a moment after Go.
         this.sweepDrops(field);
         // A dripleaf that breaks while it plays (a log moving beside it) comes back as it was.
@@ -1344,6 +1350,33 @@ function containerOf(player: Player | undefined) {
     return player?.isValid ? player.getComponent(EntityComponentTypes.Inventory)?.container : undefined;
   } catch {
     return undefined;
+  }
+}
+
+const ARMOR_SLOTS = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, EquipmentSlot.Feet, EquipmentSlot.Offhand];
+
+/** Every damaged item a player has back to new; an undamaged one is left alone (setting it again would stop a bow mid-draw). */
+function mendAll(player: Player): void {
+  const mended = (item: ItemStack | undefined): ItemStack | undefined => {
+    const durability = item?.getComponent("minecraft:durability");
+    if (!item || !durability || durability.damage === 0) return undefined;
+    durability.damage = 0;
+    return item;
+  };
+  try {
+    if (!player.isValid) return;
+    const container = containerOf(player);
+    for (let slot = 0; container && slot < container.size; slot++) {
+      const item = mended(container.getItem(slot));
+      if (item) container.setItem(slot, item);
+    }
+    const equipment = player.getComponent(EntityComponentTypes.Equippable);
+    for (const slot of ARMOR_SLOTS) {
+      const item = mended(equipment?.getEquipment(slot));
+      if (item) equipment?.setEquipment(slot, item);
+    }
+  } catch {
+    // gone
   }
 }
 

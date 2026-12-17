@@ -15,6 +15,15 @@
           "default": 0,
           "client_sync": true
         },
+        "blockparty:yaw": {
+          "type": "int",
+          "range": [
+            -180,
+            180
+          ],
+          "default": 0,
+          "client_sync": true
+        },
         "blockparty:pitch": {
           "type": "int",
           "range": [

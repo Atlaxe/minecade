@@ -112,6 +112,8 @@ export const TOWERS: MinigameDef = {
       const weapons = items.filter((id) => /_sword$|_axe$|trident|mace/.test(id));
       return weapons.length === 0 ? 2 : 4 + Math.max(0, ...weapons.map(tier));
     };
+    /** Once a bot's used what it held (placed or thrown), a moment later its hand shows its newest item, or nothing (the user, 2026-12-17). */
+    const holdNext = (who: Who, items: readonly string[]) => play.scope.timeout(() => botHold(play, who, items[items.length - 1]), 6);
     await everyTick(play, total, (t) => {
       tick = t;
       if (t % every === 0) {
@@ -151,6 +153,7 @@ export const TOWERS: MinigameDef = {
           botHold(play, who, items[thrown]);
           throwFrom(play, body, { x: foe.body.location.x, y: foe.body.location.y + 1, z: foe.body.location.z }, { type: THROWN[items[thrown]], error: 1 });
           items.splice(thrown, 1);
+          holdNext(who, items);
           continue;
         }
         // A bridge: a block ahead under its feet toward the nearest player, then a step onto it.
@@ -173,6 +176,7 @@ export const TOWERS: MinigameDef = {
             botLook(play, who, spot);
             botArm(play, who);
             setBlock(dimension, ahead, placed);
+            holdNext(who, items);
             try {
               dimension.playSound(sfx("use.stone"), spot, { volume: 0.7 });
             } catch {

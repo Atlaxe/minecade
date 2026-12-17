@@ -1,4 +1,4 @@
-// Quiz Floor (FFA; docs/plans/block-party-minigames.md): a question shows as a subtitle and its 4
+// Quiz Floor (FFA; docs/plans/block-party-minigames.md): a question shows above the hotbar and its 4
 // answers float as name tags in their pad's color 3 blocks over each of 4 colored pads (the user,
 // 2026-12-17: no dialogue box, no icons). Each pad's
 // color is its type in the editor (regions answers.red and so on), so the game's colors are the map's;
@@ -69,8 +69,8 @@ export const QUIZ: MinigameDef = {
       play.rounds(round, count);
       const answerTime = Math.max(SHORTEST, firstTime - (round - 1)) * 20;
       for (const who of play.inPlay()) who.player?.playSound(sfx("note.pling"), { volume: 0.7 });
-      // No dialogue box (the user, 2026-12-17): the question a subtitle, each answer in its pad's color 3 blocks over its middle, no icons.
-      play.title("", q.question, answerTime + 10);
+      // No dialogue box (the user, 2026-12-17): the question above each player's hotbar, each answer in its pad's color 3 blocks over its middle, no icons.
+      for (const who of everyone) play.hint(who, q.question, answerTime + 10);
       const labels = pads.map((pad, i) => spawnIn(play, LABEL, { ...middleOf(pad), y: pad.min.y + 1 + LABEL_HEIGHT }, undefined, `${PAD_COLORS[i]}${q.answers[i]}`));
       const botPlan = new Map(play.inPlay().filter((who) => !who.player).map((who) => [who.key, play.random() < botOdds(play, 0.6) ? q.right : Math.floor(play.random() * 4)]));
       const botSpot = new Map([...botPlan].map(([key, pad]) => [key, spotIn(pads[pad], play.random, 1)]));
