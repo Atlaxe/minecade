@@ -1,5 +1,12 @@
 {
-  "about": "Towers of Fortune (docs/plans/block-party-minigames.md): every few seconds each player gets ONE random item (amount 1) from every item the game knows, except any whose id contains one of these words. Add words to keep more out.",
+  "about": "Towers of Fortune (docs/plans/block-party-minigames.md): every few seconds each player gets ONE random item (amount 1): first a kind by its share below (out of their total), then any item of that kind the game knows, except any whose id contains one of these words. Add words to keep more out.",
+  "shares": {
+    "blocks": 50,
+    "weapons": 15,
+    "armor": 10,
+    "food": 10,
+    "other": 15
+  },
   "blacklist": [
     "command_block",
     "barrier",

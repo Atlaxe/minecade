@@ -13,7 +13,7 @@
 import { type Container, ItemStack, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/survival.json";
-import { blockAt, botStep, byWeight, everyTick, flat, Hearts, isPlayer, nearestOf, onPlan, placesByOut, sideMap } from "./common.ts";
+import { blockAt, botHold, botStep, byWeight, everyTick, flat, Hearts, isPlayer, nearestOf, onPlan, placesByOut, sideMap } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -32,13 +32,21 @@ const WALL_PARTICLE = "minecraft:basic_flame_particle";
 /** Every vanilla container a map builder places: chests, copper chests (any wear, waxed), barrels, shulker boxes. Not ender chests (shared). */
 const CONTAINER = /^minecraft:(?:chest|trapped_chest|barrel|(?:waxed_)?(?:(?:exposed|weathered|oxidized)_)?copper_chest|(?:\w+_)?shulker_box)$/;
 
-/** A bot's hit with what it took from chests, in half hearts. */
-function weaponHit(loot: readonly string[]): number {
-  if (loot.some((id) => id.includes("diamond_sword"))) return 7;
-  if (loot.some((id) => id.includes("iron_sword") || id.includes("iron_axe"))) return 6;
-  if (loot.some((id) => id.includes("stone_"))) return 5;
-  if (loot.some((id) => id.includes("wooden_sword"))) return 4;
-  return 2;
+/** A bot's best weapon from what it took from chests (what it holds), and its hit with it in half hearts: vanilla's (the user, 2026-12-17: bare hands hit as hard as a sword). */
+const WEAPONS: readonly [RegExp, number][] = [
+  [/netherite_sword$/, 8],
+  [/diamond_sword$|netherite_axe$/, 7],
+  [/iron_sword$|diamond_axe$/, 6],
+  [/stone_sword$|iron_axe$/, 5],
+  [/wooden_sword$|golden_sword$|stone_axe$/, 4],
+  [/wooden_axe$|golden_axe$/, 3],
+];
+function bestWeapon(loot: readonly string[]): { id?: string; hit: number } {
+  for (const [weapon, hit] of WEAPONS) {
+    const id = loot.find((one) => weapon.test(one));
+    if (id) return { id, hit };
+  }
+  return { hit: 1 };
 }
 
 export const SURVIVAL: MinigameDef = {
@@ -148,7 +156,9 @@ export const SURVIVAL: MinigameDef = {
         if (isPlayer(body)) continue;
         // A bot: chests first, then the fight (always back inside the border).
         const loot = botLoot.get(who.key) ?? [];
-        if (t >= grace && hearts.botSwing(who, foesOf(who), weaponHit(loot), (one) => out(one, "is out"))) continue;
+        const weapon = bestWeapon(loot);
+        botHold(play, who, weapon.id);
+        if (t >= grace && hearts.botSwing(who, foesOf(who), weapon.hit, (one) => out(one, "is out"))) continue;
         const chest = loot.length < perChest * 2 ? nearestChest(chests, body.location) : undefined;
         if (chest && t < grace + 200) {
           if (botStep(play, who, chest.at, 0.22, 1.3)) {

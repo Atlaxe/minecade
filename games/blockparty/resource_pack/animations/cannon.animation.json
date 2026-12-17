@@ -1,0 +1,17 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.blockparty.cannon.aim": {
+      "loop": true,
+      "bones": {
+        "barrel": {
+          "rotation": [
+            "q.property('blockparty:pitch')",
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

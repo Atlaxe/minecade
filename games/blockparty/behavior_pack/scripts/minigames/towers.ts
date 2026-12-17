@@ -10,7 +10,7 @@
 import { BlockTypes, EntityComponentTypes, GameMode, ItemStack, ItemTypes, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import file from "../../../minigames/towers.json";
-import { BOT_WALK, blockId, botArm, botCrouch, botHold, botLook, botStep, botWait, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock, throwFrom, walkThrough } from "./common.ts";
+import { BOT_WALK, blockId, botArm, botCrouch, botHold, botLook, botStep, botWait, byWeight, everyTick, fellOut, floorOf, Hearts, isPlayer, nearestOf, onPlan, placesByOut, setBlock, throwFrom, walkThrough } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -23,6 +23,26 @@ function itemPool(): string[] {
     .map((type) => type.id)
     .filter((id) => id.startsWith("minecraft:") && !id.includes(".") && !TOWER_BLACKLIST.some((word) => id.includes(word)));
   return pool;
+}
+/** Each kind of item's share of what's given (towers.json: blocks half the time, the user, 2026-12-17), and how an item's kind is told. */
+const SHARES: Readonly<Record<Kind, number>> = file.shares;
+type Kind = "blocks" | "weapons" | "armor" | "food" | "other";
+const WEAPON = /_sword$|_axe$|^minecraft:bow$|crossbow|trident|mace|arrow$|_spear$/;
+const ARMOR = /_helmet$|_chestplate$|_leggings$|_boots$|^minecraft:shield$|turtle_helmet|elytra/;
+const FOOD = /apple|bread|beef|porkchop|chicken|mutton|rabbit|cod$|salmon|potato|carrot|beetroot|melon_slice|cookie|pie$|stew|soup|berries|honey_bottle|dried_kelp|tropical_fish|chorus_fruit/;
+function kindOf(id: string): Kind {
+  if (WEAPON.test(id)) return "weapons";
+  if (ARMOR.test(id)) return "armor";
+  if (FOOD.test(id)) return "food";
+  return BlockTypes.get(id) !== undefined ? "blocks" : "other";
+}
+/** One item: a kind by its share, then any of that kind. */
+function pickItem(random: () => number): string | undefined {
+  const all = itemPool();
+  const kinds = (Object.keys(SHARES) as Kind[]).filter((kind) => all.some((id) => kindOf(id) === kind));
+  const kind = byWeight(kinds.map((name) => ({ name, weight: SHARES[name] })), random).name;
+  const of = all.filter((id) => kindOf(id) === kind);
+  return of[Math.floor(random() * of.length)];
 }
 /** Ticks between a bot's bridge blocks, and its throws (each a Medium bot's: botWait). */
 const BOT_BRIDGE = 16;
@@ -92,10 +112,9 @@ export const TOWERS: MinigameDef = {
       tick = t;
       if (t % every === 0) {
         for (const who of play.inPlay()) {
-          const choices = itemPool();
-          if (choices.length === 0) continue;
-          // One item at a time, truly random: a bot's the same as a player's.
-          const got = choices[Math.floor(play.random() * choices.length)];
+          // One item at a time, a block half the time: a bot's the same as a player's.
+          const got = pickItem(play.random);
+          if (!got) continue;
           if (!who.player) {
             botItems.get(who.key)?.push(got);
             botHold(play, who, got);

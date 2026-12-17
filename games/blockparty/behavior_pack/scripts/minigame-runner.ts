@@ -1090,6 +1090,19 @@ export class MinigameRunner {
       this.host.wronged?.(victim.key, attacker, WRONG.hit);
       this.push(victim, damagingEntity.location, this.hitMode === "real" ? 1 : this.pushStrength);
     });
+    // An arrow (or snowball) from a player knocks a bot back as it would a mob (the user, 2026-12-17: Kit Brawl).
+    scope.subscribe(world.afterEvents.projectileHitEntity, (event) => {
+      if (this.hitMode !== "push" && this.hitMode !== "real") return;
+      const hit = event.getEntityHit()?.entity;
+      const source = event.source;
+      if (!hit || !source || isPlayer(hit) || !isPlayer(source)) return;
+      const attacker = source.name.toLowerCase();
+      const victim = [...this.whoByKey.values()].find((who) => this.bodyOf(who)?.id === hit.id);
+      if (!victim || !this.playing.has(attacker) || this.outs.has(attacker) || this.outs.has(victim.key) || this.sideOf.get(attacker) === this.sideOf.get(victim.key)) return;
+      // Away the way it flew: from a little behind where it struck.
+      const { x, z } = event.hitVector;
+      this.push(victim, { x: event.location.x - x, y: event.location.y, z: event.location.z - z }, this.hitMode === "real" ? 1 : this.pushStrength);
+    });
     scope.subscribe(world.afterEvents.entityHurt, ({ hurtEntity, damageSource }) => {
       if (this.hitMode !== "push" || this.pushStrength <= 1 || damageSource.cause !== "entityAttack" || damageSource.damagingProjectile) return;
       const attacker = damageSource.damagingEntity;

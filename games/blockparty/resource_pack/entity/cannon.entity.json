@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "blockparty:cannon",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/blockparty/cannon"
+      },
+      "geometry": {
+        "default": "geometry.blockparty.cannon"
+      },
+      "render_controllers": [
+        "controller.render.blockparty.cannon"
+      ],
+      "animations": {
+        "aim": "animation.blockparty.cannon.aim"
+      },
+      "scripts": {
+        "animate": [
+          "aim"
+        ]
+      }
+    }
+  }
+}

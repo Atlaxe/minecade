@@ -599,6 +599,8 @@ export function flash(body: Entity | undefined): void {
   }
 }
 
+/** Ticks a player can't be hurt again by a bot after a bot's hit (vanilla's half second). */
+const HURT_COOLDOWN = 10;
 /** Ticks between a bot's hits. */
 const BOT_HIT_EVERY = 12;
 /** How close a bot gets to hit, level, and how far above or below it can reach (a foe in the air or on a ledge is out of reach). */
@@ -1211,6 +1213,8 @@ export class Hearts {
   private readonly bots = new Map<string, number>();
   private readonly max = new Map<string, number>();
   private readonly lastHit = new Map<string, number>();
+  /** When each player last took a bot's hit. */
+  private readonly lastHurt = new Map<string, number>();
 
   constructor(play: Play, down: (who: Who, cause: string) => void, botHearts = 20) {
     this.play = play;
@@ -1288,6 +1292,9 @@ export class Hearts {
   hurt(who: Who, amount: number, from?: Entity, cause = "entityAttack", down?: (who: Who, cause: string) => void): void {
     if (this.play.isOut(who)) return;
     if (who.player) {
+      // A hit from a bot keeps vanilla's cooldown after a hit: several bots at once land one hit each half second, not all of them (the user, 2026-12-17).
+      if (from && system.currentTick - (this.lastHurt.get(who.key) ?? -999) < HURT_COOLDOWN) return;
+      if (from) this.lastHurt.set(who.key, system.currentTick);
       try {
         // A bot isn't a vanilla attacker: if the entity-attack hit isn't taken, the same damage goes in plainly.
         if (!who.player.applyDamage(amount, from ? { cause: EntityDamageCause.entityAttack, damagingEntity: from } : { cause: EntityDamageCause.override }) && from) who.player.applyDamage(amount, { cause: EntityDamageCause.override });
