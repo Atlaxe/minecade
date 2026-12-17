@@ -1,11 +1,13 @@
-// Montecarlo (FFA, tiled; docs/plans/block-party-minigames.md): a run of hallways, each ending in a
+// Montecarlo (FFA; docs/plans/block-party-minigames.md): a run of hallways, each ending in a
 // wall of doors, all shut at the start: one (or two) lead on to the next hallway, the walls behind
 // the right ones (the Door passages marks) cleared when the game lays it so the way on is open. Through the last
 // hallway's right door is the Finish. There are no checkpoints: a player who gets through a door just
 // keeps walking, and only a wrong door sends them back to the very first hallway's start, every
 // door left as it was (a right door opened stays open). Fastest through wins; at time the rest place by
-// hallways passed, then by who got there first. Each player plays their own copy, each copy with its
-// own right doors at random; a hallway always keeps at least one wrong door and one right one.
+// hallways passed, then by who got there first. Each player runs their own corridor of the map (the
+// user, 2026-12-17: the map has one for each, so it's no longer tiled), with its own right doors at
+// random; a wall of doors always keeps at least one wrong door and one right one. A map with one
+// course of hallways one after another still plays as before, everyone on it.
 // The doors are real oak doors (the user, 2026-11-27), hung in every doorway that has none (the test
 // arena's, an arena map's open doorways): open one and a right door stays open, so you walk through
 // and on to the next hallway; a wrong one has a creeper or a skeleton behind it that "kills" you (the
@@ -18,7 +20,7 @@
 import { BlockPermutation, MolangVariableMap, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
 import { BOT_WALK, blockAt, botArm, botFace, botStep, everyTick, inside, moveTo, onPlan, placesBy, removeEntity, shuffled, spawnIn, tilesOf, yawToward } from "./common.ts";
-import { fill, middleOf, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
+import { fill, inOrder, middleOf, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 const DOOR = "minecraft:wooden_door";
@@ -124,6 +126,39 @@ function courseOf(field: Field, rightDoors: number, random: () => number): Cours
   return { hallways, starts, doors, right, finish, passages: field.regions(MARKUP.passages) };
 }
 
+/**
+ * A player's own corridor on a map built with one for each player (the user, 2026-12-17: no tiling):
+ * the Hallways box their spawn stands in, its doors in walls across it (doors at the same distance
+ * along it), passed nearest the start first. Each stretch between walls is a hallway of the course,
+ * the last leading to the Finish. Undefined when the spawn stands in no hallway, or it has no doors.
+ */
+function corridorOf(field: Field, spawn: Vector3, rightDoors: number, random: () => number): Course | undefined {
+  const corridor = field.regions(MARKUP.hallways).find((box) => inside(box, spawn, 0.5));
+  const finish = field.regions(MARKUP.finish)[0];
+  if (!corridor || !finish) return undefined;
+  const alongX = corridor.max.x - corridor.min.x > corridor.max.z - corridor.min.z;
+  const along = (v: Vector3) => (alongX ? v.x : v.z);
+  const start = field.points(MARKUP.hallwayStarts).find((spot) => inside(corridor, spot, 0.5)) ?? { ...spawn };
+  const doorBoxes = field.regions(MARKUP.doors).filter((box) => inside(corridor, middleOf(box), 0.5));
+  if (doorBoxes.length === 0) return undefined;
+  const dir = Math.sign(along(middleOf(doorBoxes[0])) - along(start)) || 1;
+  const rows = [...new Set(doorBoxes.map((box) => along(box.min)))].sort((a, b) => (a - b) * dir);
+  const edge = dir > 0 ? along(corridor.min) : along(corridor.max);
+  const far = dir > 0 ? along(corridor.max) : along(corridor.min);
+  const stretch = (from: number, to: number): WorldBox => {
+    const lo = Math.min(from, to);
+    const hi = Math.max(from, to);
+    return alongX ? { min: { ...corridor.min, x: lo }, max: { ...corridor.max, x: hi } } : { min: { ...corridor.min, z: lo }, max: { ...corridor.max, z: hi } };
+  };
+  // Each hallway runs from just past the wall before it to just short of its own wall; the last on to the corridor's end.
+  const hallways = [...rows.map((row, i) => stretch(i === 0 ? edge : rows[i - 1] + dir, row - dir)), stretch(rows[rows.length - 1] + dir, far)];
+  const starts: Spot[] = [start, ...hallways.slice(1).map((box) => ({ ...middleOf(box), y: start.y }))];
+  const doors = [...rows.map((row) => doorBoxes.filter((box) => along(box.min) === row).map((box) => doorOf(box, start))), []];
+  const right = new Set<Door>();
+  for (const group of doors) for (const door of shuffled(group, random).slice(0, Math.min(rightDoors, Math.max(1, group.length - 1)))) right.add(door);
+  return { hallways, starts, doors, right, finish, passages: field.regions(MARKUP.passages).filter((box) => inside(corridor, middleOf(box), 0.5)) };
+}
+
 /** Clears the wall behind each right door: the nearest Door passage not already taken, so the way on is open. */
 function openPassages(dimension: Dimension, course: Course): void {
   const free = [...course.passages];
@@ -167,7 +202,7 @@ export const MONTECARLO: MinigameDef = {
   },
   spawns(field, sides) {
     const tiles = tilesOf(field);
-    return sides.map((count, i) => (tiles[i] ?? tiles[0]).spawns.slice(0, count));
+    return tiles.length > 1 ? sides.map((count, i) => (tiles[i] ?? tiles[0]).spawns.slice(0, count)) : inOrder(field.spawns, sides);
   },
   async play(play: Play): Promise<Outcome> {
     const { field, dimension } = play;
@@ -176,7 +211,9 @@ export const MONTECARLO: MinigameDef = {
     const total = play.setting("playTime") * 20;
     const rightDoors = play.setting("rightDoors");
     const backAfter = play.setting("backAfter") * 2;
-    const courses = new Map(everyone.map((who, i) => [who.key, courseOf(tiles[i] ?? tiles[0], rightDoors, play.random)]));
+    // Each player's own corridor when the map has one for each (its spawn's), else the course of hallways one after another.
+    const spawnAt = inOrder(field.spawns, everyone.map(() => 1)).flat();
+    const courses = new Map(everyone.map((who, i) => [who.key, (tiles.length === 1 && spawnAt[i] ? corridorOf(field, spawnAt[i], rightDoors, play.random) : undefined) ?? courseOf(tiles[i] ?? tiles[0], rightDoors, play.random)]));
     // An arena map's open doorways get doors too.
     for (const course of courses.values()) {
       for (const door of course?.doors.flat() ?? []) {
@@ -191,8 +228,8 @@ export const MONTECARLO: MinigameDef = {
     const reachedAt = new Map(everyone.map((who) => [who.key, 0]));
     const finished: string[] = [];
     const showHall = (who: (typeof everyone)[number]) => {
-      const count = courses.get(who.key)?.hallways.length ?? 0;
-      play.score(who, finished.includes(who.key) ? "Through" : `Hallway ${(hall.get(who.key) ?? 0) + 1} of ${count}`);
+      const count = courses.get(who.key)?.doors.filter((group) => group.length > 0).length ?? 0;
+      play.score(who, finished.includes(who.key) ? "Through" : `Doors ${Math.min(count, (hall.get(who.key) ?? 0) + 1)} of ${count}`);
     };
     for (const who of everyone) showHall(who);
     /** A wrong door's way back: when it happens. */

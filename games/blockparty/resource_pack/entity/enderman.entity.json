@@ -19,13 +19,17 @@
       "animations": {
         "look_at_target": "animation.humanoid.look_at_target.default",
         "base_pose": "animation.enderman.base_pose",
-        "arms_legs": "animation.enderman.arms_legs"
+        "arms_legs": "animation.enderman.arms_legs",
+        "scary_face": "animation.enderman.scary_face"
       },
       "scripts": {
         "animate": [
           "look_at_target",
           "base_pose",
-          "arms_legs"
+          "arms_legs",
+          {
+            "scary_face": "q.property('blockparty:angry')"
+          }
         ]
       }
     }

@@ -43,7 +43,7 @@ import { EasingType, EntityComponentTypes, EquipmentSlot, GameMode, InputPermiss
 import { describeError, log, placeArena, turnedSize, turnsToFit, type ArenaMap, type Hit, type MapConfig, type QuarterTurns, type Scope } from "@minecade/minigame-core";
 import { mapSettingValue } from "@minecade/minigame-core/config";
 import { FADED_PROPERTY } from "./fade.ts";
-import { hitSound, holdItem, isPlayer, thinkTicks, type Who } from "./bots.ts";
+import { hitSound, holdItem, isPlayer, stripBot, thinkTicks, type Who } from "./bots.ts";
 import { WRONG } from "./feelings.ts";
 import { botsIdle } from "./bot-life.ts";
 import type { BotSkill } from "./bot-skill.ts";
@@ -52,7 +52,7 @@ import { podiumArrangement, podiumLayout, podiumOrder, podiumPlaces, podiumProbl
 import { forcedOutcome, pickName, spinStart, wheelOf, type Format } from "./minigame-rules.ts";
 import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-codes.ts";
 import { clearCamera as forgetCamera, eventCue, playCue, playMusic, playRaw, setFree } from "./sounds.ts";
-import { ARENAS, MARKUP, PODIUM_ID, TILED } from "./minigames/arenas.ts";
+import { ARENAS, FLY_IN, MARKUP, PODIUM_ID, TILED } from "./minigames/arenas.ts";
 import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
 
 /** Where arenas go: the middle of the floor (the map's arena slot's, or far east of the board), and the slot's size across (x by z) when there is one. */
@@ -157,6 +157,9 @@ const PODIUM_AREA = "minecade:blockparty_podium";
 /** Seconds the camera takes to rise from the board (or the arena) as a minigame comes (or goes), and to ease down into the arena (or the board). */
 const ZOOM_OUT = 3;
 const EASE_IN = 2.5;
+/** Seconds the controls screen camera takes from one of a map's cameras to the next, and holds on each. */
+const PAN_SECONDS = 4;
+const PAN_HOLD = 1;
 /** Ticks the camera rises before the stars start to fade in over it (the user's spec: a second). */
 const STARS_AFTER = 20;
 /** How far over and behind the rules camera the ease down into the arena starts, in blocks. */
@@ -373,6 +376,9 @@ export class MinigameRunner {
     /** The arena, once it's laid ahead of the move into it. */
     let ready: Field | undefined;
     let watchSpot = watchSpotOf(field);
+    /** The map's controls screen cameras, and whether the camera flies down into the arena to the first (its Game setting). */
+    let shots: Required<Spot>[] = [];
+    const flyIn = settingsOf(def.id, laid.config)(FLY_IN) !== 0;
     let boardTime: number | undefined;
     let outcome: Outcome = { places: [] };
     const watching = [...everyone, ...onlookers];
@@ -392,7 +398,10 @@ export class MinigameRunner {
         field = ready ?? (await this.layDown(def, laid, !loaded));
         // A minigame watched through its own camera starts on it (MinigameDef.startView).
         const view = def.startView?.(field);
+        // Else the map's controls screen cameras, the first in place of its Start view (the user, 2026-12-17).
+        shots = view ? [] : field.points(MARKUP.controlsCameras).flatMap((spot) => (spot.yaw !== undefined ? [{ x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, pitch: spot.pitch ?? 0 }] : []));
         if (view) field = { ...field, camera: view };
+        else if (shots[0]) field = { ...field, camera: shots[0] };
         watchSpot = watchSpotOf(field);
         const { min, size } = field;
         const middle = middleOf(field);
@@ -417,8 +426,8 @@ export class MinigameRunner {
           }),
         );
         for (const who of onlookers) if (who.player) this.put(who.player, watchSpot, watchSpot.yaw ?? yawToward(watchSpot, middle), GameMode.Spectator);
-        // Behind the stars, high over the rules camera; it eases down as they go.
-        this.rulesCamera(watching, field, "above");
+        // Behind the stars, high over the rules camera; it eases down as they go (or waits on it, on a map that doesn't fly in).
+        this.rulesCamera(watching, field, flyIn ? "above" : "at");
         await this.host.scope.wait(BOTS_AFTER);
         sides.forEach((side, s) =>
           side.forEach((who, m) => {
@@ -428,16 +437,19 @@ export class MinigameRunner {
           }),
         );
       }, () => {
-        this.rulesCamera(watching, field, "ease");
+        if (flyIn) this.rulesCamera(watching, field, "ease");
+        this.panShots(watching, shots, flyIn ? EASE_IN : 0);
         playCue(eventCue("minigame.zoom-in"));
         playMusic("music.minigame");
       });
       // The tutorial and its Ready strip through the ready vote (the countdown comes after).
       await this.readyVote(everyone, current, def, sides);
-      for (const who of [...everyone, ...onlookers]) clearCamera(who.player);
+      // A minigame watched through its own camera keeps it from the rules on: nobody sees their own eyes first (the user, 2026-12-17).
+      if (!def.startView) for (const who of [...everyone, ...onlookers]) clearCamera(who.player);
       for (const count of ["3", "2", "1"]) {
         if (current.forced) break;
-        this.host.headline(def.name, count, NOTICE.count + 5);
+        // The count in grey under the name (the user, 2026-12-17).
+        this.host.headline(def.name, `§7${count}`, NOTICE.count + 5);
         playCue(eventCue("minigame.countdown"));
         await this.host.scope.wait(20);
       }
@@ -724,17 +736,35 @@ export class MinigameRunner {
     const { min, size } = field;
     const manager = world.tickingAreaManager;
     if (manager.hasTickingArea(area)) manager.removeTickingArea(area);
-    // One block more each way: the barrier wall stands just outside the box.
-    await manager.createTickingArea(area, { dimension: this.host.dimension, from: { x: min.x - 1, y: min.y - 1, z: min.z - 1 }, to: { x: min.x + size[0], y: min.y + size[1], z: min.z + size[2] } });
+    // CLEAR_AROUND more each way: the barrier wall stands just outside the box, and the clearing goes round it.
+    await manager.createTickingArea(area, { dimension: this.host.dimension, from: { x: min.x - CLEAR_AROUND, y: min.y - 1, z: min.z - CLEAR_AROUND }, to: { x: min.x + size[0] + CLEAR_AROUND, y: min.y + size[1], z: min.z + size[2] + CLEAR_AROUND } });
   }
 
   /** Clears the arena's box and its barrier wall, and what is left lying or standing in it, so the next one is laid on nothing. */
   private clearArena(field: Field, area = ARENA_AREA): void {
     const { min, size } = field;
+    const { dimension } = this.host;
     try {
       const lo = { x: min.x - 1, y: min.y - 1, z: min.z - 1 };
       const hi = { x: min.x + size[0], y: min.y + size[1], z: min.z + size[2] };
-      fill(this.host.dimension, lo, hi, "minecraft:air");
+      fill(dimension, lo, hi, "minecraft:air");
+      // And CLEAR_AROUND blocks round it, from its top to the world's bottom: water or lava that got out kept draining there (the user, 2026-12-17).
+      const bottom = dimension.heightRange.min;
+      const ring = [
+        [min.x - CLEAR_AROUND, min.z - CLEAR_AROUND, min.x + size[0] - 1 + CLEAR_AROUND, min.z - 1],
+        [min.x - CLEAR_AROUND, min.z + size[2], min.x + size[0] - 1 + CLEAR_AROUND, min.z + size[2] - 1 + CLEAR_AROUND],
+        [min.x - CLEAR_AROUND, min.z, min.x - 1, min.z + size[2] - 1],
+        [min.x + size[0], min.z, min.x + size[0] - 1 + CLEAR_AROUND, min.z + size[2] - 1],
+        [min.x, min.z, min.x + size[0] - 1, min.z + size[2] - 1],
+      ];
+      ring.forEach(([x0, z0, x1, z1], i) => {
+        try {
+          // The last is under the box itself.
+          fill(dimension, { x: x0, y: bottom, z: z0 }, { x: x1, y: i === 4 ? lo.y : hi.y, z: z1 }, "minecraft:air");
+        } catch (error) {
+          log.warn(`blockparty: clearing round the minigame's arena failed: ${describeError(error)}`);
+        }
+      });
       for (const entity of this.host.dimension.getEntities({ location: lo, volume: { x: hi.x - lo.x + 1, y: hi.y - lo.y + 1, z: hi.z - lo.z + 1 } })) {
         if (entity.typeId !== "minecraft:player" && !entity.typeId.startsWith("blockparty:")) entity.remove();
       }
@@ -910,7 +940,24 @@ export class MinigameRunner {
    * announcement": the camera eases down into the arena to its rules camera); "rise": up from each
    * player's own view to "above", as the minigame ends (the way in backwards).
    */
-  private rulesCamera(who: readonly Who[], field: Field, step: "above" | "ease" | "rise"): void {
+  /**
+   * With more than one controls screen camera, the camera pans from each to the next while the
+   * controls show (PAN_SECONDS each), starting `after` seconds on (once the ease in is done). It
+   * stops when the controls go.
+   */
+  private panShots(who: readonly Who[], shots: readonly Required<Spot>[], after: number): void {
+    shots.slice(1).forEach((shot, i) =>
+      this.host.scope.timeout(
+        () => {
+          if (!this.waiting) return;
+          for (const one of who) setFree(one.player, { location: { x: shot.x, y: shot.y, z: shot.z }, rotation: { x: shot.pitch, y: shot.yaw }, easeOptions: { easeTime: PAN_SECONDS, easeType: EasingType.InOutSine } });
+        },
+        Math.round((after + 0.5 + i * (PAN_SECONDS + PAN_HOLD)) * 20),
+      ),
+    );
+  }
+
+  private rulesCamera(who: readonly Who[], field: Field, step: "above" | "at" | "ease" | "rise"): void {
     const { camera } = field;
     const { location, middle } = rulesCameraOf(field);
     // Back along the way it looks, and up.
@@ -920,6 +967,7 @@ export class MinigameRunner {
     for (const one of who) {
       try {
         if (step === "above") setFree(one.player, { location: above, facingLocation: middle });
+        else if (step === "at") setFree(one.player, camera ? { location, rotation: { x: camera.pitch, y: camera.yaw } } : { location, facingLocation: middle });
         else if (step === "rise") setFree(one.player, { location: above, facingLocation: middle, easeOptions: { easeTime: ZOOM_OUT, easeType: EasingType.InOutSine } });
         else if (camera) setFree(one.player, { location, rotation: { x: camera.pitch, y: camera.yaw }, easeOptions: { easeTime: EASE_IN, easeType: EasingType.InOutSine } });
         else setFree(one.player, { location, facingLocation: middle, easeOptions: { easeTime: EASE_IN, easeType: EasingType.InOutSine } });
@@ -1007,12 +1055,15 @@ export class MinigameRunner {
     const spot = { x: watchSpot.x, y: watchSpot.y, z: watchSpot.z };
     try {
       if (isPlayer(body)) {
+        // Nothing in hand or on: an invisible player still shows what they hold and wear (the user, 2026-12-17).
+        emptyAll(body);
         body.setGameMode(GameMode.Spectator);
         // Out of sight of those still playing (a spectator already has no collision).
         body.addEffect("invisibility", 20 * 60 * 30, { showParticles: false });
         body.teleport(spot, watchSpot.yaw !== undefined ? { rotation: { x: watchSpot.pitch ?? 0, y: watchSpot.yaw } } : undefined);
       } else {
         body.triggerEvent("blockparty:float");
+        stripBot(body);
         // Out of sight, as a spectator player is: faded out (bot.json's render controller) and no shadow.
         body.setProperty(FADED_PROPERTY, true);
         body.addEffect("invisibility", 20 * 60 * 30, { showParticles: false });
@@ -1081,6 +1132,9 @@ export class MinigameRunner {
     }
   }
 }
+
+/** Blocks round an arena's box cleared with it, from its top down to the world's bottom. */
+const CLEAR_AROUND = 5;
 
 /** Ticks between a minigame's end and the fade to its podium. */
 const OVER_HOLD = 40;

@@ -488,8 +488,9 @@ export class BlockPartySpike extends Minigame<Config> {
         else this.ownScores.set(key, text);
       },
       title: (text, subtitle, ticks, to) => {
-        if (text.trim() === "") return;
-        super.title(text, subtitle.trim() === "" ? undefined : subtitle, to, ticks);
+        if (text.trim() === "" && subtitle.trim() === "") return;
+        // A subtitle alone needs a title up to show under: a blank one.
+        super.title(text.trim() === "" ? " " : text, subtitle.trim() === "" ? undefined : subtitle, to, ticks);
       },
       zoomOut: (seconds) => this.boardCamera.zoomOut(seconds),
       boardAbove: () => {

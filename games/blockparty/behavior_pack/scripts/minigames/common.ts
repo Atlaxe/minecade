@@ -10,7 +10,8 @@
 // and botArm (a chest opened, a button pressed, a block placed or broken), botCrouch, botLook,
 // botHold and botShoot (a bow drawn, then let go) show the rest.
 import { BlockPermutation, BlockVolume, EntityComponentTypes, EntityDamageCause, EquipmentSlot, ItemLockMode, ItemStack, system, world, type Block, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, canJump, hitSound, setGroundTest, setPose, stepBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
+import { BOT_ENTITY, BOT_RUN, BOT_WALK, heldBy, holdItem, hop, isPlayer, lookAt, moveBot, poseOf, canJump, hitSound, setGroundTest, setPose, stepBot, stripBot, turnTo, stepToward, swingArm, wearArmor, type Who } from "../bots.ts";
+import { FADED_PROPERTY } from "../fade.ts";
 import { aim, odds, pace, slip, wait } from "../bot-skill.ts";
 import { WRONG } from "../feelings.ts";
 import { dyedLeather, dyeName, type LeatherPiece } from "@minecade/minigame-core/config";
@@ -49,6 +50,47 @@ export function onPlan(id: string): Pick<MinigameDef, "size" | "build" | "testFi
 /** A field's copies: its tiles, or itself alone. */
 export function tilesOf(field: Field): Field[] {
   return field.tiles && field.tiles.length > 0 ? field.tiles : [field];
+}
+
+/** How close two bodies may stand (blocks, level) before keepApart pushes them, and how hard. */
+const APART = 0.6;
+const APART_PUSH = 0.12;
+
+/**
+ * Players and bots still in bump into each other instead of standing in one spot (the user,
+ * 2026-12-17: Hole in the Wall): any two closer than a body's width are pushed apart a little, a
+ * player by knockback (keeping their fall), a bot nudged over. Call it every tick.
+ */
+export function keepApart(play: Play): void {
+  const bodies = play.inPlay().flatMap((who) => {
+    const body = play.bodyOf(who);
+    return body ? [body] : [];
+  });
+  for (let i = 0; i < bodies.length; i++) {
+    for (let j = i + 1; j < bodies.length; j++) {
+      try {
+        const a = bodies[i].location;
+        const b = bodies[j].location;
+        if (Math.abs(a.y - b.y) > 1.8) continue;
+        let dx = b.x - a.x;
+        let dz = b.z - a.z;
+        const gap = Math.hypot(dx, dz);
+        if (gap >= APART) continue;
+        if (gap < 0.01) [dx, dz] = [play.random() - 0.5, play.random() - 0.5];
+        const length = Math.hypot(dx, dz) || 1;
+        const push = APART_PUSH * (1 - gap / APART) + 0.03;
+        nudge(bodies[i], (-dx / length) * push, (-dz / length) * push);
+        nudge(bodies[j], (dx / length) * push, (dz / length) * push);
+      } catch {
+        // gone
+      }
+    }
+  }
+}
+
+function nudge(body: Entity, x: number, z: number): void {
+  if (isPlayer(body)) body.applyKnockback({ x: x * 2.5, z: z * 2.5 }, body.getVelocity().y);
+  else body.teleport({ x: body.location.x + x, y: body.location.y, z: body.location.z + z }, { keepVelocity: true });
 }
 
 /** Places best first from a score each (higher is better, or lower with `lower`); equal scores tie. */
@@ -132,6 +174,21 @@ export function botSlip(play: Play, chance: number): number {
 function botBody(play: Play, who: Who): Entity | undefined {
   const body = play.bodyOf(who);
   return body && !isPlayer(body) && body.isValid ? body : undefined;
+}
+
+/** Someone out of sight for the rest of the minigame: a player invisible (the runner's cleanup takes it off), a bot faded out too, with nothing held or worn showing. */
+export function hide(play: Play, who: Who): void {
+  const body = play.bodyOf(who);
+  if (!body) return;
+  try {
+    body.addEffect("invisibility", 20 * 60 * 30, { showParticles: false });
+    if (!isPlayer(body)) {
+      body.setProperty(FADED_PROPERTY, true);
+      stripBot(body);
+    }
+  } catch {
+    // gone
+  }
 }
 
 /** A bot swings its arm, as a player does to open a chest, press a button, place or break a block. */
@@ -230,8 +287,16 @@ const GRUDGE_BLOCKS = 6;
 export function nearestOf(play: Play, from: Vector3, others: readonly Who[], by?: Who): { who: Who; body: Entity; gap: number } | undefined {
   let best: { who: Who; body: Entity; gap: number } | undefined;
   let bestSeems = Infinity;
-  // A bot fights players, never another bot, while a player's still in.
-  if (by && !by.player && others.some((who) => who.player && !play.isOut(who))) others = others.filter((who) => who.player);
+  const picking = by && !by.player ? targetsOf(play) : undefined;
+  if (by && picking) {
+    // No more than the bots less one (at least one) after the same player (the user, 2026-12-17): the rest pick someone else.
+    const limit = Math.max(1, play.inPlay().filter((who) => !who.player).length - 1);
+    const after = (who: Who) => [...picking.values()].filter((one) => one.key === who.key && system.currentTick - one.at < TARGET_KEPT).length - (picking.get(by.key)?.key === who.key ? 1 : 0);
+    const open = others.filter((who) => !who.player || after(who) < limit);
+    // A bot fights players, never another bot, while a player it may go after is still in.
+    if (open.some((who) => who.player && !play.isOut(who))) others = open.filter((who) => who.player);
+    else if (open.some((who) => who.key !== by.key && !play.isOut(who))) others = open;
+  }
   for (const who of others) {
     if (play.isOut(who)) continue;
     const body = play.bodyOf(who);
@@ -243,7 +308,17 @@ export function nearestOf(play: Play, from: Vector3, others: readonly Who[], by?
       bestSeems = seems;
     }
   }
+  if (by && picking && best) picking.set(by.key, { key: best.who.key, at: system.currentTick });
   return best;
+}
+
+/** Ticks a bot's pick of a foe counts toward the limit on bots after one player. */
+const TARGET_KEPT = 20;
+const targets = new WeakMap<Play, Map<string, { key: string; at: number }>>();
+function targetsOf(play: Play): Map<string, { key: string; at: number }> {
+  let map = targets.get(play);
+  if (!map) targets.set(play, (map = new Map()));
+  return map;
 }
 
 /** A random spot standing on a box's floor (its lowest layer plus one), `inset` blocks in from its sides. */
@@ -284,8 +359,8 @@ function walkStraight(play: Play, who: Who, target: Vector3, speed: number, near
 
 /** A bot sprint jumps at this pace or faster (blocks a tick: about a sprint's), on a run longer than SPRINT_JUMP_FROM blocks, at these odds a tick. */
 const SPRINT_JUMP_PACE = 0.25;
-const SPRINT_JUMP_FROM = 5;
-const SPRINT_JUMP_ODDS = 0.08;
+const SPRINT_JUMP_FROM = 6;
+const SPRINT_JUMP_ODDS = 0.5;
 
 /** A bot stands still (keeping its fall), unless a push is carrying it. */
 export function botStop(play: Play, who: Who): void {
@@ -939,7 +1014,7 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
   // A route that's gone stale (it missed a jump, got stuck, was pushed) is dropped.
   if (route && (tick - route.stamp > STOP_TICKS || (standing(body) && Math.abs(route.stops[0].y - at.y) > 1.5))) route = undefined;
   if (!standing(body)) return walkStraight(play, who, route?.stops[0] ?? target, speed, near);
-  const pace = botPace(play, speed);
+  let pace = botPace(play, speed);
   if (!route?.stops.length) {
     routes.delete(body.id);
     const ux = (target.x - at.x) / gap;
@@ -947,9 +1022,11 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
     const front = groundLevel(play.dimension, at.x + ux * 0.55, at.z + uz * 0.55, at.y);
     const ahead = groundLevel(play.dimension, at.x + ux * (pace + 0.1), at.z + uz * (pace + 0.1), at.y);
     if (typeof front === "number" && (front === 1 || typeof ahead === "number")) {
+      // A long way over level ground, it sprint jumps as players do (the user, 2026-12-17): at a run, hopping whenever it lands.
+      const open = gap > SPRINT_JUMP_FROM && front === 0 && [1, 2, 3, 4].every((d) => groundLevel(play.dimension, at.x + ux * d, at.z + uz * d, at.y) === 0);
+      if (open && speed >= BOT_WALK) pace = Math.max(pace, botPace(play, BOT_RUN));
       stepBot(body, ux * Math.min(pace, gap), uz * Math.min(pace, gap), front === 1 ? 1 : 0);
-      // Sprinting a long way, it jumps now and then, as players do.
-      if (pace >= SPRINT_JUMP_PACE && gap > SPRINT_JUMP_FROM && play.random() < SPRINT_JUMP_ODDS) hop(body);
+      if (open && pace >= SPRINT_JUMP_PACE && play.random() < SPRINT_JUMP_ODDS) hop(body);
       return false;
     }
     // Water or lava ahead or about it: it wades on, as before routes (a route never goes through liquid).
@@ -980,6 +1057,88 @@ export function botChase(play: Play, who: Who, target: Vector3, speed = BOT_WALK
   if (!route.stops.length) routes.delete(body.id);
   else if (stop !== route.stops[0]) route.stamp = tick;
   return false;
+}
+
+/** Ticks between the points kept of each player's way, how far apart they are at least, and the most kept for each. */
+const TRAIL_EVERY = 3;
+const TRAIL_STEP = 0.8;
+const TRAIL_KEPT = 600;
+/** How near a trail a bot must stand to take it up, and ticks it may spend on one point before it gives the trail up. */
+const TRAIL_NEAR = 2;
+const TRAIL_STUCK = 60;
+const trailsSeen = new WeakMap<Play, { at: number; ways: Map<string, Vector3[]> }>();
+const following = new WeakMap<Play, Map<string, { way: Vector3[]; index: number; since: number }>>();
+
+/** Each player's way so far this game (where they stood, a point every TRAIL_STEP blocks), kept once a tick whoever asks. */
+function learnTrails(play: Play): Map<string, Vector3[]> {
+  let memory = trailsSeen.get(play);
+  if (!memory) trailsSeen.set(play, (memory = { at: -1, ways: new Map() }));
+  if (memory.at === system.currentTick) return memory.ways;
+  memory.at = system.currentTick;
+  if (system.currentTick % TRAIL_EVERY !== 0) return memory.ways;
+  for (const who of play.inPlay()) {
+    const player = who.player;
+    if (!player) continue;
+    try {
+      if (!player.isOnGround) continue;
+      let way = memory.ways.get(who.key);
+      if (!way) memory.ways.set(who.key, (way = []));
+      const here = { ...player.location };
+      const last = way[way.length - 1];
+      if (last && Math.hypot(here.x - last.x, here.y - last.y, here.z - last.z) < TRAIL_STEP) continue;
+      way.push(here);
+      if (way.length > TRAIL_KEPT) way.shift();
+    } catch {
+      // gone
+    }
+  }
+  return memory.ways;
+}
+
+/**
+ * A bot goes the way a player went (the user, 2026-12-17: Rising Lava's bots couldn't find the way
+ * up; "mimic what real players do"): from a player's trail near it, on along it to where it gets
+ * `better` (higher, by default) than where the bot stands, point to point by routes (botChase), with
+ * the jumps players made there. Call it every tick (it keeps each game's trails); false when no
+ * trail near it leads anywhere better, and the bot finds its own way.
+ */
+export function botFollowTrail(play: Play, who: Who, better: (at: Vector3, from: Vector3) => boolean = (at, from) => at.y > from.y + 1, speed = BOT_WALK): boolean {
+  const ways = learnTrails(play);
+  learnLeaps(play);
+  const body = play.bodyOf(who);
+  if (!body || isPlayer(body)) return false;
+  let mine = following.get(play);
+  if (!mine) following.set(play, (mine = new Map()));
+  const at = body.location;
+  let going = mine.get(who.key);
+  if (going && (going.index >= going.way.length || system.currentTick - going.since > TRAIL_STUCK)) going = undefined;
+  if (!going) {
+    let best: { way: Vector3[]; index: number; gain: number } | undefined;
+    for (const way of ways.values()) {
+      for (let i = 0; i < way.length; i++) {
+        const point = way[i];
+        if (flat(point, at) > TRAIL_NEAR || Math.abs(point.y - at.y) > 1) continue;
+        const ahead = way.slice(i + 1).findIndex((later) => better(later, at));
+        if (ahead < 0) continue;
+        // The shortest way on to somewhere better.
+        if (!best || ahead < best.gain) best = { way, index: i + 1, gain: ahead };
+      }
+    }
+    if (!best) {
+      mine.delete(who.key);
+      return false;
+    }
+    going = { way: best.way, index: best.index, since: system.currentTick };
+    mine.set(who.key, going);
+  }
+  const point = going.way[going.index];
+  if (flat(point, at) < 0.6 && Math.abs(point.y - at.y) < 0.8) {
+    going.index++;
+    going.since = system.currentTick;
+    if (going.index >= going.way.length) return false;
+  }
+  botChase(play, who, going.way[going.index], speed, 0.4);
+  return true;
 }
 
 /** Every block of these types in a box (the whole arena by default), found at once: the map's own blocks, not a marked region. */

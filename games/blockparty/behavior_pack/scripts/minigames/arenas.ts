@@ -17,8 +17,8 @@ export const SNOWBALL_LANES = { bigCube: "bigcube", blaze: "blaze", smallCube: "
 export const QUIZ_PADS = [
   { id: "red", name: "Red X", text: "§cRed X" },
   { id: "blue", name: "Blue +", text: "§9Blue +" },
-  { id: "yellow", name: "Yellow circle", text: "§eYellow ●" },
-  { id: "green", name: "Green square", text: "§aGreen ■" },
+  { id: "yellow", name: "Yellow circle", text: "§eYellow O" },
+  { id: "green", name: "Green square", text: "§aGreen []" },
 ] as const;
 
 /** The markup the minigames read, by name. */
@@ -74,9 +74,10 @@ export const MARKUP = {
   pen: "pen",
   /** Mining Race. */
   mines: "mines",
-  /** Hook the Mob. */
+  /** Hook the Mob: the pits, the pool, and the towers players stand on (each keeps to the one they start on). */
   pits: "pits",
   pool: "pool",
+  towers: "towers",
   /** Country-Side Cooking: the customer, the animals by kind and the mouse holes (its blocks, crops and water are found in the map, not marked). */
   villager: "villager",
   cows: "cows",
@@ -145,7 +146,12 @@ export const MARKUP = {
   squad: "squad",
   squadRoom: "squadRoom",
   bombSites: "bombSites",
+  /** Every minigame: what the controls screen shows, first to last (one: it fades in on it; more: the camera pans through them). */
+  controlsCameras: "controlsCameras",
 } as const;
+
+/** Every minigame's Game setting: whether the camera flies down into the arena for the controls screen (off for an enclosed map: it fades in on its camera). */
+export const FLY_IN = "flyIn";
 
 /**
  * A minigame map's own podium, the older way (the user, 2026-11-18), and a checkmark each map can
@@ -155,6 +161,8 @@ export const MARKUP = {
  */
 const OWN_PODIUM = { [MARKUP.podium]: { label: "Podium on this map (clear: the Podium structure)", count: 4, marker: "player" } } as const;
 const OWN_PODIUM_ADJUSTABLE = { [`points.${MARKUP.podium}`]: { off: true } };
+/** The controls screen's cameras (the user, 2026-12-17): at least one on every minigame map, each a post with its facing. */
+const CONTROLS_CAMERAS = { [MARKUP.controlsCameras]: { label: "Controls screen cameras (first to last)", count: 1 } };
 
 /** The podium map's arena id (blockparty-podium), and the boxes that mark each place's podium, 1st to 4th. */
 export const PODIUM_ID = "podium";
@@ -224,7 +232,14 @@ function entry(id: string, name: string, map: MapRequirementsConfig, options: { 
     maxPlayers: 4,
     ...(options.teams ? { teams: TWO_TEAMS } : {}),
     box: { footprint: ARENA_SLOT_FOOTPRINT },
-    map: { ...map, spectatorSpawn: true, points: { ...points, ...OWN_PODIUM }, adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE }, retired: [`points.${MARKUP.podiumCamera}`] },
+    map: {
+      ...map,
+      spectatorSpawn: true,
+      points: { ...points, ...OWN_PODIUM, ...CONTROLS_CAMERAS },
+      settings: { ...map.settings, [FLY_IN]: setting("Camera flies in (0: fades in, for enclosed maps)", 1, 0, 1) },
+      adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE, [`points.${MARKUP.controlsCameras}`]: { min: 1, max: 6 } },
+      retired: [`points.${MARKUP.podiumCamera}`, ...(map.retired ?? [])],
+    },
   };
 }
 
@@ -284,7 +299,7 @@ export const ARENAS: ArenaConfig[] = [
     spawns: FOUR,
     points: { [MARKUP.enderman]: post("Enderman") },
     settings: {
-      rounds: setting("Rounds", 5, 1, 10),
+      rounds: setting("Rounds", 5, 1, 5),
       snapMin: setting("Snaps after at least", 30, 10, 300, TENTHS),
       snapMax: setting("Snaps after at most", 120, 10, 300, TENTHS),
       cone: setting("Looking at it within", 15, 5, 45, "degrees"),
@@ -410,7 +425,7 @@ export const ARENAS: ArenaConfig[] = [
       adjustable: { [`regions.${MARKUP.layers}`]: { off: true } },
     },
   ),
-  // Tiled: one player's copy (test-arenas.ts lays one for each).
+  // One corridor for each player side by side, each its own Hallways box (the user, 2026-12-17: no longer tiled).
   entry("montecarlo", "Montecarlo", {
     spawns: { min: 1, ...inside },
     points: { [MARKUP.hallwayStarts]: player("Hallway starts", 4) },
@@ -458,6 +473,8 @@ export const ARENAS: ArenaConfig[] = [
       },
     },
     settings: { playTime: playTime(40, 20, 90, "Time"), targetSpeed: setting("Target speed", 4, 1, 15, SPEED) },
+    // Maps made when the lane count could be set still have it; the lanes' types say it now.
+    retired: [`regions.${MARKUP.targets}`],
   }),
   entry("chickens", "Chicken Chase", {
     spawns: FOUR,
@@ -477,7 +494,8 @@ export const ARENAS: ArenaConfig[] = [
   }),
   entry("hookmob", "Hook the Mob", {
     spawns: FOUR,
-    regions: { [MARKUP.pits]: region("Pits", 4), [MARKUP.pool]: region("Pool") },
+    regions: { [MARKUP.pits]: region("Pits", 4), [MARKUP.pool]: region("Pool"), [MARKUP.towers]: region("Towers (players can't leave theirs)", 4) },
+    adjustable: { [`regions.${MARKUP.towers}`]: { off: true, min: 1, max: 4 } },
     settings: {
       playTime: playTime(45, 20, 120, "Time"),
       mobs: setting("Mobs at once", 10, 4, 30),
@@ -530,6 +548,7 @@ export const ARENAS: ArenaConfig[] = [
     settings: {
       roundTime: setting("Time", 30, 10, 90, SECONDS),
       mostSheep: setting("Most sheep in the pen", 16, 4, 30),
+      fov: setting("Camera field of view", 70, 30, 110, "degrees"),
     },
   }),
 
@@ -622,6 +641,8 @@ export const ARENAS: ArenaConfig[] = [
     killY: true,
     regions: { [MARKUP.finish]: region("Finish (the igloo)") },
     settings: { playTime: playTime(90, 30, 180, "Time") },
+    // Maps made when checkpoints could be turned off still say so.
+    retired: [`regions.${MARKUP.checkpoints}`],
   }),
   // One maze for both teams: team 1's walker spawn, then its rider's, then team 2's walker and rider.
   entry("carryrace", "Carry Race", {
@@ -758,4 +779,4 @@ export const ARENAS: ArenaConfig[] = [
 ];
 
 /** The arenas played as a copy for each player ("player") or each side ("side"), side by side (docs/plans/block-party-minigames.md, piece 9). */
-export const TILED: Readonly<Record<string, "player" | "side">> = { montecarlo: "player", parkour: "side" };
+export const TILED: Readonly<Record<string, "player" | "side">> = { parkour: "side" };

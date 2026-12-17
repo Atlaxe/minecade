@@ -2,11 +2,12 @@
 // Rise box from its bottom, a layer at a time, faster as it goes. Players climb the map's platforms;
 // whoever it reaches (its top passes their feet) is out. Last one in wins; everyone still in when it
 // reaches the top ties first. Hits do no damage, so lava only looks the part. The time until it
-// reaches the top shows top left (nobody sees how many are left). Bots climb: the highest ground
-// within 10 blocks, looked for again every few seconds, walked to along a route up the slope.
+// reaches the top shows top left (nobody sees how many are left). Bots climb the way the players went
+// up (botFollowTrail: from a player's trail near them, along it, jumps and all); with no trail near,
+// the highest ground within 10 blocks, looked for again every few seconds, walked to along a route.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botStep, everyTick, highestGround, onPlan, placesByOut, setBlock } from "./common.ts";
+import { BOT_WALK, blockId, botFollowTrail, botStep, everyTick, highestGround, onPlan, placesByOut, setBlock } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -80,6 +81,8 @@ export const RISING_LAVA: MinigameDef = {
           continue;
         }
         if (who.player) continue;
+        // The way a player went up, when one went from near here (the user, 2026-12-17); else its own way.
+        if (botFollowTrail(play, who, (at, from) => at.y > from.y + 1 && at.y > level + 2)) continue;
         const target = targets.get(who.key);
         // Looked for again now and then (higher ground comes in reach as it climbs), and when the liquid reaches its goal.
         if (!target || tick >= target.until || target.at.y < level + 1.5) {

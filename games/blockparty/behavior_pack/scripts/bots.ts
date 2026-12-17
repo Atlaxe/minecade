@@ -36,7 +36,7 @@ export type BotPose = "stand" | "crouch" | "bow";
 export const POSE_CODES: Readonly<Record<BotPose, number>> = { stand: 0, crouch: 1, bow: 2 };
 
 /** Most degrees a walking bot turns in a tick, and a bot looking at something turns (yaw) and tilts its head (pitch): a bot never snaps round. */
-const TURN_STEP = 15;
+const TURN_STEP = 30;
 const LOOK_YAW_STEP = 10;
 const LOOK_PITCH_STEP = 8;
 /** How high a bot's eyes are over its feet (a player's). */
@@ -72,6 +72,9 @@ export const BOT_RUN = 0.28;
 
 /** Gravity on a bot, blocks a tick each tick. */
 const BOT_GRAVITY = 0.08;
+/** The air's drag on a fall each tick, and the fastest fall (a player's). */
+const BOT_DRAG = 0.98;
+const BOT_TERMINAL = 3.92;
 
 /** The upward speed that takes a bot up `climb` blocks with a little to spare (a hop up a step), at most a jump's. */
 export function hopUp(climb: number): number {
@@ -118,17 +121,26 @@ export function setGroundTest(test: (body: Entity) => boolean): void {
  */
 export function stepBot(body: Entity, x: number, z: number, climb = 0): void {
   try {
+    // getVelocity reads the last tick's move, before gravity: set back as it is, a bot rose or fell at
+    // one speed for good (jumps 3 blocks high, slow falls: the user, 2026-12-17). In the air it gets
+    // gravity and drag here, as a player's fall does.
     const fall = body.getVelocity().y;
-    let y = fall;
-    if (climb > 0 && fall <= 0.01 && sinceJump(body) >= HOP_EVERY && onGround(body)) {
+    const flying = flyers.has(body.id);
+    const ground = onGround(body);
+    let y = ground || flying ? fall : Math.max(-BOT_TERMINAL, (fall - BOT_GRAVITY) * BOT_DRAG);
+    if (climb > 0 && fall <= 0.01 && sinceJump(body) >= HOP_EVERY && ground) {
       y = hopUp(climb);
       jumped.set(body.id, system.currentTick);
-    } else if (y > 0 && sinceJump(body) > RISE_TICKS && !flyers.has(body.id)) y = 0;
+    } else if (y > 0 && sinceJump(body) > RISE_TICKS && !flying) y = 0;
     // Nothing under it: it falls, even when the engine still reads it on the ground (the block under it was broken).
-    if (y <= 0.01 && y > -BOT_GRAVITY && sinceJump(body) > RISE_TICKS && !flyers.has(body.id) && !onGround(body)) y = -BOT_GRAVITY;
+    if (y <= 0.01 && y > -BOT_GRAVITY && sinceJump(body) > RISE_TICKS && !flying && !ground) y = -BOT_GRAVITY;
     body.clearVelocity();
     body.applyImpulse({ x, y, z });
-    if (Math.hypot(x, z) > 0.01) turnToward(body, (Math.atan2(-x, z) * 180) / Math.PI);
+    if (Math.hypot(x, z) > 0.01) {
+      // Walking wins over a look it was turning to: a bot faces the way it goes (the user, 2026-12-17).
+      if (Math.hypot(x, z) > 0.05 && poseOf(body) !== "bow") looks.delete(body.id);
+      turnToward(body, (Math.atan2(-x, z) * 180) / Math.PI);
+    }
   } catch {
     // gone
   }
@@ -303,6 +315,18 @@ export function wearArmor(body: Entity, armor: { head?: string; chest?: string; 
       body.runCommand(`replaceitem entity @s slot.armor.${slot} 0 ${id}`);
     } catch {
       // gone, or not an item this server knows
+    }
+  }
+}
+
+/** A bot's hands and armor emptied: an invisible body still shows what it holds and wears. */
+export function stripBot(body: Entity): void {
+  holdItem(body, undefined);
+  for (const slot of ["head", "chest", "legs", "feet"]) {
+    try {
+      body.runCommand(`replaceitem entity @s slot.armor.${slot} 0 air`);
+    } catch {
+      // gone
     }
   }
 }

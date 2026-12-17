@@ -11,6 +11,8 @@ import { sfx } from "../sounds.ts";
 
 /** A bot's climb, blocks a tick (a player's is about 0.12; a Medium bot's: botPace). */
 const BOT_CLIMB = 0.11;
+/** How far round its spawn a bot looks for its ladder column (blocks). */
+const COLUMN_LOOK = 6;
 
 export const LADDER: MinigameDef = {
   id: "ladder",
@@ -47,16 +49,24 @@ export const LADDER: MinigameDef = {
     const bottom = field.spawns[0]?.y ?? field.min.y + 1;
     // Each bot's column: the ladder nearest its spawn, toward the wall.
     const columns = new Map<string, Vector3>();
+    // Any ladder block counts, the map's own (minecade:dark_oak_ladder) too: the nearest within a few blocks, up to 3 over the floor.
     everyone.forEach((who, i) => {
       const spawn = field.spawns[i];
       if (!spawn || who.player) return;
-      for (let dz = -4; dz <= 4; dz++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          const at = { x: spawn.x + dx, y: spawn.y, z: spawn.z + dz };
-          if (!columns.has(who.key) && blockId(dimension, at).includes("ladder")) columns.set(who.key, { x: Math.floor(at.x) + 0.5, y: spawn.y, z: Math.floor(at.z) + 0.5 });
+      let nearest: { at: Vector3; gap: number } | undefined;
+      for (let dy = 0; dy <= 3; dy++) {
+        for (let dz = -COLUMN_LOOK; dz <= COLUMN_LOOK; dz++) {
+          for (let dx = -COLUMN_LOOK; dx <= COLUMN_LOOK; dx++) {
+            const at = { x: Math.floor(spawn.x) + dx, y: Math.floor(spawn.y) + dy, z: Math.floor(spawn.z) + dz };
+            const gap = Math.hypot(dx, dz) + dy;
+            if ((!nearest || gap < nearest.gap) && blockId(dimension, at).includes("ladder")) nearest = { at: { x: at.x + 0.5, y: spawn.y, z: at.z + 0.5 }, gap };
+          }
         }
       }
+      if (nearest) columns.set(who.key, nearest.at);
     });
+    /** Whether a body is in a ladder: one round its feet or its head (a ladder's thin box stops a bot at its edge, a block over). */
+    const onLadder = (at: Vector3) => [0.1, 1.1].some((up) => [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].some(([ox, oz]) => blockId(dimension, { x: at.x + ox, y: at.y + up, z: at.z + oz }).includes("ladder")));
     play.hits("push", strength);
     await everyTick(play, total, (tick) => {
       for (const who of play.inPlay()) {
@@ -77,9 +87,12 @@ export const LADDER: MinigameDef = {
         const hit = botBrawl(play, who, play.inPlay(), strength, lastHit, undefined, 0);
         if (hit) continue;
         const column = columns.get(who.key);
-        const inLadder = blockId(dimension, body.location).includes("ladder") || blockId(dimension, { x: body.location.x, y: body.location.y + 1, z: body.location.z }).includes("ladder");
         if (body.location.y >= top.min.y) botStep(play, who, { x: goal.x, y: goal.y, z: goal.z }, BOT_WALK);
-        else if (inLadder) moveBot(body, 0, botPace(play, BOT_CLIMB), 0);
+        else if (onLadder(body.location)) {
+          // Up, leaning into its column so it stays on it.
+          const lean = column ? { x: Math.max(-0.05, Math.min(0.05, column.x - body.location.x)), z: Math.max(-0.05, Math.min(0.05, column.z - body.location.z)) } : { x: 0, z: 0 };
+          moveBot(body, lean.x, botPace(play, BOT_CLIMB), lean.z);
+        }
         else if (column) botStep(play, who, column, BOT_WALK, 0.2);
       }
       if (tick % 5 === 0) play.clock(total - tick);

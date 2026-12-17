@@ -9,7 +9,7 @@
 // to the nearest free floor hole's line after a moment.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botStep, botWait, everyTick, fellOut, onPlan, placesByOut, setBlock, shuffled } from "./common.ts";
+import { BOT_WALK, keepApart, botStep, botWait, everyTick, fellOut, onPlan, placesByOut, setBlock, shuffled } from "./common.ts";
 import { inOrder, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -112,6 +112,8 @@ export const HOLE_IN_WALL: MinigameDef = {
       const steps = Math.abs(to - from);
       await everyTick(play, SHOWN + Math.ceil(steps / perTick) + 2, (tick) => {
         tickAll++;
+        // Nobody stands inside anyone else (the user, 2026-12-17): they push each other.
+        keepApart(play);
         for (const who of play.inPlay()) {
           const body = play.bodyOf(who);
           if (!body) continue;

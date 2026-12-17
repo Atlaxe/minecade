@@ -278,7 +278,7 @@
                   8,
                   8
                 ],
-                "layer": 36
+                "layer": 32
               }
             }
           ],
@@ -342,7 +342,7 @@
             -10
           ],
           "visible": "(not (($atext - '§k§z') = $atext))",
-          "layer": 27
+          "layer": 25
         }
       }
     ]
@@ -3387,349 +3387,320 @@
     "type": "panel",
     "size": [
       "100%",
-      13
+      11
     ],
     "controls": [
       {
         "b_a1b00041": {
-          "type": "panel",
+          "type": "stack_panel",
+          "orientation": "horizontal",
           "size": [
-            "100%cm",
-            13
+            "100%c",
+            11
           ],
-          "anchor_from": "right_middle",
-          "anchor_to": "right_middle",
           "controls": [
             {
-              "b_a1b00041_bg": {
-                "type": "image",
+              "b_a1b00042_slot": {
+                "type": "panel",
                 "size": [
-                  "100%sm + 8px",
+                  "100%cm",
                   "100%"
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "layer": 1,
-                "texture": "textures/ui/White",
-                "color": "$v_tab",
-                "alpha": 0.9
-              }
-            },
-            {
-              "b_a1b00041_in": {
-                "type": "stack_panel",
-                "orientation": "horizontal",
-                "size": [
-                  "100%c",
-                  "100% - 0px"
                 ],
                 "controls": [
                   {
-                    "b_a1b00042_slot": {
-                      "type": "panel",
+                    "b_a1b00042": {
+                      "type": "label",
+                      "text": "Press",
                       "size": [
-                        "100%cm",
-                        "100%"
+                        "default",
+                        "default"
                       ],
-                      "controls": [
-                        {
-                          "b_a1b00042": {
-                            "type": "label",
-                            "text": "Press",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_text",
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
+                      "color": "$v_muted",
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
                       "layer": 1
                     }
-                  },
+                  }
+                ],
+                "layer": 1
+              }
+            },
+            {
+              "b_a1b00041_gap1": {
+                "type": "panel",
+                "size": [
+                  3,
+                  0
+                ],
+                "layer": 3
+              }
+            },
+            {
+              "b_a1b30000_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
                   {
-                    "b_a1b00041_gap1": {
-                      "type": "panel",
+                    "b_a1b30000": {
+                      "type": "stack_panel",
+                      "orientation": "horizontal",
                       "size": [
-                        3,
-                        0
-                      ],
-                      "layer": 3
-                    }
-                  },
-                  {
-                    "b_a1b30000_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
+                        "100%c",
+                        11
                       ],
                       "controls": [
                         {
-                          "b_a1b30000": {
-                            "type": "stack_panel",
-                            "orientation": "horizontal",
+                          "b_a1b00045": {
+                            "type": "panel",
                             "size": [
-                              "100%c",
+                              "100%cm",
+                              10
+                            ],
+                            "visible": false,
+                            "bindings": [
+                              {
+                                "binding_name": "#is_using_gamepad"
+                              },
+                              {
+                                "binding_name": "#hud_visible_centered_touch"
+                              },
+                              {
+                                "binding_type": "view",
+                                "source_property_name": "((not #is_using_gamepad) and (not #hud_visible_centered_touch))",
+                                "target_property_name": "#visible"
+                              }
+                            ],
+                            "controls": [
+                              {
+                                "b_a1b00045_bg": {
+                                  "type": "image",
+                                  "size": [
+                                    "100%sm + 6px",
+                                    "100%"
+                                  ],
+                                  "anchor_from": "top_left",
+                                  "anchor_to": "top_left",
+                                  "layer": 1,
+                                  "texture": "textures/ui/keyboard_tooltip_background",
+                                  "alpha": 1,
+                                  "keep_ratio": false
+                                }
+                              },
+                              {
+                                "b_a1b00045_in": {
+                                  "type": "panel",
+                                  "size": [
+                                    "100%cm",
+                                    "100% - 0px"
+                                  ],
+                                  "controls": [
+                                    {
+                                      "b_a1b00048": {
+                                        "type": "label",
+                                        "text": "Space",
+                                        "size": [
+                                          "default",
+                                          "default"
+                                        ],
+                                        "color": [
+                                          1,
+                                          1,
+                                          1
+                                        ],
+                                        "localize": false,
+                                        "anchor_from": "left_middle",
+                                        "anchor_to": "left_middle",
+                                        "layer": 1
+                                      }
+                                    }
+                                  ],
+                                  "anchor_from": "top_left",
+                                  "anchor_to": "top_left",
+                                  "offset": [
+                                    3,
+                                    0
+                                  ],
+                                  "layer": 12
+                                }
+                              }
+                            ],
+                            "layer": 1
+                          }
+                        },
+                        {
+                          "b_a1b30001": {
+                            "type": "panel",
+                            "size": [
+                              "100%cm",
                               11
                             ],
                             "controls": [
                               {
-                                "b_a1b00045": {
-                                  "type": "panel",
+                                "b_a1b00043": {
+                                  "type": "label",
+                                  "text": ":_input_key.jump:",
                                   "size": [
-                                    "100%cm",
-                                    11
+                                    "default",
+                                    "default"
                                   ],
-                                  "visible": false,
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#is_using_gamepad"
-                                    },
-                                    {
-                                      "binding_name": "#hud_visible_centered_touch"
-                                    },
-                                    {
-                                      "binding_type": "view",
-                                      "source_property_name": "((not #is_using_gamepad) and (not #hud_visible_centered_touch))",
-                                      "target_property_name": "#visible"
-                                    }
-                                  ],
-                                  "controls": [
-                                    {
-                                      "b_a1b00045_bg": {
-                                        "type": "image",
-                                        "size": [
-                                          "100%sm + 6px",
-                                          "100%"
-                                        ],
-                                        "anchor_from": "top_left",
-                                        "anchor_to": "top_left",
-                                        "layer": 1,
-                                        "texture": "textures/ui/keyboard_tooltip_background",
-                                        "alpha": 1,
-                                        "keep_ratio": false
-                                      }
-                                    },
-                                    {
-                                      "b_a1b00045_in": {
-                                        "type": "panel",
-                                        "size": [
-                                          "100%cm",
-                                          "100% - 0px"
-                                        ],
-                                        "controls": [
-                                          {
-                                            "b_a1b00048": {
-                                              "type": "label",
-                                              "text": "Space",
-                                              "size": [
-                                                "default",
-                                                "default"
-                                              ],
-                                              "color": "$v_key",
-                                              "localize": false,
-                                              "anchor_from": "left_middle",
-                                              "anchor_to": "left_middle",
-                                              "layer": 1
-                                            }
-                                          }
-                                        ],
-                                        "anchor_from": "top_left",
-                                        "anchor_to": "top_left",
-                                        "offset": [
-                                          3,
-                                          0
-                                        ],
-                                        "layer": 12
-                                      }
-                                    }
-                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
                                   "layer": 1
                                 }
-                              },
-                              {
-                                "b_a1b30001": {
-                                  "type": "panel",
-                                  "size": [
-                                    "100%cm",
-                                    11
-                                  ],
-                                  "controls": [
-                                    {
-                                      "b_a1b00043": {
-                                        "type": "label",
-                                        "text": ":_input_key.jump:",
-                                        "size": [
-                                          "default",
-                                          "default"
-                                        ],
-                                        "color": "$v_text",
-                                        "localize": false,
-                                        "anchor_from": "left_middle",
-                                        "anchor_to": "left_middle",
-                                        "layer": 1
-                                      }
-                                    }
-                                  ],
-                                  "visible": false,
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#is_using_gamepad",
-                                      "binding_name_override": "#visible"
-                                    }
-                                  ],
-                                  "layer": 3
-                                }
-                              },
-                              {
-                                "b_a1b00044": {
-                                  "type": "panel",
-                                  "size": [
-                                    "100%cm",
-                                    11
-                                  ],
-                                  "controls": [
-                                    {
-                                      "b_a1b00044ea": {
-                                        "type": "label",
-                                        "text": ":_input_key.jump:",
-                                        "size": [
-                                          "default",
-                                          "default"
-                                        ],
-                                        "color": "$v_text",
-                                        "localize": false,
-                                        "anchor_from": "left_middle",
-                                        "anchor_to": "left_middle",
-                                        "layer": 1
-                                      }
-                                    }
-                                  ],
-                                  "visible": false,
-                                  "bindings": [
-                                    {
-                                      "binding_name": "#hud_visible_centered_touch",
-                                      "binding_name_override": "#visible"
-                                    }
-                                  ],
-                                  "layer": 5
-                                }
                               }
                             ],
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
-                      "layer": 4
-                    }
-                  },
-                  {
-                    "b_a1b00041_gap2": {
-                      "type": "panel",
-                      "size": [
-                        3,
-                        0
-                      ],
-                      "layer": 12
-                    }
-                  },
-                  {
-                    "b_a1b00046_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
-                      ],
-                      "controls": [
-                        {
-                          "b_a1b00046": {
-                            "type": "label",
-                            "text": "when ready",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_text",
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
-                      "layer": 13
-                    }
-                  },
-                  {
-                    "b_a1b00041_gap3": {
-                      "type": "panel",
-                      "size": [
-                        3,
-                        0
-                      ],
-                      "layer": 15
-                    }
-                  },
-                  {
-                    "b_a1b00047_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
-                      ],
-                      "controls": [
-                        {
-                          "b_a1b00047": {
-                            "type": "label",
-                            "text": "#jui_text",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_muted",
+                            "visible": false,
                             "bindings": [
                               {
-                                "binding_name": "#player_name_sidebar",
-                                "binding_type": "collection",
-                                "binding_collection_name": "scoreboard_players"
-                              },
-                              {
-                                "binding_type": "view",
-                                "source_property_name": "((('§r' + #player_name_sidebar) - ('%.6s' * #player_name_sidebar)))",
-                                "target_property_name": "#jui_text"
+                                "binding_name": "#is_using_gamepad",
+                                "binding_name_override": "#visible"
                               }
                             ],
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
+                            "layer": 3
+                          }
+                        },
+                        {
+                          "b_a1b00044": {
+                            "type": "panel",
+                            "size": [
+                              "100%cm",
+                              11
+                            ],
+                            "controls": [
+                              {
+                                "b_a1b00044ea": {
+                                  "type": "label",
+                                  "text": ":_input_key.jump:",
+                                  "size": [
+                                    "default",
+                                    "default"
+                                  ],
+                                  "color": "$v_text",
+                                  "localize": false,
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "layer": 1
+                                }
+                              }
+                            ],
+                            "visible": false,
+                            "bindings": [
+                              {
+                                "binding_name": "#hud_visible_centered_touch",
+                                "binding_name_override": "#visible"
+                              }
+                            ],
+                            "layer": 5
                           }
                         }
                       ],
-                      "layer": 16
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
                     }
                   }
                 ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "offset": [
-                  4,
+                "layer": 4
+              }
+            },
+            {
+              "b_a1b00041_gap2": {
+                "type": "panel",
+                "size": [
+                  3,
                   0
                 ],
-                "layer": 2
+                "layer": 12
+              }
+            },
+            {
+              "b_a1b00046_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
+                  {
+                    "b_a1b00046": {
+                      "type": "label",
+                      "text": "when ready",
+                      "size": [
+                        "default",
+                        "default"
+                      ],
+                      "color": "$v_muted",
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
+                    }
+                  }
+                ],
+                "layer": 13
+              }
+            },
+            {
+              "b_a1b00041_gap3": {
+                "type": "panel",
+                "size": [
+                  3,
+                  0
+                ],
+                "layer": 15
+              }
+            },
+            {
+              "b_a1b00047_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
+                  {
+                    "b_a1b00047": {
+                      "type": "label",
+                      "text": "#jui_text",
+                      "size": [
+                        "default",
+                        "default"
+                      ],
+                      "color": "$v_muted",
+                      "bindings": [
+                        {
+                          "binding_name": "#player_name_sidebar",
+                          "binding_type": "collection",
+                          "binding_collection_name": "scoreboard_players"
+                        },
+                        {
+                          "binding_type": "view",
+                          "source_property_name": "((('§r' + #player_name_sidebar) - ('%.6s' * #player_name_sidebar)))",
+                          "target_property_name": "#jui_text"
+                        }
+                      ],
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
+                    }
+                  }
+                ],
+                "layer": 16
               }
             }
           ],
+          "anchor_from": "right_middle",
+          "anchor_to": "right_middle",
           "layer": 1
         }
       }
@@ -3752,132 +3723,99 @@
     "type": "panel",
     "size": [
       "100%",
-      13
+      11
     ],
     "controls": [
       {
         "b_a1b00051": {
-          "type": "panel",
+          "type": "stack_panel",
+          "orientation": "horizontal",
           "size": [
-            "100%cm",
-            13
+            "100%c",
+            11
           ],
-          "anchor_from": "right_middle",
-          "anchor_to": "right_middle",
           "controls": [
             {
-              "b_a1b00051_bg": {
-                "type": "image",
+              "b_a1b00052_slot": {
+                "type": "panel",
                 "size": [
-                  "100%sm + 8px",
+                  "100%cm",
                   "100%"
-                ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "layer": 1,
-                "texture": "textures/ui/White",
-                "color": "$v_tab",
-                "alpha": 0.9
-              }
-            },
-            {
-              "b_a1b00051_in": {
-                "type": "stack_panel",
-                "orientation": "horizontal",
-                "size": [
-                  "100%c",
-                  "100% - 0px"
                 ],
                 "controls": [
                   {
-                    "b_a1b00052_slot": {
-                      "type": "panel",
+                    "b_a1b00052": {
+                      "type": "label",
+                      "text": "Ready! Waiting for the others",
                       "size": [
-                        "100%cm",
-                        "100%"
+                        "default",
+                        "default"
                       ],
-                      "controls": [
-                        {
-                          "b_a1b00052": {
-                            "type": "label",
-                            "text": "Ready! Waiting for the others",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_text",
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
+                      "color": "$v_muted",
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
                       "layer": 1
-                    }
-                  },
-                  {
-                    "b_a1b00051_gap1": {
-                      "type": "panel",
-                      "size": [
-                        3,
-                        0
-                      ],
-                      "layer": 3
-                    }
-                  },
-                  {
-                    "b_a1b00053_slot": {
-                      "type": "panel",
-                      "size": [
-                        "100%cm",
-                        "100%"
-                      ],
-                      "controls": [
-                        {
-                          "b_a1b00053": {
-                            "type": "label",
-                            "text": "#jui_text",
-                            "size": [
-                              "default",
-                              "default"
-                            ],
-                            "color": "$v_muted",
-                            "bindings": [
-                              {
-                                "binding_name": "#player_name_sidebar",
-                                "binding_type": "collection",
-                                "binding_collection_name": "scoreboard_players"
-                              },
-                              {
-                                "binding_type": "view",
-                                "source_property_name": "((('§r' + #player_name_sidebar) - ('%.6s' * #player_name_sidebar)))",
-                                "target_property_name": "#jui_text"
-                              }
-                            ],
-                            "shadow": true,
-                            "localize": false,
-                            "anchor_from": "left_middle",
-                            "anchor_to": "left_middle",
-                            "layer": 1
-                          }
-                        }
-                      ],
-                      "layer": 4
                     }
                   }
                 ],
-                "anchor_from": "top_left",
-                "anchor_to": "top_left",
-                "offset": [
-                  4,
+                "layer": 1
+              }
+            },
+            {
+              "b_a1b00051_gap1": {
+                "type": "panel",
+                "size": [
+                  3,
                   0
                 ],
-                "layer": 2
+                "layer": 3
+              }
+            },
+            {
+              "b_a1b00053_slot": {
+                "type": "panel",
+                "size": [
+                  "100%cm",
+                  "100%"
+                ],
+                "controls": [
+                  {
+                    "b_a1b00053": {
+                      "type": "label",
+                      "text": "#jui_text",
+                      "size": [
+                        "default",
+                        "default"
+                      ],
+                      "color": "$v_muted",
+                      "bindings": [
+                        {
+                          "binding_name": "#player_name_sidebar",
+                          "binding_type": "collection",
+                          "binding_collection_name": "scoreboard_players"
+                        },
+                        {
+                          "binding_type": "view",
+                          "source_property_name": "((('§r' + #player_name_sidebar) - ('%.6s' * #player_name_sidebar)))",
+                          "target_property_name": "#jui_text"
+                        }
+                      ],
+                      "shadow": true,
+                      "localize": false,
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "layer": 1
+                    }
+                  }
+                ],
+                "layer": 4
               }
             }
           ],
+          "anchor_from": "right_middle",
+          "anchor_to": "right_middle",
           "layer": 1
         }
       }

@@ -13,7 +13,7 @@
 // camera without one), and the camera takes the Pen camera marker's own facing.
 import { ButtonState, EntityComponentTypes, InputButton, world, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { botAim, botCrouch, botJump, botLook, botWait, everyTick, onPlan, pick, placesBy, spawnIn, spotIn, yawToward } from "./common.ts";
+import { botAim, botCrouch, botJump, botLook, botWait, everyTick, hide, onPlan, pick, placesBy, spawnIn, spotIn, yawToward } from "./common.ts";
 import { markerView, over, type Field, type MinigameDef, type Outcome, type Play, type Spot } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
 
@@ -101,14 +101,27 @@ export const COUNT_MOBS: MinigameDef = {
     const most = Math.max(1, play.setting("mostSheep"));
     const penMiddle = { x: (pen.min.x + pen.max.x + 1) / 2, y: pen.min.y + 1, z: (pen.min.z + pen.max.z + 1) / 2 };
     // Everyone held, looking through the pen camera the way its marker faces (at the pen when it has no facing).
+    // Nobody in sight while they count (the user, 2026-12-17), and the camera's field of view the map's (its Game setting).
+    const fov = play.setting("fov");
     for (const who of everyone) {
       play.freeze(who, time + SHOW + 100);
+      hide(play, who);
       try {
         if (view) setFree(who.player, { location: { x: view.x, y: view.y, z: view.z }, rotation: { x: view.pitch, y: view.yaw } });
+        if (fov > 0) who.player?.camera.setFov({ fov });
       } catch {
         // gone
       }
     }
+    play.scope.add(() => {
+      for (const who of everyone) {
+        try {
+          if (fov > 0) who.player?.camera.clear();
+        } catch {
+          // gone
+        }
+      }
+    });
     const named = play.random() < 0.3 ? -1 : Math.floor(play.random() * GRAYS.length);
     const label = named < 0 ? "all the sheep" : `the ${GRAYS[named].name} sheep`;
     const counts = new Map(everyone.map((who) => [who.key, 0]));

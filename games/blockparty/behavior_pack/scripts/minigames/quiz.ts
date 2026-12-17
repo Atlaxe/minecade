@@ -1,6 +1,7 @@
-// Quiz Floor (FFA; docs/plans/block-party-minigames.md): a question shows in the chat (the user,
-// 2026-12-16: not the dialogue box) with 4 answers, each on one of 4 colored pads (red X, blue +,
-// yellow circle, green square: the icons are for players who can't tell the colors apart). Each pad's
+// Quiz Floor (FFA; docs/plans/block-party-minigames.md): a question shows in the dialogue box (the
+// user, 2026-12-17: back from the chat) with its 4 answers under it, each on one of 4 colored pads
+// (red X, blue +, yellow O, green []: plain letters, so the font is Minecraft's own; the marks are for
+// players who can't tell the colors apart). Each pad's
 // color is its type in the editor (regions answers.red and so on), so the game's colors are the map's;
 // an older map's four untyped pads go in that order. At most 5 questions. There is no lock in: when the
 // time (8 seconds, a second shorter every question) is up, the pad under a player is their answer.
@@ -38,7 +39,7 @@ export const QUIZ: MinigameDef = {
   rules: "Stand on the pad of the right answer when time is up. A wrong answer is out.",
   tutorial: [
     {
-      objective: "A question comes with 4 answers, one over each pad (red X, blue +, yellow circle, green square). When time is up, the pad you stand on is your answer. Wrong is out.",
+      objective: "A question comes with 4 answers, one over each pad (red X, blue +, yellow O, green []). When time is up, the pad you stand on is your answer. Wrong is out.",
       controls: [{ input: "move", what: "Stand on your answer" }],
     },
   ],
@@ -66,7 +67,8 @@ export const QUIZ: MinigameDef = {
       round++;
       const answerTime = Math.max(SHORTEST, firstTime - (round - 1)) * 20;
       for (const who of play.inPlay()) who.player?.playSound(sfx("note.pling"), { volume: 0.7 });
-      play.say(`${q.question}\n${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("\n")}`);
+      // In the dialogue box again (the user, 2026-12-17): the question, then the four answers under it.
+      play.notice(`${q.question}\n${q.answers.map((answer, i) => `${PADS[i]}§r ${answer}`).join("\n")}`, answerTime + 10);
       const botPlan = new Map(play.inPlay().filter((who) => !who.player).map((who) => [who.key, play.random() < botOdds(play, 0.6) ? q.right : Math.floor(play.random() * 4)]));
       const botSpot = new Map([...botPlan].map(([key, pad]) => [key, spotIn(pads[pad], play.random, 1)]));
       const start = botWait(play, 40 + Math.floor(play.random() * 40));
@@ -89,7 +91,6 @@ export const QUIZ: MinigameDef = {
           who.player?.playSound(sfx("note.bass"), { volume: 1 });
           outAt.set(who.key, round);
           play.out(who);
-          play.say(`${who.name} answered wrong.`);
         }
       }
       // The right pad lights up.
@@ -97,7 +98,7 @@ export const QUIZ: MinigameDef = {
       const floor = blocksOf({ min: lit.min, max: { ...lit.max, y: lit.min.y } });
       const before = floor.map((at) => blockId(dimension, at));
       for (const at of floor) setBlock(dimension, at, "minecraft:sea_lantern");
-      play.say(`Answer: ${PADS[q.right]}§r ${q.answers[q.right]}`);
+      play.notice(`Answer: ${PADS[q.right]}§r ${q.answers[q.right]}`, REVEAL);
       await scope.wait(REVEAL);
       floor.forEach((at, i) => setBlock(dimension, at, before[i] || "minecraft:white_concrete"));
     }

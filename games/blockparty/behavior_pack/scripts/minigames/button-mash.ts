@@ -135,7 +135,8 @@ export const BUTTON_MASH: MinigameDef = {
       const aim = (at: Vector3) => ({ x: at.x, y: at.y + 1, z: at.z });
       watch(shot(start), aim(start), 0.6, EasingType.InOutSine);
       const up = 0.8 + (MOST_UP - 0.8) * ((hits.get(key) ?? 0) / best);
-      play.notice(`${who.name}: ${hits.get(key)} hits`, LAUNCH + 12);
+      // Titles, not the dialogue box (the user, 2026-12-17).
+      play.title(who.name, `${hits.get(key)} hits`, LAUNCH + 12);
       // A beat for the camera to get there, then the blast off.
       await scope.wait(12);
       try {

@@ -10,12 +10,14 @@
 // back to the pool. Each player sees their own points (a team's, in a 2v2) top right, nobody else's;
 // the time left shows top left. Vanilla farm mobs; the creeper is the game's own (blockparty:creeper:
 // the servers play on Peaceful, where a vanilla creeper is gone as it spawns), lit and swelling as it
-// flies. Bots reel the nearest good mob into their own pit every few seconds; now and then one walks
-// to the leading pit and reels a creeper into it, then walks back.
+// flies. Each player's pit is the one nearest their spawn. On a map with Towers, everyone keeps to
+// the tower they start on: stepping off puts them back (the user, 2026-12-17). Bots reel the nearest
+// good mob into their own pit every few seconds; with no towers, now and then one walks to the leading
+// pit and reels a creeper into it, then walks back.
 import { world, type Entity, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botArm, botLook, botOdds, botStep, botWait, everyTick, flat, inside, item, onPlan, pick, placesBy, removeEntity, sideMap, spawnIn, spotIn, winnerBy } from "./common.ts";
+import { BOT_WALK, botArm, botLook, botOdds, botStep, botWait, everyTick, flat, inside, item, moveTo, onPlan, pick, placesBy, removeEntity, sideMap, spawnIn, spotIn, winnerBy } from "./common.ts";
 import { inOrder, middleOf, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -101,7 +103,24 @@ export const HOOK_MOB: MinigameDef = {
     const pits = field.regions(MARKUP.pits);
     const everyone = sides.flat();
     const sideOf = sideMap(sides);
-    const pitOf = new Map(everyone.map((who, i) => [who.key, i]));
+    // Each player's pit is the one nearest their spawn (the user, 2026-12-17: mobs flew to the tower across), never one another has.
+    const spawnAt = inOrder(field.spawns, everyone.map(() => 1)).flat();
+    const pitOf = new Map<string, number>();
+    everyone.forEach((who, i) => {
+      const from = spawnAt[i];
+      const free = pits.map((_, pit) => pit).filter((pit) => ![...pitOf.values()].includes(pit));
+      const pit = from ? free.sort((a, b) => flat(middleOf(pits[a]), from) - flat(middleOf(pits[b]), from))[0] : free[0];
+      if (pit !== undefined) pitOf.set(who.key, pit);
+    });
+    // Each player's tower (the one their spawn stands in): off it, they're put back on it.
+    const towers = field.regions(MARKUP.towers);
+    /** Over a tower (a jump above it counts), not off its side or fallen below it. */
+    const onTower = (box: WorldBox, at: Vector3) => at.x >= box.min.x - 0.3 && at.x <= box.max.x + 1.3 && at.z >= box.min.z - 0.3 && at.z <= box.max.z + 1.3 && at.y >= box.min.y - 0.5;
+    const towerOf = new Map(everyone.flatMap((who, i) => {
+      const from = spawnAt[i];
+      const tower = from && towers.find((box) => inside(box, from, 0.5));
+      return tower && from ? [[who.key, { tower, from }] as const] : [];
+    }));
     const total = play.setting("playTime") * 20;
     const most = play.setting("mobs");
     const creepers = play.setting("creeperShare") / 100;
@@ -253,6 +272,13 @@ export const HOOK_MOB: MinigameDef = {
     const returning = new Set<string>();
     const nextBot = new Map(everyone.filter((who) => !who.player).map((who) => [who.key, botWait(play, 30) + Math.floor(play.random() * botWait(play, 40))]));
     await everyTick(play, total, (tick) => {
+      if (tick % 4 === 0) {
+        for (const who of everyone) {
+          const stay = towerOf.get(who.key);
+          const body = play.bodyOf(who);
+          if (stay && body && !onTower(stay.tower, body.location)) moveTo(who, body, stay.from);
+        }
+      }
       if (tick % 5 === 0) play.clock(total - tick);
       for (const mob of [...mobs]) {
         if (!mob.entity.isValid) {
@@ -323,7 +349,8 @@ export const HOOK_MOB: MinigameDef = {
         const leader = others.sort((a, b) => scores[b] - scores[a])[0];
         const target = leader !== undefined ? sides[leader]?.[0] : undefined;
         const theirs = target ? pits[pitOf.get(target.key) ?? -1] : undefined;
-        if (creeper && theirs && play.random() < 0.25) {
+        // No walks to another pit when everyone keeps to their tower.
+        if (creeper && theirs && !towerOf.has(who.key) && play.random() < 0.25) {
           raids.set(who.key, { at: reelSpot(theirs, pool), until: tick + RAID_TICKS });
           continue;
         }

@@ -161,6 +161,11 @@ export const MINECARTS: MinigameDef = {
         const at = pointOn(log.lane, Math.floor(log.pos) - log.lane.dir * i);
         return { x: Math.floor(at.x), y: log.lane.box.min.y, z: Math.floor(at.z) };
       });
+    /** The blocks a log stands in now (each was water), and putting one back. */
+    const logged = new Set<string>();
+    const unlog = (block: Vector3) => {
+      if (logged.delete(`${block.x},${block.y},${block.z}`)) setBlock(dimension, block, WATER);
+    };
     const onLog = (at: Vector3) => logs.some((log) => logBlocks(log).some((block) => Math.floor(at.x) === block.x && Math.floor(at.z) === block.z && Math.abs(at.y - (block.y + 1)) < 0.4));
 
     // The bots' crossing. The lanes all run one way (along x or z); the crossing goes across them,
@@ -322,7 +327,7 @@ export const MINECARTS: MinigameDef = {
           const body = play.bodyOf(who);
           return body && before.some((block) => Math.floor(body.location.x) === block.x && Math.floor(body.location.z) === block.z && Math.abs(body.location.y - (block.y + 1)) < 0.6);
         });
-        for (const block of before) setBlock(dimension, block, WATER);
+        for (const block of before) unlog(block);
         log.pos += log.lane.dir;
         const after = logBlocks(log);
         const gone = after.every((block) => (log.lane.alongX ? block.x < log.lane.box.min.x || block.x > log.lane.box.max.x : block.z < log.lane.box.min.z || block.z > log.lane.box.max.z));
@@ -332,7 +337,11 @@ export const MINECARTS: MinigameDef = {
         }
         for (const block of after) {
           const inLane = log.lane.alongX ? block.x >= log.lane.box.min.x && block.x <= log.lane.box.max.x : block.z >= log.lane.box.min.z && block.z <= log.lane.box.max.z;
-          if (inLane) setBlock(dimension, block, LOG, { pillar_axis: log.lane.alongX ? "x" : "z" });
+          // Only over water: the map's own plants on the lane (its dripleafs) stay as they are (the user, 2026-12-17).
+          if (inLane && blockId(dimension, block).includes("water")) {
+            setBlock(dimension, block, LOG, { pillar_axis: log.lane.alongX ? "x" : "z" });
+            logged.add(`${block.x},${block.y},${block.z}`);
+          }
         }
         for (const who of riders) {
           const body = play.bodyOf(who);
@@ -376,7 +385,7 @@ export const MINECARTS: MinigameDef = {
       if (tick % 5 === 0) play.clock(total - tick);
       return play.inPlay().length === 0;
     });
-    for (const log of logs) for (const block of logBlocks(log)) setBlock(dimension, block, WATER);
+    for (const log of logs) for (const block of logBlocks(log)) unlog(block);
     const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));
     return { places: [...finished.map((key) => [key]), ...placesBy(rest, (key) => (furthest.get(key)?.gap ?? 0) * 100000 - (furthest.get(key)?.at ?? 0))] };
   },

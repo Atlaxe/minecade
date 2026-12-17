@@ -17,6 +17,8 @@ const FOOT = 0.3;
 const TNT = "minecraft:tnt";
 /** What a lit block turns into until it goes. */
 const LIT = "minecraft:white_concrete";
+/** How many times a lit block flips between white and TNT before it goes. */
+const FLASHES = 8;
 
 /**
  * The floor block a body at (x, z) stands most on, of those `isFloor` says are floor: the one under
@@ -65,7 +67,7 @@ export const TNT_RUN: MinigameDef = {
     const delay = Math.max(1, play.setting("delay") * 2);
     const total = play.setting("playTime") * 20;
     /** Blocks going, by "x,y,z": the tick they go. */
-    const going = new Map<string, number>();
+    const going = new Map<string, { from: number; until: number; lit: boolean }>();
     const targets = new Map<string, Vector3>();
     const outAt = new Map<string, number>();
     const bottom = tnt.length > 0 ? Math.min(...tnt.map((at) => at.y)) - 1 : field.min.y;
@@ -107,7 +109,7 @@ export const TNT_RUN: MinigameDef = {
         const block = mostUnder(at.x, at.z, Math.floor(at.y - 0.05), (cell) => onFloor(cell) && [TNT, LIT].includes(blockId(dimension, cell)));
         const key = block && `${block.x},${block.y},${block.z}`;
         if (block && key && !going.has(key) && blockId(dimension, block) === TNT) {
-          going.set(key, tick + delay);
+          going.set(key, { from: tick, until: tick + delay, lit: true });
           // Lit: white, a hiss and smoke on the block they stand on.
           setBlock(dimension, block, LIT);
           const top = { x: block.x + 0.5, y: block.y + 1, z: block.z + 0.5 };
@@ -117,7 +119,7 @@ export const TNT_RUN: MinigameDef = {
         if (!who.player) {
           const target = targets.get(who.key);
           // A spot gone white or gone is given up for another.
-          const stale = target && blockId(dimension, { x: target.x, y: target.y - 1, z: target.z }) !== TNT;
+          const stale = target && (going.has(`${target.x - 0.5},${target.y - 1},${target.z - 0.5}`) || blockId(dimension, { x: target.x, y: target.y - 1, z: target.z }) !== TNT);
           if (!target || stale || Math.abs(target.y - at.y) > 1.5 || botStep(play, who, target, BOT_WALK, 0.5)) {
             const next = pickTarget(at);
             if (next) targets.set(who.key, next);
@@ -126,9 +128,18 @@ export const TNT_RUN: MinigameDef = {
         }
       }
       for (const [key, when] of going) {
-        if (when > tick) continue;
-        going.delete(key);
         const [x, y, z] = key.split(",").map(Number);
+        if (when.until > tick) {
+          // Flashing between TNT and white, faster and faster, till it goes (the user, 2026-12-17).
+          const share = (tick - when.from) / Math.max(1, when.until - when.from);
+          const lit = Math.floor(share * share * FLASHES) % 2 === 0;
+          if (lit !== when.lit) {
+            when.lit = lit;
+            setBlock(dimension, { x, y, z }, lit ? LIT : TNT);
+          }
+          continue;
+        }
+        going.delete(key);
         setBlock(dimension, { x, y, z }, "minecraft:air");
         if (tick % 4 === 0) dimension.playSound(sfx("dig.sand"), { x: x + 0.5, y, z: z + 0.5 }, { volume: 0.6 });
         puff({ x: x + 0.5, y: y + 0.5, z: z + 0.5 }, "minecraft:explosion_particle");

@@ -130,7 +130,8 @@ export const MOB_FREEZE: MinigameDef = {
         if (!body) continue;
         if (over(finish, body.location)) {
           finished.push(who.key);
-          play.tell(who, "You made it!");
+          // A title, not the corner (the user, 2026-12-17).
+          play.title("You made it!", "", 50, who);
           botStop(play, who);
           continue;
         }

@@ -53,4 +53,19 @@ describe("a bot's rise", () => {
     stepBot(bot as never, 0.1, 0);
     expect(bot.getVelocity().y).toBeLessThan(0);
   });
+
+  it("falls as a player does when it's stepped every tick (the server reads back the last move, before gravity)", () => {
+    setGroundTest(() => false);
+    // Measured on BDS (2026-12-17): a bot's velocity set each tick moves it by exactly that, and reads back the same.
+    let vy = 0;
+    const bot = { id: "faller", getVelocity: () => ({ x: 0, y: vy, z: 0 }), clearVelocity: () => (vy = 0), applyImpulse: (i: { y: number }) => (vy += i.y), getRotation: () => ({ x: 0, y: 0 }), setRotation: () => {} };
+    let y = 10;
+    for (let tick = 0; tick < 15; tick++) {
+      (system as unknown as { currentTick: number }).currentTick++;
+      stepBot(bot as never, 0, 0);
+      y += vy;
+    }
+    // A player falls 5.6 blocks in 15 ticks; the old step fell 1.2 (0.078 a tick).
+    expect(10 - y).toBeGreaterThan(5);
+  });
 });
