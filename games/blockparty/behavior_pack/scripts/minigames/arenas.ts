@@ -162,7 +162,8 @@ export const FLY_IN = "flyIn";
 const OWN_PODIUM = { [MARKUP.podium]: { label: "Podium on this map (clear: the Podium structure)", count: 4, marker: "player" } } as const;
 const OWN_PODIUM_ADJUSTABLE = { [`points.${MARKUP.podium}`]: { off: true } };
 /** The controls screen's cameras (the user, 2026-12-17): at least one on every minigame map, each a post with its facing. */
-const CONTROLS_CAMERAS = { [MARKUP.controlsCameras]: { label: "Controls screen cameras (first to last)", count: 1 } };
+// Optional (count 0) so every map made before them still plays: with none the Start view shows the controls.
+const CONTROLS_CAMERAS = { [MARKUP.controlsCameras]: { label: "Controls screen cameras (first to last)", count: 0 } };
 
 /** The podium map's arena id (blockparty-podium), and the boxes that mark each place's podium, 1st to 4th. */
 export const PODIUM_ID = "podium";
@@ -237,7 +238,7 @@ function entry(id: string, name: string, map: MapRequirementsConfig, options: { 
       spectatorSpawn: true,
       points: { ...points, ...OWN_PODIUM, ...CONTROLS_CAMERAS },
       settings: { ...map.settings, [FLY_IN]: setting("Camera flies in (0: fades in, for enclosed maps)", 1, 0, 1) },
-      adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE, [`points.${MARKUP.controlsCameras}`]: { min: 1, max: 6 } },
+      adjustable: { ...map.adjustable, ...OWN_PODIUM_ADJUSTABLE },
       retired: [`points.${MARKUP.podiumCamera}`, ...(map.retired ?? [])],
     },
   };
@@ -494,8 +495,8 @@ export const ARENAS: ArenaConfig[] = [
   }),
   entry("hookmob", "Hook the Mob", {
     spawns: FOUR,
-    regions: { [MARKUP.pits]: region("Pits", 4), [MARKUP.pool]: region("Pool"), [MARKUP.towers]: region("Towers (players can't leave theirs)", 4) },
-    adjustable: { [`regions.${MARKUP.towers}`]: { off: true, min: 1, max: 4 } },
+    // Towers are optional (count 0) so the map made before them still plays: one box per player's tower.
+    regions: { [MARKUP.pits]: region("Pits", 4), [MARKUP.pool]: region("Pool"), [MARKUP.towers]: region("Towers (players can't leave theirs)", 0) },
     settings: {
       playTime: playTime(45, 20, 120, "Time"),
       mobs: setting("Mobs at once", 10, 4, 30),

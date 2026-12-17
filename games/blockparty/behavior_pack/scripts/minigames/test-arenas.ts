@@ -233,23 +233,26 @@ export const TEST_ARENAS: Readonly<Record<string, TestArena>> = {
     regions: { [MARKUP.bottom]: [[[1, 0, 1], [18, 1, 18]]], [MARKUP.layers]: [[[1, 8, 1], [18, 85, 18]]] },
   },
   // One player's copy: 4 hallways, each ending in a wall of 3 doorways.
+  // Four corridors side by side (the user's map: one each, not tiled), each with four door walls, the Finish across their ends.
   montecarlo: {
-    size: [10, 6, 60],
+    size: [40, 6, 60],
     fills: [
-      floor(10, 60),
-      fill([0, 1, 0], [0, 3, 59], GLASS),
-      fill([9, 1, 0], [9, 3, 59], GLASS),
-      ...[0, 14, 28, 42].flatMap((z) => [fill([1, 1, z + 12], [8, 3, z + 12]), ...[2, 4, 7].map((x) => fill([x, 1, z + 12], [x, 2, z + 12], AIR))]),
-      fill([1, 0, 56], [8, 0, 59], GOLD),
+      floor(40, 60),
+      ...[0, 10, 20, 30].flatMap((x0) => [
+        fill([x0, 1, 0], [x0, 3, 55], GLASS),
+        fill([x0 + 9, 1, 0], [x0 + 9, 3, 55], GLASS),
+        ...[0, 14, 28, 42].flatMap((z) => [fill([x0 + 1, 1, z + 12], [x0 + 8, 3, z + 12]), ...[2, 4, 7].map((x) => fill([x0 + x, 1, z + 12], [x0 + x, 2, z + 12], AIR))]),
+      ]),
+      fill([0, 0, 56], [39, 0, 59], GOLD),
     ],
-    spawns: [[4, 1, 1, S]],
-    points: { [MARKUP.hallwayStarts]: [0, 14, 28, 42].map((z): At => [4, 1, z + 1, S]) },
+    spawns: [0, 10, 20, 30].map((x0): At => [x0 + 4, 1, 1, S]),
+    points: { [MARKUP.hallwayStarts]: [0, 10, 20, 30].map((x0): At => [x0 + 4, 1, 1, S]) },
     regions: {
-      [MARKUP.hallways]: [0, 14, 28, 42].map((z): Cells => [[1, 0, z], [8, 4, z + 13]]),
-      [MARKUP.doors]: [0, 14, 28, 42].flatMap((z) => [2, 4, 7].map((x): Cells => [[x, 1, z + 13], [x, 2, z + 13]])),
+      [MARKUP.hallways]: [0, 10, 20, 30].map((x0): Cells => [[x0 + 1, 0, 0], [x0 + 8, 4, 55]]),
+      [MARKUP.doors]: [0, 10, 20, 30].flatMap((x0) => [0, 14, 28, 42].flatMap((z) => [2, 4, 7].map((x): Cells => [[x0 + x, 1, z + 13], [x0 + x, 2, z + 13]]))),
       // Already open doorways: clearing them changes nothing in the test arena.
-      [MARKUP.passages]: [0, 14, 28, 42].map((z): Cells => [[2, 1, z + 12], [2, 2, z + 12]]),
-      [MARKUP.finish]: [[[1, 0, 56], [8, 0, 59]]],
+      [MARKUP.passages]: [0, 10, 20, 30].flatMap((x0) => [0, 14, 28, 42].map((z): Cells => [[x0 + 2, 1, z + 12], [x0 + 2, 2, z + 12]])),
+      [MARKUP.finish]: [[[0, 0, 56], [39, 0, 59]]],
     },
   },
   ladder: {
