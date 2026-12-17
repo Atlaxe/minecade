@@ -6851,6 +6851,162 @@
     "sounds/vr/turn5"
    ]
   },
+  "blockparty.record.13": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/13",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.cat": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/cat",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.blocks": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/blocks",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.chirp": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/chirp",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.far": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/far",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.mall": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/mall",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.mellohi": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/mellohi",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.stal": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/stal",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.strad": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/strad",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.ward": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/ward",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.11": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/11",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.wait": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/wait",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
   "blockparty.sfx.raid.horn": {
    "category": "ambient",
    "max_distance": 128,
@@ -7252,6 +7408,19 @@
     "sounds/ambient/nether/nether_wastes/mood3",
     "sounds/ambient/nether/nether_wastes/mood4"
    ]
+  },
+  "blockparty.record.pigstep": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/pigstep_master",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
   },
   "blockparty.sfx.mob.piglin.ambient": {
    "category": "ambient",
@@ -13845,6 +14014,19 @@
    ],
    "subtitle": "subtitles.entity.arrow.hit"
   },
+  "blockparty.record.otherside": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/otherside",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
   "blockparty.sfx.mob.irongolem.crack": {
    "category": "ambient",
    "sounds": [
@@ -15441,6 +15623,18 @@
     "sounds/item/horn/call7"
    ],
    "subtitle": "subtitles.item.goat_horn.play"
+  },
+  "blockparty.record.5": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/5",
+     "stream": true,
+     "volume": 0.5
+    }
+   ],
+   "min_distance": 1000
   },
   "blockparty.sfx.block.enchanting_table.use": {
    "category": "ambient",
@@ -17682,6 +17876,19 @@
    ],
    "subtitle": "subtitles.block.sign.waxed_interact_fail"
   },
+  "blockparty.record.relic": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/relic",
+     "stream": true,
+     "volume": 0.5,
+     "load_on_low_memory": true
+    }
+   ],
+   "min_distance": 1000
+  },
   "blockparty.sfx.random.toast_recipe_unlocking_in": {
    "category": "ambient",
    "sounds": [
@@ -19212,6 +19419,42 @@
     "sounds/bubbles/hud_bubble"
    ],
    "subtitle": "subtitles.ui.hud.bubble_pop"
+  },
+  "blockparty.record.creator": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/creator",
+     "stream": true,
+     "volume": 0.5
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.creator_music_box": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/creator_music_box",
+     "stream": true,
+     "volume": 0.5
+    }
+   ],
+   "min_distance": 1000
+  },
+  "blockparty.record.precipice": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/precipice",
+     "stream": true,
+     "volume": 0.5
+    }
+   ],
+   "min_distance": 1000
   },
   "blockparty.sfx.ui.hardcore_toggle_press": {
    "category": "ambient",
@@ -20993,6 +21236,18 @@
    ],
    "subtitle": "subtitles.weather.end_flash"
   },
+  "blockparty.record.tears": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/tears",
+     "stream": true,
+     "volume": 0.5
+    }
+   ],
+   "min_distance": 1000
+  },
   "blockparty.sfx.lead.break": {
    "category": "ambient",
    "sounds": [
@@ -21019,6 +21274,18 @@
     "sounds/mob/llama/carpet_unequip"
    ],
    "subtitle": "subtitles.item.llama_carpet.unequip"
+  },
+  "blockparty.record.lava_chicken": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/lava_chicken",
+     "stream": true,
+     "volume": 0.5
+    }
+   ],
+   "min_distance": 1000
   },
   "blockparty.sfx.armor.equip_copper": {
    "category": "ambient",
@@ -24897,6 +25164,18 @@
    ],
    "subtitle": "subtitles.block.generic.fall"
   },
+  "blockparty.record.bounce": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/bounce",
+     "stream": true,
+     "volume": 0.5
+    }
+   ],
+   "min_distance": 1000
+  },
   "blockparty.sfx.item.sulfur_cube.fill": {
    "category": "ambient",
    "sounds": [
@@ -28590,6 +28869,18 @@
     "sounds/mob/turtle/egg/jump_egg3",
     "sounds/mob/turtle/egg/jump_egg4"
    ]
+  },
+  "blockparty.record.flurry": {
+   "category": "record",
+   "max_distance": 2000,
+   "sounds": [
+    {
+     "name": "sounds/music/game/records/flurry",
+     "volume": 0.5,
+     "stream": true
+    }
+   ],
+   "min_distance": 1000
   },
   "blockparty.sfx.trial_spawner.jump": {
    "category": "ambient",

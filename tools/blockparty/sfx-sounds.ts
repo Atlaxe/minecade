@@ -11,6 +11,9 @@ import { join } from "node:path";
 const PACKS = "C:/XboxGames/Minecraft for Windows/Content/data/resource_packs";
 const OUT = new URL("../../games/blockparty/resource_pack/sounds/sound_definitions.json", import.meta.url);
 const PREFIX = "blockparty.sfx.";
+const MUSIC = "blockparty.record.";
+/** Music discs' copies are heard at full volume this far from where they started. */
+const MUSIC_DISTANCE = 1000;
 
 interface Def { category?: string; sounds?: unknown[]; [key: string]: unknown }
 
@@ -49,10 +52,16 @@ for (const pack of ["vanilla", ...packs]) {
 }
 
 const file = JSON.parse(readFileSync(OUT, "utf8"));
-const defs: Record<string, Def> = Object.fromEntries(Object.entries(file.sound_definitions as Record<string, Def>).filter(([id]) => !id.startsWith(PREFIX)));
+const defs: Record<string, Def> = Object.fromEntries(Object.entries(file.sound_definitions as Record<string, Def>).filter(([id]) => !id.startsWith(PREFIX) && !id.startsWith(MUSIC)));
 let count = 0;
 for (const [id, def] of Object.entries(vanilla)) {
-  if (def.category === "music" || def.category === "record" && id.startsWith("record.")) continue;
+  // Music discs: vanilla's stop 64 blocks from where they started, so the board camera lost the music
+  // (2026-12-17). sounds.ts playMusic plays these copies instead.
+  if (def.category === "record" && id.startsWith("record.")) {
+    defs[MUSIC + id.slice("record.".length)] = { ...def, min_distance: MUSIC_DISTANCE, max_distance: MUSIC_DISTANCE * 2 };
+    continue;
+  }
+  if (def.category === "music") continue;
   // Full base volume: the cue's own volume is the one players hear.
   const sounds = (def.sounds ?? []).map((s) => (typeof s === "string" ? s : { ...(s as object), volume: 1 }));
   defs[PREFIX + id] = { ...def, category: "ambient", sounds };

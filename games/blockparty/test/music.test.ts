@@ -17,7 +17,7 @@ describe("Block Party's music", () => {
   it("plays one record sound for a cue that doesn't shuffle", () => {
     playMusic("music.minigame");
     expect(sound).toHaveBeenCalledTimes(1);
-    expect(String(sound.mock.calls[0][0])).toMatch(/^record\./);
+    expect(String(sound.mock.calls[0][0])).toMatch(/^blockparty\.record\./);
   });
 
   it("keeps the music that's playing, and starts it over after a stop", () => {

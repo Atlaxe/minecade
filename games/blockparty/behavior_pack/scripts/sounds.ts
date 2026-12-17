@@ -100,7 +100,7 @@ export function playRaw(sound: string, volume = 1, pitch = 1): void {
 }
 
 /**
- * Cue volumes are scaled up (never past 1): the music plays at full strength (MUSIC_RANGE) and drowned the
+ * Cue volumes are scaled up (never past 1): the music played at full strength and drowned the
  * ticks and results sounds (the user, 2026-12-15). shortcut: a guess at the cause, unheard; lower it if cues turn harsh.
  */
 const SFX_BOOST = 2;
@@ -140,10 +140,11 @@ const DISC_SECONDS: Readonly<Record<string, number>> = {
 };
 const DEFAULT_SECONDS = 180;
 /**
- * Music volume multiplier: a sound's range grows with its volume, and a playing sound can't be moved, so
- * the music is made loud enough to reach wherever the player or camera goes (about 450 blocks).
+ * A disc's Block Party copy (tools/blockparty/sfx-sounds.ts), heard at full volume 1000 blocks from where it
+ * started: a playing sound can't follow the camera, and vanilla discs stop at 64 blocks whatever the volume,
+ * so the board camera lost the music (2026-12-17).
  */
-const MUSIC_RANGE = 40;
+const track = (sound: string) => sound.replace(/^record\./, "blockparty.record.");
 /** Rounds of a shuffled music cue that are queued at once. */
 const SHUFFLE_ROUNDS = 6;
 /** The music cue playing now, so asking for it again doesn't restart it. */
@@ -181,11 +182,10 @@ export function playMusic(id: string, random: () => number = Math.random): void 
     if (token !== musicToken) return;
     const play = loopOne ? queue[0] : queue[at++];
     if (!play) return;
-    heard = play.sound;
+    heard = track(play.sound);
     for (const player of world.getAllPlayers()) {
       try {
-        // Loud, for range: the player and camera wander far from where the track began (a long walk, a cutscene, the arena).
-        player.playSound(play.sound, { volume: play.volume * MUSIC_RANGE, pitch: play.pitch, location: hearAt(player) });
+        player.playSound(heard, { volume: play.volume, pitch: play.pitch, location: hearAt(player) });
       } catch {
         // gone, or a track this client hasn't got
       }
