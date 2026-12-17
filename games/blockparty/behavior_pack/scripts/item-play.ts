@@ -316,12 +316,19 @@ export class ItemPlay {
 
   // ---- Zombies --------------------------------------------------------------------------------
 
-  /** A zombie follows `target` for ZOMBIE_ROUNDS rounds (from `by`'s Zombie Spawn, the Warden, or Chance). */
+  /**
+   * A zombie follows `target` for ZOMBIE_ROUNDS rounds (from `by`'s Zombie Spawn, the Warden, or Chance):
+   * mid-scene the camera cuts to them, it puffs in at their side, and it says its line.
+   */
   async zombieOn(target: Who, by?: Who): Promise<void> {
     const seat = this.loop.seatOf(target.key);
     if (!seat) return;
     seat.effects.zombie = ZOMBIE_ROUNDS;
-    this.host.zombies.add(target.key);
+    const shown = !this.host.stage.skipping;
+    this.host.stage.onSeat(target);
+    if (shown) await this.host.scope.wait(10);
+    this.host.zombies.add(target.key, true);
+    if (shown) await this.host.scope.wait(20);
     await this.host.say("zombie.arrives", { player: target.name }, false, by ?? target);
   }
 

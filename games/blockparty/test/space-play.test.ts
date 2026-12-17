@@ -201,7 +201,7 @@ describe("Block Party's Chance Time", () => {
     expect(f.seats.get("kim")!.effects.discount).toBe(5);
     await f.spaces.chanceOutcome(f.who.alex, "zombie_outbreak", false);
     expect(f.seats.get("sam")!.effects.zombie).toBe(3);
-    expect(f.zombies.add).toHaveBeenCalledWith("sam");
+    expect(f.zombies.add).toHaveBeenCalledWith("sam", true);
   });
 
   it("passes everyone's item on with Gift Exchange, all at once, shown giver by giver", async () => {

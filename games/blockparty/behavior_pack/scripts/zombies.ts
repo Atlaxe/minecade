@@ -16,9 +16,13 @@ export const ZOMBIE_ENTITY = "blockparty:zombie";
 /** The puff a zombie comes and goes in (the Witch's: stage.ts), at its feet, middle and head. */
 const PUFF = "blockparty:smoke_puff";
 const PUFF_HEIGHTS = [0.2, 0.9, 1.6];
-/** How far behind its target a zombie stands, and how far off it may get before it turns up beside them. */
-const BEHIND = 1.6;
-const FAR = 7;
+/** How far behind its target a zombie stands, how far to their side it puffs in, and how far off it may get before it turns up beside them. */
+const BEHIND = 1.2;
+const BESIDE = 1.3;
+const FAR = 5;
+/** Its walk: a share of the gap each tick, so it keeps up with a walking piece (0.4 a tick: pieces.ts), within these. */
+const CATCH_UP = 0.5;
+const TOP_SPEED = 0.6;
 
 export interface ZombiesDeps {
   scope: Scope;
@@ -53,14 +57,14 @@ export class Zombies {
     return entity?.isValid ? entity : undefined;
   }
 
-  /** A zombie follows `key` from now (one each: a second keeps the first). */
-  add(key: string): Entity | undefined {
+  /** A zombie follows `key` from now (one each: a second keeps the first), puffing in behind them or, with `beside`, at their side (in shot of a cut to them). */
+  add(key: string, beside = false): Entity | undefined {
     const had = this.of(key);
     if (had) return had;
     const body = this.deps.bodyOf(key);
     if (!body?.isValid) return undefined;
     try {
-      const spot = this.behind(body);
+      const spot = beside ? this.offset(body, 0, BESIDE) : this.behind(body);
       this.puff(spot, "appear");
       const entity = this.deps.dimension.spawnEntity(ZOMBIE_ENTITY, spot);
       this.following.set(key, entity);
@@ -102,6 +106,11 @@ export class Zombies {
 
   /** A spot behind `body`, the way it faces. */
   private behind(body: Entity): Vector3 {
+    return this.offset(body, BEHIND, 0);
+  }
+
+  /** A spot `back` blocks behind `body` and `side` to one side of it. */
+  private offset(body: Entity, back: number, side: number): Vector3 {
     const at = body.location;
     let yaw = 0;
     try {
@@ -109,7 +118,8 @@ export class Zombies {
     } catch {
       // keeps 0
     }
-    return { x: at.x + Math.sin(yaw) * BEHIND, y: at.y, z: at.z - Math.cos(yaw) * BEHIND };
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    return { x: at.x + sin * back - cos * side, y: at.y, z: at.z - cos * back - sin * side };
   }
 
   /** Each tick: each zombie walks after its target, or turns up beside them when they're far. */
@@ -130,7 +140,7 @@ export class Zombies {
         if (gap > FAR || Math.abs(spot.y - at.y) > 3) {
           entity.teleport(spot);
           entity.setRotation({ x: 0, y: body.getRotation().y });
-        } else stepToward(entity, spot, BOT_WALK * 1.3, 0.4);
+        } else stepToward(entity, spot, Math.min(TOP_SPEED, Math.max(BOT_WALK, gap * CATCH_UP)), 0.3);
       } catch {
         // gone this tick
       }

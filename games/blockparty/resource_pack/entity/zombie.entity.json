@@ -20,19 +20,23 @@
       ],
       "animations": {
         "look_at_target": "animation.humanoid.look_at_target.default",
+        "move": "animation.humanoid.move",
         "arms": "animation.zombie.attack_bare_hand"
       },
       "scripts": {
         "pre_animation": [
+          "v.tcos0 = (math.cos(q.modified_distance_moved * 38.17) * q.modified_move_speed / v.gliding_speed_value) * 57.3;",
           "v.attack_time = 0.0;",
           "v.is_brandishing_spear = 0.0;",
           "v.fade = math.clamp(v.fade + (q.property('blockparty:faded') ? -1.0 : 1.0) * q.delta_time * 2.5, 0.0, 1.0);"
         ],
         "animate": [
           "look_at_target",
+          "move",
           "arms"
         ],
         "initialize": [
+          "v.gliding_speed_value = 1.0;",
           "v.fade = q.property('blockparty:faded') ? 0.0 : 1.0;"
         ]
       }

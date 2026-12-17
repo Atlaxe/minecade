@@ -127,7 +127,7 @@ export interface LoopHost {
   /** The results screen (results.ts) from the standings `before` to `after`; resolves once it's gone. */
   results(before: readonly ResultSeat[], after: readonly ResultSeat[]): Promise<void>;
   /** The zombies that follow seats (zombies.ts): their bodies; how long they stay is the loop's. */
-  zombies: { add(key: string): unknown; remove(key: string): void; of?(key: string): Entity | undefined };
+  zombies: { add(key: string, beside?: boolean): unknown; remove(key: string): void; of?(key: string): Entity | undefined };
   random(): number;
   /**
    * A seat's player (or bot) plays one of the players' animation sets (moves.ts): Celebration on
