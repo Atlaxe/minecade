@@ -262,9 +262,19 @@ export const LABYRINTH: MinigameDef = {
             hunter.player.applyKnockback({ x: way.x * HUNTER_SPEED, z: way.z * HUNTER_SPEED }, hunter.player.getVelocity().y);
             facing = (Math.atan2(-way.x, way.z) * 180) / Math.PI;
           }
-          // setRotation never turns a player: a teleport where they are does, only when the way changed (the user, 2026-12-17: the body didn't face the way they walked).
+          // setRotation never turns a player: a teleport where they are does, only when the way changed (the user, 2026-12-17: the body didn't face the way they walked; the push comes again next tick).
+          // The camera lock (mouse look off) seems to keep the client from taking a turn too (the user, 2026-12-17: still walking backwards): it's let go for the turn and back on 2 ticks later.
           if (facing !== undefined && Math.abs(yawGap(hunter.player.getRotation().y, facing)) > 3) {
-            hunter.player.teleport(hunter.player.location, { rotation: { x: 0, y: facing }, keepVelocity: true });
+            const player = hunter.player;
+            player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, true);
+            player.teleport(player.location, { rotation: { x: 0, y: facing } });
+            scope.timeout(() => {
+              try {
+                player.inputPermissions.setPermissionCategory(InputPermissionCategory.Camera, false);
+              } catch {
+                // gone
+              }
+            }, 2);
           }
         } catch {
           // gone

@@ -185,6 +185,15 @@ export const BOSS_FIGHT: MinigameDef = {
         lost.add(power);
         // Above the hotbar, never the dialogue box (the user, 2026-12-17).
         for (const who of sides.flat()) play.tell(who, words, 50);
+        // A lost power's item goes from the boss's hotbar (the user, 2026-12-17).
+        const slot = power === "blue" ? 1 : power === "black" ? 0 : undefined;
+        if (slot !== undefined) {
+          try {
+            boss.player?.getComponent(EntityComponentTypes.Inventory)?.container?.setItem(slot, undefined);
+          } catch {
+            // gone
+          }
+        }
       }
     };
     const hurtBoss = (amount: number) => {
@@ -232,7 +241,8 @@ export const BOSS_FIGHT: MinigameDef = {
       showLives(who);
     }
     const bossAt = play.bodyOf(boss);
-    shell = bossAt ? spawnIn(play, "blockparty:wither_boss", bossAt.location, bossAt.getRotation().y, "Wither") : undefined;
+    // No name tag (the user, 2026-12-17: the boss saw "Wither" over themself): the boss bar's name is the pack's (texts/en_US.lang).
+    shell = bossAt ? spawnIn(play, "blockparty:wither_boss", bossAt.location, bossAt.getRotation().y) : undefined;
     if (shell && bossAt) {
       try {
         bossAt.addEffect("invisibility", total + 200, { showParticles: false });

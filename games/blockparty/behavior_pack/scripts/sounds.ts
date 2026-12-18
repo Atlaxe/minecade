@@ -166,10 +166,11 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
 /**
  * Background music for a phase (`music.board`, ...), for everyone, replacing what plays. One sound plays
  * (looping unless it says not to); a "shuffle" cue plays all of its sounds in a random order, again and
- * again. The same music asked for twice keeps playing; a cue with no sounds changes nothing. Given `place`,
- * it plays there in its short-range copy, so a camera flying in to `place` hears it fade in.
+ * again. The same music asked for twice keeps playing; a cue with no sounds changes nothing. Given places,
+ * it plays in its short-range copy at every one on the same tick, all in step, so a camera flying in hears
+ * it fade in and a player anywhere near one hears the one song (the user, 2026-12-17).
  */
-export function playMusic(id: string, random: () => number = Math.random, place?: Vector3): void {
+export function playMusic(id: string, random: () => number = Math.random, places?: readonly Vector3[]): void {
   const key = eventCue(id);
   const plays = CUES[key];
   if (!plays || plays.length === 0 || musicNow === key) return;
@@ -185,12 +186,14 @@ export function playMusic(id: string, random: () => number = Math.random, place?
     if (token !== musicToken) return;
     const play = loopOne ? queue[0] : queue[at++];
     if (!play) return;
-    heard = place ? nearTrack(play.sound) : track(play.sound);
+    heard = places ? nearTrack(play.sound) : track(play.sound);
     for (const player of world.getAllPlayers()) {
-      try {
-        player.playSound(heard, { volume: play.volume, pitch: play.pitch, location: place ?? hearAt(player) });
-      } catch {
-        // gone, or a track this client hasn't got
+      for (const location of places ?? [hearAt(player)]) {
+        try {
+          player.playSound(heard, { volume: play.volume, pitch: play.pitch, location });
+        } catch {
+          // gone, or a track this client hasn't got
+        }
       }
     }
     system.runTimeout(step, Math.round((DISC_SECONDS[play.sound.replace("record.", "")] ?? DEFAULT_SECONDS) * 20 / (play.pitch || 1)));

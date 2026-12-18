@@ -646,7 +646,8 @@ export const ARENAS: ArenaConfig[] = [
   entry("carryrace", "Carry Race", {
     spawns: FOUR,
     regions: { [MARKUP.finish]: region("Finish") },
-    settings: { playTime: playTime(60, 30, 120, "Time") },
+    // A minute more (the user, 2026-12-17: not enough time).
+    settings: { playTime: playTime(120, 30, 180, "Time") },
   }),
   entry(
     "cannons",

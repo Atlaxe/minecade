@@ -18,12 +18,14 @@
 import type { Entity, Player, Vector3 } from "@minecraft/server";
 import { moveBot, type Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botsStandOnly, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, standing, stepToward, tilesOf, walkThrough } from "./common.ts";
+import { BOT_RUN, BOT_WALK, blockId, botFlying, botParkour, botsStandOnly, botStop, everyTick, fellOut, flat, inside, isPlayer, moveTo, onPlan, standing, stepToward, tilesOf, walkThrough } from "./common.ts";
 import { middleOf, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
 /** How far apart (blocks) teammates get before the rope goes taut. */
 const SLACK = 5;
+/** How hard a hanger's taut rope draws its standing partner toward it (the hanger's own pull is 1). */
+const ANCHOR_PULL = 0.35;
 /** Ticks neither teammate stands on a block before both go back. */
 const HANG_TICKS = 25;
 /** Ticks standing on a block that isn't safe before both go back (one more than a landing's misread). */
@@ -98,11 +100,14 @@ export const PARKOUR: MinigameDef = {
     const restarting = sides.map(() => 0);
     /** Each team's player's way, for a bot paired with them to walk and jump just as they did (the user, 2026-12-17). */
     const trails = sides.map((): TrailPoint[] => []);
+    /** Bots partway through copying a jump. */
+    const jumping = new Set<string>();
     const keepTrail = (trail: TrailPoint[], body: Entity) => {
       const at = { ...body.location };
       const ground = isPlayer(body) && body.isOnGround;
       const last = trail[trail.length - 1];
-      if (last && last.ground === ground && Math.hypot(at.x - last.at.x, at.y - last.at.y, at.z - last.at.z) < TRAIL_STEP) return;
+      // In the air every tick is kept: the bot flies the same arc (a slime bounce too).
+      if (last && ground && last.ground && Math.hypot(at.x - last.at.x, at.y - last.at.y, at.z - last.at.z) < TRAIL_STEP) return;
       // A ground point far from the last one: a jump the bot makes too.
       if (last && ground && last.ground && flat(last.at, at) > TRAIL_JUMP) trail.push({ at: last.at, ground: false });
       trail.push({ at, ground });
@@ -116,24 +121,27 @@ export const PARKOUR: MinigameDef = {
         botStop(play, who);
         return;
       }
-      const pace = flat(mate.location, body.location) > SLACK - 1 ? BOT_RUN : BOT_WALK;
+      // Quick to keep up (the user, 2026-12-17: a slime jump needs it close behind).
+      const pace = flat(mate.location, body.location) > FOLLOW_GAP + 1.5 ? BOT_RUN : BOT_WALK;
       if (next.ground) {
         // Far off the way (pushed, pulled by the rope): back onto it by a route.
         if (flat(next.at, body.location) > 3) botParkour(play, who, next.at, pace, 0.4);
         else if (stepToward(body, next.at, pace, 0.3)) trail.shift();
         return;
       }
-      // A jump: from here (where they took off) to where they came down.
-      const land = trail.findIndex((point) => point.ground);
-      if (land < 0 || !standing(body)) {
+      // A jump: from where they took off, each tick where they were in the air, as they flew it.
+      if (!jumping.has(who.key) && !standing(body)) {
         botStop(play, who);
         return;
       }
-      if (botLeap(play, who, trail[land].at)) trail.splice(0, land);
-      else botParkour(play, who, trail[land].at, pace, 0.4);
+      jumping.add(who.key);
+      moveBot(body, next.at.x - body.location.x, next.at.y - body.location.y, next.at.z - body.location.z);
+      trail.shift();
+      if (!trail[0] || trail[0].ground) jumping.delete(who.key);
     };
     const restart = (s: number, tick: number) => {
       trails[s].length = 0;
+      for (const who of sides[s]) jumping.delete(who.key);
       restarting[s] = tick + 3;
       wrong[s] = [0, 0];
       hung[s] = 0;
@@ -264,8 +272,10 @@ function ropeTick(play: Play, a: Entity, b: Entity, hanging: boolean[], lead: nu
     // unloaded
   }
   if (stretch <= 0) return;
-  // Who is pulled toward whom, and how hard: a hanger is held up by the rope; otherwise the leader fully, the trailer a little.
-  const pulls = hanging[0] || hanging[1] ? [[hanging[0] ? 0 : 1, 1, true]] : [[lead, 1, false], [1 - lead, 0.4, false]];
+  // Who is pulled toward whom, and how hard: a hanger is held up by the rope, and its partner drawn a little
+  // toward it (the user, 2026-12-17: only the one who jumped was pulled); otherwise the leader fully, the trailer a little.
+  const hanger = hanging[0] ? 0 : 1;
+  const pulls = hanging[0] || hanging[1] ? [[hanger, 1, true], [1 - hanger, ANCHOR_PULL, false]] : [[lead, 1, false], [1 - lead, 0.4, false]];
   for (const [i, scale, hang] of pulls as [number, number, boolean][]) {
     const from = bodies[i].location;
     const to = bodies[1 - i].location;
@@ -273,6 +283,7 @@ function ropeTick(play: Play, a: Entity, b: Entity, hanging: boolean[], lead: nu
     try {
       if (isPlayer(bodies[i])) (bodies[i] as Player).applyKnockback({ x: force.x, z: force.z }, force.up);
       else if (hang) moveBot(bodies[i], force.x * 0.5, 0.3, force.z * 0.5);
+      else if (hanging[0] || hanging[1]) moveBot(bodies[i], force.x * 0.5, bodies[i].getVelocity().y, force.z * 0.5);
     } catch {
       // gone
     }

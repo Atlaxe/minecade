@@ -103,7 +103,12 @@ export const TUG_OF_WAR: MinigameDef = {
     /** Whether all of a team stand at their ledge, pulled past it. */
     const over = [false, false];
     // An emerald block marks the rope's middle (the user, 2026-12-17: not the board's coin).
-    const marker = spawnIn(play, "blockparty:rope_flag", pointAt(0), undefined, "");
+    /** The emerald block's spot on the rope: as high as the rope's particles (a block over the rope's row). */
+    const flagAt = (offset: number) => {
+      const at = pointAt(offset);
+      return { x: at.x, y: at.y + 1, z: at.z };
+    };
+    const marker = spawnIn(play, "blockparty:rope_flag", flagAt(0), undefined, "");
     // Everyone on the rope, held there; the camera from the side.
     const view = tugView(field);
     for (const who of sides.flat()) {
@@ -140,7 +145,7 @@ export const TUG_OF_WAR: MinigameDef = {
         }),
       );
       try {
-        if (marker?.isValid) marker.teleport(pointAt(flag * redSign));
+        if (marker?.isValid) marker.teleport(flagAt(flag * redSign));
       } catch {
         // gone
       }

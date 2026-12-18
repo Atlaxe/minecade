@@ -15,7 +15,7 @@
 import type { Dimension, Entity, Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botSlip, botStep, botStop, everyTick, flat, jumpTicks, moveTo, onPlan, pick, placesBy, removeEntity, setBlock, spawnIn, walkThrough } from "./common.ts";
+import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botSlip, botsStandOnly, botStep, botStop, everyTick, flat, jumpTicks, moveTo, onPlan, pick, placesBy, removeEntity, setBlock, spawnIn, standing, walkThrough } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -23,6 +23,11 @@ const CARTS = ["minecraft:minecart", "minecraft:chest_minecart", "minecraft:hopp
 const TNT_CART = "minecraft:tnt_minecart";
 const LOG = "minecraft:oak_log";
 const WATER = "minecraft:water";
+/** Ground nobody may stand on (the user, 2026-12-17): standing on it a moment sends you back, and bots never step on it. */
+const OFF_LIMITS = /^minecraft:(tuff|stone|andesite|deepslate|cobbled_deepslate)$/;
+const ALLOWED_GROUND = /^(?!minecraft:(tuff|stone|andesite|deepslate|cobbled_deepslate)$)/;
+/** Ticks on off-limits ground or in water before it counts (a skim or a stumble doesn't). */
+const SLIP_TICKS = 3;
 /** How close a cart gets to hit a player. */
 const HIT = 0.9;
 /** Half a player's width: a corner of them over a rail counts as standing on it. */
@@ -122,6 +127,8 @@ export const MINECARTS: MinigameDef = {
   },
   async play(play: Play): Promise<Outcome> {
     const { field, dimension } = play;
+    // Bots route round the off-limits ground (over the dripleaves), as players must.
+    botsStandOnly(play, ALLOWED_GROUND);
     const finish = field.regions(MARKUP.finish)[0];
     const goal = middleOf(finish);
     const everyone = play.sides.flat();
@@ -229,7 +236,7 @@ export const MINECARTS: MinigameDef = {
         }
         const ground = spot(a, row + 0.5, at.y);
         const id = blockId(dimension, { ...ground, y: at.y - 0.5 });
-        if (!walkThrough(id)) return botLeap(play, who, spot(a + Math.max(-1, Math.min(1, along(goal) - a)), row + 0.5, at.y));
+        if (!walkThrough(id) && !OFF_LIMITS.test(id)) return botLeap(play, who, spot(a + Math.max(-1, Math.min(1, along(goal) - a)), row + 0.5, at.y));
       }
       return false;
     };
@@ -265,6 +272,11 @@ export const MINECARTS: MinigameDef = {
       // The water: walk while there's ground ahead (not a log: logs move), else jump from where it stands.
       const ahead = spot(a, across(at) + way * (0.25 + BOT_WALK), at.y - 0.5);
       const id = blockId(dimension, ahead);
+      // Off-limits ground ahead: a route over what may be stood on (the dripleaves) to the water's bank.
+      if (OFF_LIMITS.test(id)) {
+        botParkour(play, who, spot(steer, next.cross - way * 1.5, at.y), BOT_WALK, 0.6);
+        return;
+      }
       if (!walkThrough(id) && !id.includes("log")) {
         botStep(play, who, spot(a, across(at) + way * 1.5, at.y), BOT_WALK, 0.05);
         return;
@@ -379,12 +391,14 @@ export const MINECARTS: MinigameDef = {
           continue;
         }
         const at = body.location;
-        // Only actually in it counts: below the surface, not on a log, for 3 ticks (a hop over it or a skim off its edge doesn't).
-        const swimming = blockId(dimension, at).includes("water") && !onLog(at) && at.y - Math.floor(at.y) < 0.85;
-        wet.set(who.key, swimming ? (wet.get(who.key) ?? 0) + 1 : 0);
-        if ((wet.get(who.key) ?? 0) >= 3) {
+        // Any water at all (the user, 2026-12-17), or off-limits ground, for SLIP_TICKS: not on a log.
+        const wetNow = !onLog(at) && (blockId(dimension, at).includes("water") || blockId(dimension, { x: at.x, y: at.y - 0.3, z: at.z }).includes("water"));
+        const under = blockId(dimension, { x: at.x, y: at.y - 0.5, z: at.z });
+        const offNow = !wetNow && standing(body) && OFF_LIMITS.test(under);
+        wet.set(who.key, wetNow || offNow ? (wet.get(who.key) ?? 0) + 1 : 0);
+        if ((wet.get(who.key) ?? 0) >= SLIP_TICKS) {
           wet.set(who.key, 0);
-          sendBack(who, "In the water!", tick);
+          sendBack(who, wetNow ? "In the water!" : "Off the path!", tick);
           continue;
         }
         const gap = Math.floor(crossing(at));

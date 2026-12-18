@@ -4,8 +4,8 @@
 // round (the user, 2026-11-27: one round, and far more sheep coming and going): it names a color or
 // all sheep (white, light gray or gray). Count with jump (each press adds one) and sneak (takes one off); each player sees only
 // their own count, top right. When time's up the sheep stop: the right count is the named sheep in
-// the pen then, and the closest count places first. Bots' counts land within 2 of the right one (a
-// Medium bot's: botAim).
+// the pen then, and the closest count places first. Bots' counts land within about 15% of the right
+// one, at least 3 (a Medium bot's: botAim).
 // The sheep are a fixed flock (no new ones as it plays): a sheep that leaves waits outside its gate,
 // invisible, until it comes in again (only sheep in the pen are seen). Vanilla sheep, slowed to a stop so they never wander on their own. No new
 // comings or goings start in the last seconds, so every sheep is in or out when it ends.
@@ -35,6 +35,9 @@ const GAP_MIN = 6;
 const GAP_MAX = 18;
 /** The odds a coming or going is a coming, while the pen has room: the pen fills up over the game (the named count ends above 10). */
 const IN_ODDS = 0.7;
+/** How far off a Medium bot's count can be: this share of the right count, and at least this many. */
+const BOT_MISS = 0.15;
+const BOT_MISS_LEAST = 3;
 /** Ticks before the end when no new coming or going starts, so every walk is over by then. */
 const SETTLE = 90;
 /** Ticks between the sheep of a group setting off, so they file through the gate. */
@@ -278,7 +281,8 @@ export const COUNT_MOBS: MinigameDef = {
     play.status("");
     // The right count: the named sheep in the pen now.
     const right = flock.filter((one) => one.entity.isValid && over(pen, one.entity.location) && (named < 0 || one.gray === named)).length;
-    const spread = Math.round(botAim(play, 2));
+    // A Medium bot's count misses by up to about BOT_MISS of the flock, at least BOT_MISS_LEAST (the user, 2026-12-17: within 2 they won every time).
+    const spread = Math.round(botAim(play, Math.max(BOT_MISS_LEAST, right * BOT_MISS)));
     for (const who of everyone) if (!who.player) counts.set(who.key, Math.max(0, right + Math.floor(play.random() * (spread * 2 + 1)) - spread));
     play.notice(`There were ${right}.`, SHOW);
     play.dimension.playSound(sfx("note.bell"), penMiddle, { volume: 1.5 });

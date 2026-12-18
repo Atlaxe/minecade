@@ -39,6 +39,14 @@ describe("planRoute", () => {
     expect(stops.at(-1)!.x).toBeGreaterThan(10);
   });
 
+  it("jumps up onto pillars off the eight ways (Trap Master's parkour)", () => {
+    // A floor, a pillar a block up, then one more block up 3 one way and 2 the other.
+    const solid = (x: number, y: number, z: number) => (y === 0 && x >= 0 && x <= 8 && z >= 14 && z <= 16) || (x === 6 && z === 11 && y <= 1 && y >= 0) || (x === 3 && z === 9 && y <= 2 && y >= 0);
+    const stops = planRoute(world(solid), { x: 6.5, y: 1, z: 14.5 }, { x: 3.5, y: 3, z: 9.5 });
+    expect(stops.filter((s) => s.jump).length).toBe(2);
+    expect(stops.at(-1)!.y).toBe(3);
+  });
+
   it("takes a jump a player made when it can make it", () => {
     const dim = world((x, y, z) => y === 0 && z === 15 && (x <= 9 || x >= 12) && x >= 0 && x < 30);
     const stops = planRoute(dim, from, { x: 18.5, y: 1, z: 15.5 }, [{ from: { x: 9.5, y: 1, z: 15.5 }, to: { x: 12.5, y: 1, z: 15.5 } }]);

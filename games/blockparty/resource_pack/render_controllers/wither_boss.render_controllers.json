@@ -21,7 +21,7 @@
       ],
       "part_visibility": [
         {
-          "*": "q.distance_from_camera > 2.2"
+          "*": "q.distance_from_camera > 3.2"
         }
       ]
     }

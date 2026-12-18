@@ -16,7 +16,7 @@
 import { world, type Entity, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botArm, botSlip, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, item, moveTo, now, onPlan, spawnIn, stepBot, walkPath, yawToward } from "./common.ts";
+import { BOT_WALK, blockId, botArm, botSlip, botStop, botWait, botWalkTo, everyTick, flat, inside, isPlayer, item, moveTo, now, onPlan, spawnIn, stepBot, walkPath, walkThrough, yawToward } from "./common.ts";
 import { middleOf, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -36,7 +36,10 @@ const BLACK_HOLD = 10;
 const BLACK_AGAIN = 160;
 /** How long a bot walker keeps to a player's call (ticks), and how fast it walks it. */
 const CALL_KEPT = 200;
-const CALL_PACE = 0.6;
+const CALL_PACE = 0.95;
+/** How far ahead (blocks) a bot walker feels for a wall, and how hard it keeps to its corridor's middle. */
+const FEEL = 0.8;
+const CENTER = 0.25;
 /** Each call's turn from the way it faces, in degrees (yaw grows turning right). */
 const CALL_TURN: Record<(typeof CALLS)[number], number> = { Left: -90, Right: 90, Straight: 0, Back: 180 };
 
@@ -151,12 +154,16 @@ export const CARRY_RACE: MinigameDef = {
     const doubts = new Map<string, Doubt>();
     for (const rider of riders) if (rider) play.give(rider, item(POINTER), 0);
     /** A player's latest call to their bot walker: the way it walks, till when. */
-    const told = sides.map((): { yaw: number; until: number } | undefined => undefined);
+    const told = sides.map((): { yaw: number; until: number; was?: number } | undefined => undefined);
     /** A call to the walker: a title for them (the user, 2026-12-17), a sound, and for a bot walker the way it walks (`yaw`, else the turn's from its facing). */
     const call = (s: number, word: (typeof CALLS)[number], yaw?: number) => {
       const walker = walkers[s];
       const walkerBody = play.bodyOf(walker);
-      if (riders[s]?.player && walkerBody && !isPlayer(walkerBody)) told[s] = { yaw: yaw ?? walkerBody.getRotation().y + CALL_TURN[word], until: now() + CALL_KEPT };
+      // The way it was going is kept, to go on along till the called way opens (a call made a step before the turn: the user, 2026-12-17).
+      if (riders[s]?.player && walkerBody && !isPlayer(walkerBody)) {
+        const going = told[s] && now() <= told[s].until ? told[s].yaw : walkerBody.getRotation().y;
+        told[s] = { yaw: yaw ?? Math.round((walkerBody.getRotation().y + CALL_TURN[word]) / 90) * 90, until: now() + CALL_KEPT, was: going };
+      }
       play.title(word, "", 30, walker);
       if (walkerBody) dimension.playSound(sfx("note.pling"), walkerBody.location, { pitch: CALLS.indexOf(word) * 0.2 + 0.8 });
     };
@@ -226,9 +233,21 @@ export const CARRY_RACE: MinigameDef = {
           const way = told[s];
           if (!way || now() > way.until) botStop(play, walker);
           else {
-            const rad = (way.yaw * Math.PI) / 180;
-            body.setRotation({ x: 0, y: way.yaw });
-            stepBot(body, -Math.sin(rad) * BOT_WALK * CALL_PACE, Math.cos(rad) * BOT_WALK * CALL_PACE);
+            // The called way's open: it turns now; else on the way it was going till it opens.
+            if (way.was !== undefined && open(body, way.yaw)) way.was = undefined;
+            const yaw = way.was !== undefined && open(body, way.was) ? way.was : way.yaw;
+            if (!open(body, yaw)) botStop(play, walker);
+            else {
+              const rad = (yaw * Math.PI) / 180;
+              const fx = -Math.sin(rad);
+              const fz = Math.cos(rad);
+              // Kept to the middle of its corridor: across the way it goes, toward its block's middle.
+              const at = body.location;
+              const sideX = Math.abs(fz) > 0.5 ? (Math.floor(at.x) + 0.5 - at.x) * CENTER : 0;
+              const sideZ = Math.abs(fx) > 0.5 ? (Math.floor(at.z) + 0.5 - at.z) * CENTER : 0;
+              body.setRotation({ x: 0, y: yaw });
+              stepBot(body, fx * BOT_WALK * CALL_PACE + sideX, fz * BOT_WALK * CALL_PACE + sideZ);
+            }
           }
         } else if (!isPlayer(body)) unsureWalk(play, walker, body, tick, doubts, () => botWalkTo(play, walker, floor, standY, target, paths, BOT_WALK * 0.6));
       });
@@ -244,6 +263,14 @@ export const CARRY_RACE: MinigameDef = {
     return { winner: gaps[0] === gaps[1] ? undefined : gaps[0] < gaps[1] ? 0 : 1 };
   },
 };
+
+/** Whether a walker can go on the way `yaw` faces: nothing it bumps into a little ahead, at its feet or head. */
+function open(body: Entity, yaw: number): boolean {
+  const rad = (yaw * Math.PI) / 180;
+  const at = body.location;
+  const ahead = { x: at.x - Math.sin(rad) * FEEL, z: at.z + Math.cos(rad) * FEEL };
+  return [0.5, 1.5].every((up) => walkThrough(blockId(body.dimension, { x: ahead.x, y: at.y + up, z: ahead.z })));
+}
 
 /**
  * A blind bot walker's step: unsure of the way, it goes slowly, now and then stops to look about, and

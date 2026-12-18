@@ -742,7 +742,8 @@ function floorless(dimension: Dimension, at: Vector3, through: boolean): boolean
   const block = blockAt(dimension, at);
   const id = block?.typeId ?? "";
   if (id === "" || id === "minecraft:air") return true;
-  if (through && walkThrough(id)) return true;
+  // Water never holds anyone up, even with the engine still saying "on the ground" (the user, 2026-12-17: bots walked on water).
+  if (LIQUID.test(id) || (through && walkThrough(id))) return true;
   if (!id.includes("fence_gate")) return false;
   try {
     return block?.permutation.getState("open_bit" as never) === true;
@@ -922,6 +923,11 @@ export function botParkour(play: Play, who: Who, target: Vector3, speed = BOT_WA
 /** Nodes a bot's route search looks at, and how far from the bot (blocks) it looks. */
 const ROUTE_NODES = 500;
 const ROUTE_RADIUS = 24;
+/** Most route nodes that look for jumps at any angle, how far (blocks) they look, how far past its block's middle a bot takes off, and how far onto the landing block it aims. */
+const ROUTE_CELL_JUMPS = 40;
+const CELL_JUMP_REACH = 5;
+const EDGE_TAKEOFF = 0.4;
+const LAND_IN = 0.3;
 /** Most gaps a search looks for a landing across (each is a scan of ground). */
 const ROUTE_JUMP_SCANS = 150;
 /** Ticks a bot goes without a new route search, and the longest it spends reaching one stop of a route. */
@@ -1035,6 +1041,7 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, le
   let closestH = heuristic(start.x, start.z, start.y);
   let end: Node | undefined;
   let scans = 0;
+  let cellJumps = 0;
   for (let used = 0; open.length > 0 && used < ROUTE_NODES; used++) {
     let at = 0;
     for (let i = 1; i < open.length; i++) if (open[i].f < open[at].f) at = i;
@@ -1071,6 +1078,32 @@ export function planRoute(dimension: Dimension, from: Vector3, goal: Vector3, le
         const long = Math.hypot(dx, dz);
         const to = landingAlong(dimension, { x: n.x + 0.5, y: n.y, z: n.z + 0.5 }, dx / long, dz / long, BOT_JUMP);
         if (to) add(Math.floor(to.x), Math.floor(to.z), to.y, 3 + Math.hypot(to.x - n.x - 0.5, to.z - n.z - 0.5), to);
+      }
+    }
+    // Jumps at any angle onto any standable block within reach across a gap (the user, 2026-12-17: Trap
+    // Master's pillars sit off the eight ways, so no jump was found), taking off from the block's edge.
+    if (cellJumps < ROUTE_CELL_JUMPS && ROUTE_WAYS.some(([dx, dz]) => ground(n.x + dx, n.z + dz, n.y) === undefined)) {
+      cellJumps++;
+      for (let dx = -CELL_JUMP_REACH; dx <= CELL_JUMP_REACH; dx++) {
+        for (let dz = -CELL_JUMP_REACH; dz <= CELL_JUMP_REACH; dz++) {
+          const d = Math.hypot(dx, dz);
+          if (d < 1.9 || d > CELL_JUMP_REACH) continue;
+          const level = ground(n.x + dx, n.z + dz, n.y);
+          if (typeof level !== "number") continue;
+          const ticks = jumpTicks(level);
+          // From the takeoff block's edge to just onto the landing one.
+          if (ticks === undefined || (d - EDGE_TAKEOFF - LAND_IN) / ticks > BOT_JUMP) continue;
+          // Nothing solid in the way at head height along the jump.
+          let clear = true;
+          for (const t of [0.25, 0.5, 0.75]) {
+            const cx = n.x + 0.5 + dx * t;
+            const cz = n.z + 0.5 + dz * t;
+            if (!walkThrough(blockId(dimension, { x: cx, y: n.y + 1.5, z: cz })) || !walkThrough(blockId(dimension, { x: cx, y: n.y + Math.max(0, level) + 2.2, z: cz }))) clear = false;
+          }
+          if (!clear) continue;
+          const landing = { x: n.x + dx + 0.5 - (dx / d) * LAND_IN, y: n.y + level, z: n.z + dz + 0.5 - (dz / d) * LAND_IN };
+          add(n.x + dx, n.z + dz, n.y + level, 3 + d, landing, true);
+        }
       }
     }
     // A jump a player made from about here (when a bot can make it).
@@ -1146,6 +1179,11 @@ function chase(play: Play, who: Who, target: Vector3, speed: number, near: numbe
     routes.delete(body.id);
     return walkStraight(play, who, target, speed, near);
   }
+  // Stuck a while: the way a player went from here, copied.
+  if (mimic(play, body, target, gap, walkPace(play, speed, gap))) {
+    routes.delete(body.id);
+    return false;
+  }
   const tick = system.currentTick;
   let route = routes.get(body.id);
   // A route that's gone stale (it missed a jump, got stuck, was pushed) is dropped.
@@ -1182,6 +1220,15 @@ function chase(play: Play, who: Who, target: Vector3, speed: number, near: numbe
   if (stop.jump) {
     const sx = stop.x - at.x;
     const sz = stop.z - at.z;
+    // First to the edge of its block, the way it jumps, as players do (a longer reach).
+    const long = Math.hypot(sx, sz) || 1;
+    const edge = { x: at.x + (sx / long) * 0.15, z: at.z + (sz / long) * 0.15 };
+    const takeoff = { x: Math.floor(at.x) + 0.5 + (sx / long) * EDGE_TAKEOFF, z: Math.floor(at.z) + 0.5 + (sz / long) * EDGE_TAKEOFF };
+    if (Math.hypot(takeoff.x - at.x, takeoff.z - at.z) > 0.12 && groundLevel(play.dimension, edge.x, edge.z, at.y) === 0 && Math.floor(edge.x) === Math.floor(at.x) && Math.floor(edge.z) === Math.floor(at.z)) {
+      stepToward(body, { x: takeoff.x, y: at.y, z: takeoff.z }, Math.min(pace, 0.15), 0.05);
+      route.stamp = tick;
+      return false;
+    }
     const way = Math.abs(sx) > Math.abs(sz) ? { x: Math.sign(sx), z: 0 } : { x: 0, z: Math.sign(sz) };
     let to = (stop.copy ? undefined : landingAlong(play.dimension, at, way.x, way.z, BOT_JUMP)) ?? stop;
     if (play.random() < botSlip(play, MISS_ODDS)) to = { x: at.x + (to.x - at.x) * MISS_SHARE, y: to.y, z: at.z + (to.z - at.z) * MISS_SHARE };
@@ -1193,6 +1240,121 @@ function chase(play: Play, who: Who, target: Vector3, speed: number, near: numbe
   if (!route.stops.length) routes.delete(body.id);
   else if (stop !== route.stops[0]) route.stamp = tick;
   return false;
+}
+
+/** A point of a player's recorded moves: where they were, and whether on the ground. */
+export interface MovePoint {
+  at: Vector3;
+  ground: boolean;
+}
+/** A ground point is kept once a player's this far from the last; in the air every tick's is. The most kept per player. */
+const MOVE_STEP = 0.25;
+const MOVES_KEPT = 3000;
+const recorded = new WeakMap<Play, { at: number; ways: Map<string, MovePoint[]> }>();
+
+/**
+ * Every player's moves this minigame, kept each tick (the runner calls it every tick from Go), for
+ * bots to copy: where they walked, and every tick of each jump, so a bot replays a jump (a sprint jump,
+ * a slime bounce) exactly as the player made it (the user, 2026-12-17: bots should mimic real players).
+ */
+export function recordMoves(play: Play): Map<string, MovePoint[]> {
+  let memory = recorded.get(play);
+  if (!memory) recorded.set(play, (memory = { at: -1, ways: new Map() }));
+  if (memory.at === system.currentTick) return memory.ways;
+  memory.at = system.currentTick;
+  for (const who of play.inPlay()) {
+    const player = who.player;
+    if (!player) continue;
+    try {
+      const at = { ...player.location };
+      const ground = player.isOnGround;
+      let way = memory.ways.get(who.key);
+      if (!way) memory.ways.set(who.key, (way = []));
+      const last = way[way.length - 1];
+      // A jump of more than a few blocks in one tick is a teleport (sent back): its own way from there.
+      if (last && Math.hypot(at.x - last.at.x, at.y - last.at.y, at.z - last.at.z) > 3) way.length = 0;
+      else if (last && ground && last.ground && Math.hypot(at.x - last.at.x, at.y - last.at.y, at.z - last.at.z) < MOVE_STEP) continue;
+      way.push({ at, ground });
+      if (way.length > MOVES_KEPT) way.splice(0, way.length - MOVES_KEPT);
+    } catch {
+      // gone
+    }
+  }
+  return memory.ways;
+}
+
+/** One tick of a bot replaying recorded moves from `way[index]`: walking to ground points, flying through air ones as the player did. The next index, or -1 when it's lost the way. */
+export function replayMoves(body: Entity, way: readonly MovePoint[], index: number, pace: number): number {
+  const at = body.location;
+  let i = index;
+  // Ground points it's on or past are done.
+  while (i < way.length && way[i].ground && flat(way[i].at, at) < 0.35 && Math.abs(way[i].at.y - at.y) < 0.7) i++;
+  const next = way[i];
+  if (!next) return way.length;
+  if (Math.hypot(next.at.x - at.x, next.at.z - at.z) > 3 || Math.abs(next.at.y - at.y) > 2.5) return -1;
+  if (next.ground) {
+    stepToward(body, next.at, pace, 0.3);
+    return i;
+  }
+  // A jump: it leaves from where the player left the ground, and each tick goes where they were.
+  if (way[i - 1]?.ground && !standing(body)) return i;
+  moveBot(body, next.at.x - at.x, next.at.y - at.y, next.at.z - at.z);
+  return i + 1;
+}
+
+/** Bots copying a player's recorded moves now, by body id: whose, from where, to where, and since when on this point. */
+const mimicking = new Map<string, { way: readonly MovePoint[]; index: number; end: number; since: number }>();
+/** How long a bot goes without getting nearer its target before it looks for a player's way to copy, and its best gap so far. */
+const MIMIC_AFTER = 40;
+const progress = new Map<string, { best: number; at: number; target: Vector3 }>();
+/** How much nearer a copied stretch must end than the bot is now (blocks), and how far on along a player's way it looks. */
+const MIMIC_GAIN = 1.5;
+const MIMIC_LOOK = 400;
+
+/** A stretch of a player's recorded moves that starts where the bot stands and ends nearer `target`: the best one, or undefined. */
+function stretchToCopy(play: Play, at: Vector3, target: Vector3): { way: readonly MovePoint[]; index: number; end: number } | undefined {
+  const now = flat(at, target);
+  let best: { way: readonly MovePoint[]; index: number; end: number; gain: number } | undefined;
+  for (const way of recordMoves(play).values()) {
+    for (let i = 0; i < way.length; i++) {
+      const point = way[i];
+      if (!point.ground || flat(point.at, at) > 1 || Math.abs(point.at.y - at.y) > 0.7) continue;
+      for (let j = i + 1; j < Math.min(way.length, i + MIMIC_LOOK); j++) {
+        if (!way[j].ground) continue;
+        const gain = now - flat(way[j].at, target);
+        if (gain >= MIMIC_GAIN && (!best || gain > best.gain)) best = { way, index: i, end: j, gain };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Copying a player (chase calls it): a bot that's stopped getting nearer `target` replays the stretch of
+ * a player's moves that took them from where it stands to nearer it. True while it's copying (this
+ * tick's step is taken), false when there's nothing to copy.
+ */
+function mimic(play: Play, body: Entity, target: Vector3, gap: number, pace: number): boolean {
+  const tick = system.currentTick;
+  let copy = mimicking.get(body.id);
+  if (!copy) {
+    let seen = progress.get(body.id);
+    if (!seen || flat(seen.target, target) > 1.5 || gap < seen.best - 0.5) progress.set(body.id, (seen = { best: gap, at: tick, target }));
+    if (tick - seen.at < MIMIC_AFTER) return false;
+    const found = stretchToCopy(play, body.location, target);
+    progress.set(body.id, { best: gap, at: tick, target });
+    if (!found) return false;
+    mimicking.set(body.id, (copy = { ...found, since: tick }));
+  }
+  const index = replayMoves(body, copy.way, copy.index, pace);
+  if (index !== copy.index) copy.since = tick;
+  copy.index = index;
+  if (index < 0 || index > copy.end || tick - copy.since > STOP_TICKS) {
+    mimicking.delete(body.id);
+    progress.set(body.id, { best: gap, at: tick, target });
+    return index >= 0;
+  }
+  return true;
 }
 
 /** Ticks between the points kept of each player's way, how far apart they are at least, and the most kept for each. */

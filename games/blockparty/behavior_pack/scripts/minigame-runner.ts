@@ -54,6 +54,7 @@ import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-code
 import { clearCamera as forgetCamera, eventCue, playCue, playMusic, playRaw, setFree, stopMusic } from "./sounds.ts";
 import { ARENAS, CAMERA_PATH, MARKUP, PODIUM_ID, TILED } from "./minigames/arenas.ts";
 import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
+import { recordMoves } from "./minigames/common.ts";
 
 /** Where arenas go: the middle of the floor (the map's arena slot's, or far east of the board), and the slot's size across (x by z) when there is one. */
 export interface ArenaPlace {
@@ -437,10 +438,12 @@ export class MinigameRunner {
         // Behind the stars, high over the rules camera, or on the camera path's first marker; it moves as they go.
         if (shots[0]) for (const one of watching) setFree(one.player, { location: { x: shots[0].x, y: shots[0].y, z: shots[0].z }, rotation: { x: shots[0].pitch, y: shots[0].yaw } });
         else this.rulesCamera(watching, field, "above");
-        // The music from here, every time, where the camera ends up (the path's last marker or the rules camera): it fades in as the camera comes to it (the user, 2026-12-17).
-        const last = shots[shots.length - 1];
+        // The music from here to the end, started once at every camera marker (or the rules camera) and every spawn, all in step:
+        // it fades in as the camera comes and is there wherever the players play (the user, 2026-12-17).
+        const heardAt: Vector3[] = shots.length > 0 ? [...shots] : [rulesCameraOf(field).location];
+        sides.forEach((side, s) => side.forEach((_, m) => heardAt.push(spotOf(s, m))));
         stopMusic();
-        playMusic("music.minigame", this.host.random, last ? { x: last.x, y: last.y, z: last.z } : rulesCameraOf(field).location);
+        playMusic("music.minigame", this.host.random, musicSpots(heardAt));
         await this.host.scope.wait(BOTS_AFTER);
         sides.forEach((side, s) =>
           side.forEach((who, m) => {
@@ -490,9 +493,6 @@ export class MinigameRunner {
         // Go is the countdown's subtitle, never the dialogue box (the user, 2026-12-17); a minigame whose own start says so has none.
         if (!def.quietStart) this.host.headline(def.name, `§a${line("minigame.go")}`, NOTICE.count + 10);
         playCue(eventCue("minigame.go"));
-        // From Go the music is wherever each player hears from (their eyes or the minigame's camera), all over the arena: it starts again there.
-        stopMusic();
-        playMusic("music.minigame", this.host.random);
         for (const who of everyone) if (who.player) setMoving(who.player, true);
         for (const who of everyone) this.playing.add(who.key);
         // Vanilla's hotbar from Go: empty, for what the minigame hands out.
@@ -579,6 +579,8 @@ export class MinigameRunner {
         scope.interval(() => {
           for (const who of everyone) if (who.player) mendAll(who.player);
         }, 10);
+        // Every player's moves, every tick, for bots to copy (common.ts recordMoves).
+        scope.interval(() => recordMoves(play), 1);
         // What the map dropped as it was laid (a flower on stone) never gets picked up (the user, 2026-12-17): swept till a moment after Go.
         this.sweepDrops(field);
         // A dripleaf that breaks while it plays (a log moving beside it) comes back as it was.
@@ -1328,6 +1330,21 @@ function flatAway(from: Vector3, to: Vector3): { x: number; z: number } {
 }
 
 /** An arena's middle, on its floor. */
+/** Music spots closer than this to one kept already add nothing: the near copy is full within 3 blocks, silent past 26. */
+const MUSIC_APART = 10;
+/** The most spots one song plays from at once (each is a sound playing for every player). */
+const MUSIC_SPOTS = 12;
+
+/** The places music starts from: the first of any close together, at most MUSIC_SPOTS, as plain points. */
+function musicSpots(places: readonly Vector3[]): Vector3[] {
+  const kept: Vector3[] = [];
+  for (const { x, y, z } of places) {
+    if (kept.length >= MUSIC_SPOTS) break;
+    if (kept.every((one) => Math.hypot(one.x - x, one.y - y, one.z - z) >= MUSIC_APART)) kept.push({ x, y, z });
+  }
+  return kept;
+}
+
 function middleOf(field: Field): Vector3 {
   return { x: field.min.x + field.size[0] / 2, y: field.min.y, z: field.min.z + field.size[2] / 2 };
 }
