@@ -24,6 +24,7 @@ export default defineGame({
   test: true,
   waitForPlayersSeconds: 10,
   countdownSeconds: 0,
+  goTitle: false,
   // No clock: the tests run until everyone leaves or someone picks End in the Tests menu.
   timeLimitSeconds: 0,
   endDelaySeconds: 3,

@@ -248,6 +248,8 @@ export interface GameConfig {
   waitForPlayersSeconds?: number;
   /** The frozen countdown at the spawns before the match, in seconds; 0 for none. Default 5. */
   countdownSeconds?: number;
+  /** False drops the "Go!" title (and its chime) as the match starts. Default true. */
+  goTitle?: boolean;
   timeLimitSeconds?: number;
   endDelaySeconds?: number;
   /** Players who arrive after the start: sent back, spectating, or joining in. Default "spectate". */

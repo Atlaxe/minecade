@@ -1658,11 +1658,13 @@ export abstract class Minigame<C extends GameConfig = GameConfig> {
     }, 20);
 
     for (const participant of this.roster.all()) this.spawn(participant.name, "start");
-    for (const participant of this.roster.all()) {
-      const team = this.teamOf(participant.name);
-      this.title(say.success("Go!"), team ? say.minor(`You're on the ${nameOf(`${team.name} team`, team.color)}`) : say.minor(this.config.name), participant.name);
+    if (this.config.goTitle !== false) {
+      for (const participant of this.roster.all()) {
+        const team = this.teamOf(participant.name);
+        this.title(say.success("Go!"), team ? say.minor(`You're on the ${nameOf(`${team.name} team`, team.color)}`) : say.minor(this.config.name), participant.name);
+      }
+      this.chime("go");
     }
-    this.chime("go");
     this.contestSides = this.roster.standingSides().length;
     try {
       this.onStart();
