@@ -1639,6 +1639,9 @@ export class BoardLoop {
         const seat = this.seats.get(key);
         if (seat) seat.coins -= bet;
         this.spent(key, bet);
+        // Marked shown now, so the watcher leaves the loss to the cuts (battleRules) instead of showing it too.
+        const who = here.find((one) => one.key === key);
+        if (who) this.markShown(who, undefined, "coin", bet);
         pot += bet;
       }
       this.host.everyone(line("minigame.battle.pot", { coins: count(pot, "coin") }));
@@ -1653,7 +1656,7 @@ export class BoardLoop {
 
   /**
    * Chris's Battle lines, and while he says the pot's, the camera cuts to each player in turn as their
-   * bet leaves their head (the user, 2026-12-04). The coins are already taken (minigameRound).
+   * bet leaves their head (the user, 2026-12-04). The coins are already taken and marked shown (minigameRound).
    */
   private async battleRules(here: readonly Who[], bets: ReadonlyMap<string, number>): Promise<void> {
     const { stage } = this.host;
@@ -1664,7 +1667,7 @@ export class BoardLoop {
         if (bet <= 0 || stage.skipping || !who.body.isValid) continue;
         stage.onSeat(who);
         await this.host.scope.wait(HAND_OVER_LEAD);
-        await this.transfer(who, undefined, "coin", bet);
+        await this.transfer(who, undefined, "coin", bet, true);
         await this.host.scope.wait(HAND_OVER_HOLD);
       }
       if (!stage.skipping) stage.backTo(back);
