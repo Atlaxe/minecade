@@ -191,6 +191,8 @@ const BEAM_TICKS = 10;
 const MOOD_TICKS = 2;
 /** A hand-over (handOver): ticks a shot of a seat is up before anything flies, and ticks it stays once the last has gone or landed. */
 const HAND_OVER_LEAD = 5;
+/** Ticks the game holds after a scene's last line before it moves on (the user, 2026-12-17: the Warden's end was abrupt). */
+const TALK_GAP = 20;
 const HAND_OVER_HOLD = 10;
 /** A bettor who bets nothing shakes their head this long (the clip is 1.4 s) before the camera moves on. */
 const NO_BET_WAIT = 30;
@@ -332,6 +334,11 @@ export class BoardLoop {
 
   unfeature(): void {
     this.featuring.clear();
+  }
+
+  /** A scene's talk is over: a second's pause before the NPC goes and the game moves on (none while skipping). */
+  async afterTalk(): Promise<void> {
+    if (!this.host.stage.skipping && !this.host.scope.disposed) await this.host.scope.wait(TALK_GAP);
   }
 
   /** The seats here and on the board now (bodies there, not off in a minigame), in turn order. */

@@ -238,6 +238,7 @@ export class SpacePlay {
       }
       await this.host.say(bought || sold ? "shop.bye" : "shop.nothing", { player: who.name }, false, who);
     } finally {
+      await this.loop.afterTalk();
       if (resident) stage.backToSpace(resident);
       else stage.leave(VILLAGER);
     }
@@ -350,6 +351,7 @@ export class SpacePlay {
       if (picked) await this.chanceOutcome(who, picked, late);
       await this.host.say("chance.bye", { player: who.name }, false, who);
     } finally {
+      await this.loop.afterTalk();
       stage.leave(WITCH);
     }
   }
@@ -611,6 +613,7 @@ export class SpacePlay {
       await this.host.say("warden.leaves", { player: who.name }, false, who);
       if (results) await this.loop.showResults(before);
     } finally {
+      await this.loop.afterTalk();
       stage.remove(WARDEN);
     }
   }

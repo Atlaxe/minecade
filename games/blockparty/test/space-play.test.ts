@@ -96,6 +96,7 @@ function fake(round = 5, of = 15): Fake {
     get turnState() {
       return turn;
     },
+    afterTalk: async () => undefined,
     seatOf: (key: string) => seats.get(key),
     here,
     turnOrder: () => names.map((name) => name.toLowerCase()),

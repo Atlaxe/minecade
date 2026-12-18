@@ -93,6 +93,7 @@ export class ItemPlay {
           break;
       }
     } finally {
+      await this.loop.afterTalk();
       // Whoever the item brought leaves their way (the Enderman teleports away; the rest just go).
       this.host.stage.leave(ACTOR);
     }
