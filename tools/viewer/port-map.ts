@@ -338,7 +338,8 @@ export async function portChoices(root: string, target: string, map: string): Pr
   if (!source || !source.maps.includes(map)) return { status: 404, error: `there's no map ${target}/${map} in the map store` };
   const config = readConfig(join(source.mapsDir, map, "map.json"));
   const cutting = cuttingFor(root);
-  const others = [...games.filter((game) => game.id !== target && game.id !== "lobby"), ...games.filter((game) => game.id !== target && game.id === "lobby")];
+  // A game's arenas (Block Party's minigames) are never a port target.
+  const others = [...games.filter((game) => game.id !== target && game.id !== "lobby" && !game.arena), ...games.filter((game) => game.id !== target && game.id === "lobby")];
   return {
     status: 200,
     name: config?.name || map,
@@ -427,13 +428,14 @@ export function portedText(pictured: boolean, carried: readonly CarryKind[]): st
 }
 
 /** Every game and the lobby, with their maps, map.borrow and the rules their maps are checked against. */
-async function portGames(root: string): Promise<(PortGame & { mapsDir: string; rules: EditorRules })[]> {
+async function portGames(root: string): Promise<(PortGame & { mapsDir: string; rules: EditorRules; arena: boolean })[]> {
   return (await listTargets(root)).map((target) => ({
     id: target.id,
     name: target.name,
     maps: target.maps,
     mapsDir: target.mapsDir,
     rules: target.rules,
+    arena: target.arena !== undefined,
     ...(target.rules.requires?.borrow ? { borrow: target.rules.requires.borrow } : {}),
   }));
 }

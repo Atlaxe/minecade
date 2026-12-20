@@ -33,6 +33,8 @@ interface Target {
   id: string;
   name: string;
   maps: { id: string; name: string }[];
+  /** Set on a game's arena (Block Party's minigames), which is never a game to export to. */
+  arenaOf?: string;
 }
 
 /** Pixels a block at most, and how far a grip reaches, in pixels. */
@@ -567,8 +569,8 @@ async function main(): Promise<void> {
 
   // ---- Export to map: the game, a name and an id, as in-game Select's Export to Map asks.
   const gameSelect = $<HTMLSelectElement>("game");
-  // The games first, the lobby last.
-  gameSelect.replaceChildren(...[...targets.filter((target) => target.id !== "lobby"), ...targets.filter((target) => target.id === "lobby")].map((target) => el("option", { value: target.id }, target.name)));
+  // The games first, the lobby last; never an arena (Block Party's minigames).
+  gameSelect.replaceChildren(...[...targets.filter((target) => target.id !== "lobby" && !target.arenaOf), ...targets.filter((target) => target.id === "lobby")].map((target) => el("option", { value: target.id }, target.name)));
   try {
     const last = localStorage.getItem(GAME_STORE);
     if (last && targets.some((target) => target.id === last)) gameSelect.value = last;

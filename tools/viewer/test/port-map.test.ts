@@ -214,6 +214,9 @@ describe("Port to another game in the map store", () => {
     const ids = answer.games.map((game) => game.id);
     expect(ids).not.toContain("quiver");
     expect(ids.at(-1)).toBe("lobby");
+    // Block Party's minigames are never offered; the board game is.
+    expect(ids.filter((id) => id.startsWith("blockparty-"))).toEqual([]);
+    expect(ids).toContain("blockparty");
     const gunfight = answer.games.find((game) => game.id === "gunfight")!;
     // Gunfight plays Siege's maps, and Siege has a "kgb".
     expect(gunfight.suggested).toBe("kgb-2");
