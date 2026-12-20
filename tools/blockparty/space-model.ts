@@ -387,6 +387,25 @@ export function modelInfo(size: Measure, cells: readonly FloorCell[]): object {
   };
 }
 
+/** The map editor's marker models (tools/editor/marker-models.ts): its Spaces tool shows each space as this model in its type's texture. */
+export const MARKERS_DIR = join(GAME, "markers");
+export const editorMarkerName = (type: string) => `space_${type}`;
+
+export interface EditorMarker {
+  name: string;
+  geometry: GeometryFile;
+  /** A picture of the user's own to copy beside it, else Minecraft's texture by its path. */
+  texture: { file: string } | { path: string };
+}
+
+/** The model once for each type, with the type's texture. */
+export function editorMarkers(file: SpacesFile, model: GeometryFile, pack = PACK): EditorMarker[] {
+  return TYPE_IDS.map((type) => {
+    const own = ownPicture(file.types[type], pack);
+    return { name: editorMarkerName(type), geometry: model, texture: own ? { file: own } : { path: file.types[type] } };
+  });
+}
+
 /** The terrain texture entry for the floor block's clear texture. */
 export function terrainTextures(existing: Record<string, unknown> | undefined): object {
   const data = (existing?.texture_data as Record<string, unknown> | undefined) ?? {};

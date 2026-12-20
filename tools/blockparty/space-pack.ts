@@ -8,7 +8,9 @@
 //   - the marker's floor block (behavior_pack/blocks/space_floor.json), its clear texture and its
 //     terrain texture entry;
 //   - games/blockparty/space-model.json, what the game reads: the types' order, the floor's blocks
-//     and the sizes.
+//     and the sizes;
+//   - games/blockparty/markers/space_<type>.*, the map editor's marker for each type (the model in
+//     its texture), which its Spaces tool draws for the spaces.
 //
 // Run it after changing the model in Blockbench or spaces.json:
 //
@@ -16,7 +18,7 @@
 //
 // It checks both first and writes nothing if they have problems. games/blockparty/test/spaces.test.ts
 // fails while the files and the two disagree.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { VanillaTextures } from "../build/vanilla-textures.ts";
 import { blankImage, encodePng } from "../skins/png.ts";
@@ -27,11 +29,13 @@ import {
   FLOOR_FILE,
   FLOOR_TEXTURE,
   INFO_FILE,
+  MARKERS_DIR,
   MODEL_FILE,
   OWN_PICTURES,
   PACK,
   TERRAIN_FILE,
   clientEntity,
+  editorMarkers,
   fitModel,
   floorBlock,
   floorCells,
@@ -94,6 +98,14 @@ mkdirSync(dirname(clear), { recursive: true });
 writeFileSync(clear, encodePng(blankImage(16, 16)));
 writeFileSync(TERRAIN_FILE, json(terrainTextures(existsSync(TERRAIN_FILE) ? JSON.parse(readFileSync(TERRAIN_FILE, "utf8")) : undefined)));
 writeFileSync(INFO_FILE, json(modelInfo(size, cells)));
+// The map editor's markers, one per type (the old ones first taken away, a type may have gone).
+mkdirSync(MARKERS_DIR, { recursive: true });
+for (const old of readdirSync(MARKERS_DIR)) if (old.startsWith("space_")) rmSync(join(MARKERS_DIR, old));
+for (const marker of editorMarkers(spaces, fitted)) {
+  writeFileSync(join(MARKERS_DIR, `${marker.name}.geo.json`), modelText(marker.geometry));
+  if ("file" in marker.texture) copyFileSync(marker.texture.file, join(MARKERS_DIR, `${marker.name}.png`));
+  else writeFileSync(join(MARKERS_DIR, `${marker.name}.texture`), `${marker.texture.path}\n`);
+}
 
 const cubes = geometry.bones.reduce((sum, bone) => sum + (bone.cubes?.length ?? 0), 0);
 console.log(`Space marker written: ${cubes} cube${cubes === 1 ? "" : "s"}, ${size.reach[0] * 2} x ${size.reach[1] * 2} pixels across, its top ${size.top} up, its floor ${cells.length} block${cells.length === 1 ? "" : "s"}.`);

@@ -1,0 +1,21 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {"identifier":"geometry.blockparty.space","texture_width":16,"texture_height":16,"visible_bounds_width":3,"visible_bounds_height":0.875,"visible_bounds_offset":[0,0.1875,0]},
+      "bones": [
+        {
+          "name": "pedestal",
+          "pivot": [0,0,0],
+          "cubes": [
+            {
+              "origin": [-20,0,-20],
+              "size": [40,6,40],
+              "uv": {"north":{"uv":[0,0],"uv_size":[16,2.4]},"east":{"uv":[0,0],"uv_size":[16,2.4]},"south":{"uv":[0,0],"uv_size":[16,2.4]},"west":{"uv":[0,0],"uv_size":[16,2.4]},"up":{"uv":[0,0],"uv_size":[16,16]}}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

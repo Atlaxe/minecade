@@ -12,11 +12,13 @@ import {
   FLOOR_TEXTURE,
   FLOOR_TEXTURE_ID,
   INFO_FILE,
+  MARKERS_DIR,
   MODEL_FILE,
   PACK,
   TERRAIN_FILE,
   TYPE_IDS,
   clientEntity,
+  editorMarkers,
   fitCube,
   fitModel,
   floorBlock,
@@ -181,6 +183,14 @@ describe("the files space-pack.ts writes", () => {
     expect(readJson(INFO_FILE)).toEqual(modelInfo(size, cells));
     expect(existsSync(join(PACK, `${FLOOR_TEXTURE}.png`))).toBe(true);
     expect(readJson(TERRAIN_FILE).texture_data[FLOOR_TEXTURE_ID]).toEqual({ textures: FLOOR_TEXTURE });
+  });
+
+  it(`has the map editor's marker for every type, the model in the type's texture (${RUN})`, () => {
+    for (const marker of editorMarkers(file, model)) {
+      expect(readJson(join(MARKERS_DIR, `${marker.name}.geo.json`))).toEqual(model);
+      if ("file" in marker.texture) expect(existsSync(join(MARKERS_DIR, `${marker.name}.png`))).toBe(true);
+      else expect(readFileSync(join(MARKERS_DIR, `${marker.name}.texture`), "utf8").trim()).toBe(marker.texture.path);
+    }
   });
 
   it("gives the marker's entity a type for every space type and a lit switch, synced to the client", () => {

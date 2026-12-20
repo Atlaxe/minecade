@@ -9,7 +9,9 @@ import { existsSync, readFileSync, unwatchFile, watchFile } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { EditorRules, MapConfig } from "@minecade/minigame-core/config";
+import { VanillaTextures } from "../build/vanilla-textures.ts";
 import { listMarkerModels } from "../editor/marker-models.ts";
+import { encodePng } from "../skins/png.ts";
 import { loadTarget } from "../editor/targets.ts";
 import { storeDir, workingDir } from "../maps/paths.ts";
 import { worldStamp } from "./view-file.ts";
@@ -63,10 +65,18 @@ export async function viewerMap(root: string, target: string, map: string): Prom
   const models: ViewerMap["models"] = {};
   for (const model of (await listMarkerModels(root)).filter((candidate) => candidate.target === target)) {
     const geometry = JSON.parse(await readFile(model.geometry, "utf8")) as GeometryFile;
-    const texture = `data:image/png;base64,${(await readFile(model.texture)).toString("base64")}`;
-    models[model.model] = { geometry, texture };
+    // A texture of Minecraft's comes from the game on this PC; without it the model is drawn as a post.
+    const png = "file" in model.texture ? await readFile(model.texture.file) : vanillaPng(model.texture.path);
+    if (!png) continue;
+    models[model.model] = { geometry, texture: `data:image/png;base64,${png.toString("base64")}` };
   }
   return { status: 200, map: { config, stamp: stampOf(text), targetName: loaded.name, rules: loaded.rules, shapes: await markerShapes(root), models } };
+}
+
+/** A texture of Minecraft's as a PNG ("textures/blocks/gold_block"), if Minecraft is on this PC. */
+function vanillaPng(path: string): Buffer | undefined {
+  const image = VanillaTextures.load()?.picture(path);
+  return image ? encodePng(image) : undefined;
 }
 
 /** Only the map as it is now, and its stamp (the page reads it again after a change made elsewhere). */

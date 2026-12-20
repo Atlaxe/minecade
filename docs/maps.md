@@ -252,7 +252,9 @@ such as the lobby's terminal); or `{ model: "<name>" }`, the game's own model. I
 `teamSpawns: { marker }`, and on `spectatorSpawn` and `queueSpawn` as `{ marker }` instead of
 `true`. A model is two files in the game's folder (the lobby's: `lobby/markers/`):
 `markers/<name>.geo.json` (a Bedrock entity geometry, its feet at the entry's spot and its front
-facing the entry's facing) and `markers/<name>.png`, its texture. Names are lowercase letters,
+facing the entry's facing) and `markers/<name>.png`, its texture (or `markers/<name>.texture`,
+holding a texture path of Minecraft's such as `textures/blocks/gold_block`: Block Party's Spaces
+tool draws each space as `space_<type>`, which `tools/blockparty/space-pack.ts` writes). Names are lowercase letters,
 digits and `_`. The map editor adds every game's models to its resource pack when it starts, draws
 them on the markers and on the aim cursor while one is placed, and draws a model it doesn't have
 as a post. Its markers can be hit anywhere on the model: the editor's behavior pack gets a hitbox

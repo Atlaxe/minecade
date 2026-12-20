@@ -1,5 +1,7 @@
 // A game's own marker models (map config `marker: { model }`): markers/<model>.geo.json and
-// markers/<model>.png in the game's folder (the lobby's: lobby/markers/). The editor's template
+// markers/<model>.png in the game's folder (the lobby's: lobby/markers/), or in place of the
+// picture markers/<model>.texture, a texture of Minecraft's by its path (Block Party's spaces:
+// tools/blockparty/space-pack.ts writes them, as Mojang's pictures stay out of git). The editor's template
 // build adds every one to the editor's resource pack, numbered after the built-in marker styles
 // (editor/behavior_pack/scripts/lists.ts MARKER_STYLES), and each target's rules carry its models'
 // numbers so the pack can draw them: on the markers, and on the aim cursor while one is placed. A
@@ -35,7 +37,8 @@ export interface MarkerModel {
   /** The model's name, as the config's `{ model }` says it. */
   model: string;
   geometry: string;
-  texture: string;
+  /** Its picture's file, or a texture of Minecraft's ("textures/blocks/gold_block") to use as is. */
+  texture: { file: string } | { path: string };
   /** Its number for the marker's minecade:style. */
   style: number;
 }
@@ -50,8 +53,10 @@ export async function listMarkerModels(root: string): Promise<MarkerModel[]> {
     for (const file of (await readdir(dir)).sort()) {
       const model = file.endsWith(".geo.json") ? file.slice(0, -".geo.json".length) : undefined;
       if (model === undefined || !NAME.test(model)) continue;
-      const texture = join(dir, `${model}.png`);
-      if (!existsSync(texture)) continue;
+      const picture = join(dir, `${model}.png`);
+      const named = join(dir, `${model}.texture`);
+      const texture = existsSync(picture) ? { file: picture } : existsSync(named) ? { path: (await readFile(named, "utf8")).trim() } : undefined;
+      if (!texture) continue;
       found.push({ target, model, geometry: join(dir, file), texture });
     }
   }
@@ -97,11 +102,11 @@ export async function addMarkerModels(pack: string, models: MarkerModel[]): Prom
     first.description.identifier = identifier;
     geo["minecraft:geometry"] = [first];
     await writeFile(join(pack, "models", "entity", "markers", `${name}.geo.json`), JSON.stringify(geo, null, 2));
-    await copyFile(model.texture, join(pack, "textures", "entity", "markers", `${name}.png`));
+    if ("file" in model.texture) await copyFile(model.texture.file, join(pack, "textures", "entity", "markers", `${name}.png`));
     const key = `model_${model.style}`;
     for (const description of descriptions) {
       description.geometry[key] = identifier;
-      description.textures[key] = `textures/entity/markers/${name}`;
+      description.textures[key] = "path" in model.texture ? model.texture.path : `textures/entity/markers/${name}`;
     }
     for (const list of lists) {
       list.shapes.push(`Geometry.${key}`);

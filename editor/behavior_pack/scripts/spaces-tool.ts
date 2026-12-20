@@ -12,7 +12,7 @@
 //     to (then hit the space it should lead to: closes the loop, rejoins a shortcut), and Delete.
 //   - The map menu's settings for the tool: Deal again (every unlocked space), Board check (the
 //     report in chat, as /boardcheck), and every space (tap one for its screen).
-// Spaces are markers in their type's color; while the tool is out, dots show each link with an
+// Spaces are the game's own space model in its type's texture (else posts in its type's color); while the tool is out, dots show each link with an
 // arrowhead at the space it leads to, and a ring of dots marks the player's previous space.
 import { world, type Player, type Vector3 } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -140,19 +140,21 @@ export class SpacesTool {
     }
   }
 
-  /** Every space's marker, in its type's color. */
+  /** Every space's marker: the game's own model for its type (Block Party's space_<type>, its board as it plays), else a post in its type's color. */
   markers(config: MapConfig): SpaceMarker[] {
     const types = new Map((this.board?.types ?? []).map((type) => [type.id, type]));
+    const models = this.host.rules.markerModels ?? {};
     return spacesOf(config).map((space) => {
       const type = types.get(space.type ?? "");
+      const model = models[`space_${space.type}`];
       return {
         key: `space:${space.id}`,
         space: space.id,
         label: `${spaceLabel(space, this.board)}${space.locked ? "\n§7locked" : ""}`,
         at: worldPoint(space.at),
         kind: MARKER_KINDS.points,
-        style: MARKER_STYLES.post,
-        ...(type ? { tint: type.color } : {}),
+        style: model ?? MARKER_STYLES.post,
+        ...(type && model === undefined ? { tint: type.color } : {}),
       };
     });
   }

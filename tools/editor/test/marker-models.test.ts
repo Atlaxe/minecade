@@ -24,6 +24,8 @@ describe("a game's own marker models", () => {
     await add(["games", "alpha"], "bomb");
     await add(["games", "alpha"], "no_texture", false);
     await add(["games", "alpha"], "Bad-Name");
+    await add(["games", "alpha"], "gold", false);
+    await writeFile(join(root, "games", "alpha", "markers", "gold.texture"), "textures/blocks/gold_block\n");
   });
 
   afterAll(() => rm(root, { recursive: true, force: true }));
@@ -34,9 +36,10 @@ describe("a game's own marker models", () => {
       ["lobby", "terminal", 3],
       ["alpha", "bomb", 4],
       ["alpha", "flag", 5],
-      ["zeta", "crate", 6],
+      ["alpha", "gold", 6],
+      ["zeta", "crate", 7],
     ]);
-    expect(markerStyles(models, "alpha")).toEqual({ bomb: 4, flag: 5 });
+    expect(markerStyles(models, "alpha")).toEqual({ bomb: 4, flag: 5, gold: 6 });
     expect(markerStyles(models, "sumo")).toEqual({});
   });
 
@@ -47,6 +50,8 @@ describe("a game's own marker models", () => {
     const entity = JSON.parse(await readFile(join(pack, "entity", "editor_marker.entity.json"), "utf8"))["minecraft:client_entity"].description;
     expect(entity.geometry.model_4).toBe("geometry.minecade.marker.alpha_bomb");
     expect(entity.textures.model_4).toBe("textures/entity/markers/alpha_bomb");
+    // A .texture file names a texture of Minecraft's, used as is.
+    expect(entity.textures.model_6).toBe("textures/blocks/gold_block");
     const controllers = JSON.parse(await readFile(join(pack, "render_controllers", "editor_marker.render_controllers.json"), "utf8")).render_controllers;
     // Style n is shape n; its texture comes after the six kinds' colors (n + 3). The tint pass draws the same.
     for (const name of ["controller.render.minecade.editor_marker", "controller.render.minecade.editor_marker_tint"]) {
@@ -72,8 +77,8 @@ describe("a game's own marker models", () => {
     const entity = JSON.parse(await readFile(join(pack, "entities", "editor_marker.json"), "utf8"))["minecraft:entity"];
     // These models have no cubes: the smallest hitbox.
     expect(entity.component_groups["minecade:model_4"]).toEqual({ "minecraft:custom_hit_test": { hitboxes: [{ width: 0.25, height: 0.25, pivot: [0, 0, 0] }] } });
-    expect(entity.events[modelEvent(4)]).toEqual({ remove: { component_groups: ["minecade:model_3", "minecade:model_5", "minecade:model_6"] }, add: { component_groups: ["minecade:model_4"] } });
-    expect(entity.events[NO_MODEL_EVENT]).toEqual({ remove: { component_groups: ["minecade:model_3", "minecade:model_4", "minecade:model_5", "minecade:model_6"] } });
+    expect(entity.events[modelEvent(4)]).toEqual({ remove: { component_groups: ["minecade:model_3", "minecade:model_5", "minecade:model_6", "minecade:model_7"] }, add: { component_groups: ["minecade:model_4"] } });
+    expect(entity.events[NO_MODEL_EVENT]).toEqual({ remove: { component_groups: ["minecade:model_3", "minecade:model_4", "minecade:model_5", "minecade:model_6", "minecade:model_7"] } });
     expect(entity.events["minecade:settings"]).toEqual({});
   });
 
