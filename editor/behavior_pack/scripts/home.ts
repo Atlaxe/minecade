@@ -275,7 +275,8 @@ export class Home {
 
   /** An empty world: the map's target, name and id, for a draft map on a glass pad. */
   private async emptyWorld(player: Player): Promise<void> {
-    const targets = this.state.catalog.targets;
+    // Games first, arenas after: Block Party's minigames would bury the games after it.
+    const targets = [...this.state.catalog.targets].sort((a, b) => Number(a.arenaOf !== undefined) - Number(b.arenaOf !== undefined));
     const form = new ModalFormData()
       .title(sideTitle("Empty world"))
       .dropdown("For", targets.map((target) => target.name))

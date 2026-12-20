@@ -76,7 +76,8 @@ export class SelectSession extends ServerSession {
     const info: SelectInfo = {
       mode: "select",
       world: this.world.name,
-      targets: this.targets.map(({ id, name, maps }) => ({ id, name, maps })),
+      // Games first, arenas after, for Export to Map's list: Block Party's minigames would bury the games after it.
+      targets: [...this.targets].sort((a, b) => Number(a.arena !== undefined) - Number(b.arena !== undefined)).map(({ id, name, maps }) => ({ id, name, maps })),
       selections: this.infos,
     };
     await writeFile(join(dir, "editor.json"), JSON.stringify(info));
