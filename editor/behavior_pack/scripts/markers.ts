@@ -44,7 +44,7 @@ export class Markers<Spec extends MarkerShape = MarkerShape> {
   private readonly chunks = new Set<string>();
   /** Cleared for a save, until resume(). */
   private paused = false;
-  /** Out of a camera's shot, until unhide(). */
+  /** Out of a camera's shot (all but the inShot ones), until unhide(). */
   private hidden = false;
 
   constructor(dimension: Dimension, scope: Scope) {
@@ -78,11 +78,22 @@ export class Markers<Spec extends MarkerShape = MarkerShape> {
     return typeof key === "string" ? this.specs.get(key) : undefined;
   }
 
+  /** A current marker that's drawn now (in a camera's shot, only the inShot ones). */
+  private drawn(key: unknown): Spec | undefined {
+    const spec = typeof key === "string" ? this.specs.get(key) : undefined;
+    return spec && (!this.hidden || spec.inShot) ? spec : undefined;
+  }
+
+  /** Its name tag now: none in a camera's shot. */
+  private labelOf(spec: Spec): string {
+    return this.hidden ? "" : spec.label;
+  }
+
   private sync(): void {
-    if (this.paused || this.hidden) return;
+    if (this.paused) return;
     const shown = new Set<string>();
     for (const entity of this.dimension.getEntities({ type: MARKER })) {
-      const spec = this.specOf(entity);
+      const spec = this.drawn(entity.getDynamicProperty(KEY_PROPERTY));
       // Turned another way: placed again below, so the line's yaw comes from the spawn.
       if (!spec || shown.has(spec.key) || !sameYaw(Number(entity.getDynamicProperty(YAW_PROPERTY) ?? 0), yawOf(spec))) {
         entity.remove();
@@ -93,16 +104,16 @@ export class Markers<Spec extends MarkerShape = MarkerShape> {
         entity.teleport(spec.at);
         this.remember(spec.at);
       }
-      if (entity.nameTag !== spec.label) entity.nameTag = spec.label;
+      if (entity.nameTag !== this.labelOf(spec)) entity.nameTag = this.labelOf(spec);
       showFacing(entity, spec);
     }
     for (const spec of this.specs.values()) {
-      if (shown.has(spec.key) || !this.dimension.isChunkLoaded(spec.at)) continue;
+      if (shown.has(spec.key) || !this.drawn(spec.key) || !this.dimension.isChunkLoaded(spec.at)) continue;
       try {
         const entity = this.dimension.spawnEntity(MARKER, spec.at, { initialRotation: yawOf(spec) });
         entity.setDynamicProperty(KEY_PROPERTY, spec.key);
         entity.setDynamicProperty(YAW_PROPERTY, yawOf(spec));
-        entity.nameTag = spec.label;
+        entity.nameTag = this.labelOf(spec);
         showFacing(entity, spec);
         this.remember(spec.at);
       } catch (error) {
@@ -126,13 +137,15 @@ export class Markers<Spec extends MarkerShape = MarkerShape> {
     return left;
   }
 
-  /** Takes every loaded marker away until unhide(), out of a camera's shot. */
+  /** Takes every loaded marker but the inShot ones away until unhide(), out of a camera's shot. */
   hide(): void {
+    if (this.hidden) return;
     this.hidden = true;
-    this.removeAll();
+    this.sync();
   }
 
   unhide(): void {
+    if (!this.hidden) return;
     this.hidden = false;
     this.sync();
   }

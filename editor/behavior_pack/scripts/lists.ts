@@ -190,6 +190,8 @@ export interface MarkerShape {
   tint?: number;
   /** Where its line points when it has no saved facing: the middle of the map. */
   look?: Facing;
+  /** Stays in a camera's shot, without its name tag: it shows something the game shows (Block Party's spaces). */
+  inShot?: boolean;
 }
 
 /** An entry's marker. */

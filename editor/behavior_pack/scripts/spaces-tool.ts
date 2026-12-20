@@ -154,6 +154,8 @@ export class SpacesTool {
         at: worldPoint(space.at),
         kind: MARKER_KINDS.points,
         style: model ?? MARKER_STYLES.post,
+        // The game's own model stays in a camera's shot (a thumbnail of the board); a post doesn't.
+        ...(model === undefined ? {} : { inShot: true }),
         ...(type && model === undefined ? { tint: type.color } : {}),
       };
     });
