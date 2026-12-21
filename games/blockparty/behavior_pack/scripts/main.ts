@@ -10,9 +10,9 @@ import { TEST_ENUM, TEST_WORDS } from "./tests-menu.ts";
 
 let current: BlockPartySpike | undefined;
 
-const MINIGAME_ENUM = "blockparty:minigameid";
+const MINIGAME_ENUM = "minecade:minigameid";
 /** /tests playminigame <id> 1 or 3: in a 1v3, play the solo (1) or one of the trio (3). */
-const SIDE_ENUM = "blockparty:minigameside";
+const SIDE_ENUM = "minecade:minigameside";
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   // The Tests menu by command (block-party-ui.md: Tests and settings as commands), since the bar's
@@ -24,7 +24,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   customCommandRegistry.registerEnum(SIDE_ENUM, ["1", "3"]);
   customCommandRegistry.registerCommand(
     {
-      name: "blockparty:tests",
+      name: "minecade:tests",
       description: "Open Block Party's Tests menu, or one of its tests by name",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,
@@ -49,7 +49,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   // /chat: Block Party hides the chat (the user, 2026-11-18); this brings it back for the player
   // who types it, and hides it again the next time.
   customCommandRegistry.registerCommand(
-    { name: "blockparty:chat", description: "Show or hide the chat in Block Party", permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false },
+    { name: "minecade:chat", description: "Show or hide the chat in Block Party", permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false },
     (origin) => {
       const player = origin.sourceEntity;
       if (player?.typeId !== "minecraft:player") return { status: CustomCommandStatus.Failure, message: "Only a player has a chat to show." };
@@ -66,7 +66,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   // /hold (testing): stops the game on the typer's turns, to try dice and items: every turn is theirs
   // and what they hold comes back after each one (spike.ts, holdGame). Typed again, the game goes on.
   customCommandRegistry.registerCommand(
-    { name: "blockparty:hold", description: "Testing: hold the game on your turns (dice and items come back), or let it go on", permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false },
+    { name: "minecade:hold", description: "Testing: hold the game on your turns (dice and items come back), or let it go on", permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false },
     (origin) => {
       const player = origin.sourceEntity;
       if (player?.typeId !== "minecraft:player") return { status: CustomCommandStatus.Failure, message: "Only a player can hold the game." };
@@ -82,7 +82,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   // /soundtest (testing): plays a few sounds straight at the typer, a second apart, each vanilla's
   // then Block Party's Environment copy (sounds.ts, sfx), naming each in chat and any error.
   customCommandRegistry.registerCommand(
-    { name: "blockparty:soundtest", description: "Testing: play vanilla sounds and Block Party's copies to you, one a second", permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false },
+    { name: "minecade:soundtest", description: "Testing: play vanilla sounds and Block Party's copies to you, one a second", permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false },
     (origin) => {
       const player = origin.sourceEntity;
       if (player?.typeId !== "minecraft:player") return { status: CustomCommandStatus.Failure, message: "Only a player can hear the sound test." };
@@ -103,15 +103,15 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   // /minigame win <name> (testing): skips the minigame on now, the named player or bot winning it
   // (their side in a team minigame), straight to its results and coins (minigame-runner.ts, win).
   // A name with spaces goes in quotes, or just its start: the one playing whose name starts with it.
-  customCommandRegistry.registerEnum("blockparty:minigameaction", ["win"]);
+  customCommandRegistry.registerEnum("minecade:minigameaction", ["win"]);
   customCommandRegistry.registerCommand(
     {
-      name: "blockparty:minigame",
+      name: "minecade:minigame",
       description: "Testing: skip the minigame on now, a player or bot winning it",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,
       mandatoryParameters: [
-        { name: "blockparty:minigameaction", type: CustomCommandParamType.Enum },
+        { name: "minecade:minigameaction", type: CustomCommandParamType.Enum },
         { name: "player", type: CustomCommandParamType.String },
       ],
     },
@@ -133,7 +133,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   customCommandRegistry.registerEnum(BOARD_CAM_ENUM, [...BOARD_CAM_WORDS]);
   customCommandRegistry.registerCommand(
     {
-      name: "blockparty:boardcam",
+      name: "minecade:boardcam",
       description: "Testing: the board camera's settings (distance, height, pitch, fov...), changed live; reset, or save to the map",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,
@@ -147,7 +147,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   customCommandRegistry.registerEnum(SPACE_CAM_ENUM, [...SPACE_CAM_WORDS]);
   customCommandRegistry.registerCommand(
     {
-      name: "blockparty:spacecam",
+      name: "minecade:spacecam",
       description: "Testing: a space's cutscene camera (way, pitch, distance, free, board, default), changed live; space <id> picks one",
       permissionLevel: CommandPermissionLevel.Any,
       cheatsRequired: false,

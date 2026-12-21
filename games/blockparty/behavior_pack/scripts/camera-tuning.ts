@@ -20,12 +20,12 @@ import { CAMERA_SETTING_KEYS } from "./board-camera.ts";
 import type { Space } from "./board.ts";
 
 /** /boardcam's enum and its words: each board camera setting by its name in BoardCameraSettings, lower case, then reset and save. */
-export const BOARD_CAM_ENUM = "blockparty:boardcamsetting";
+export const BOARD_CAM_ENUM = "minecade:boardcamsetting";
 export const BOARD_CAM_SETTINGS: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(CAMERA_SETTING_KEYS).map(([field, key]) => [field.toLowerCase(), key]));
 export const BOARD_CAM_WORDS: readonly string[] = [...Object.keys(BOARD_CAM_SETTINGS), "reset", "save"];
 
 /** /spacecam's enum and its words. */
-export const SPACE_CAM_ENUM = "blockparty:spacecamsetting";
+export const SPACE_CAM_ENUM = "minecade:spacecamsetting";
 export const SPACE_CAM_WORDS: readonly string[] = ["way", "pitch", "distance", "free", "board", "default", "space", "back", "save"];
 
 /** Said when a space's shot was brought up to show it. */

@@ -236,7 +236,7 @@ export class BoardLoop {
   private readonly pairings = new Map<string, number>();
   /** A test's jump, waiting for the turn going on to end. */
   private jump: TestJump | undefined;
-  /** Tests' hold (/blockparty:hold): the seat whose turns come round again and again, the game going no further. */
+  /** Tests' hold (/minecade:hold): the seat whose turns come round again and again, the game going no further. */
   private holder: string | undefined;
   /** What the holder's hands go back to before and after each held turn, by key (a held turn going on keeps its own after the hold moves). */
   private readonly heldHands = new Map<string, Hands>();

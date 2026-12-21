@@ -1,4 +1,4 @@
-// The Tests menu's buttons by the word /blockparty:tests takes for each (the user asked, so a test
+// The Tests menu's buttons by the word /minecade:tests takes for each (the user asked, so a test
 // opens without the menu: /tests playeranimations shows the Player animations form). main.ts
 // registers the words as the command's choices; spike.ts's menu has a button for each, in this order,
 // and runs the same thing for the word as for its button.
@@ -31,4 +31,4 @@ export const TEST_WORDS = [
 export type TestWord = (typeof TEST_WORDS)[number];
 
 /** The command's enum (main.ts). */
-export const TEST_ENUM = "blockparty:test";
+export const TEST_ENUM = "minecade:test";

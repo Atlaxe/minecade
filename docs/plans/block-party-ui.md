@@ -51,7 +51,7 @@ cutscene and camera, each line's actions, and the sound map ("The dialogue tool'
 | Chat for much of what the game says | The dialogue box bottom middle; vanilla chat hidden, `/chat` brings it back for the player who types it (the user, 2026-11-18) |
 | Titles and subtitles: whose turn, the round, a roll, the countdown, who won | Notices: the dialogue box with no speaker (the user, 2026-11-18), except whose turn and the round, which are the only titles (the user, later that day): the player's name ("Alex's") with "turn" under it, and "Round 3 / 10" alone |
 | The board's line above the hotbar: the round, whose turn, the player's coins and Stars | The round alone, as plain text bottom right ("Round 3 / 10", component `blockparty_round`, the user, 2026-11-18); a minigame's status line still shows while it's on |
-| The Tests menu on a compass in the bar (with the spike's walk settings) | `/blockparty:tests`, and settings out of the HUD (`/blockparty:settings`) |
+| The Tests menu on a compass in the bar (with the spike's walk settings) | `/minecade:tests`, and settings out of the HUD (`/minecade:settings`) |
 | Results as titles and chat | The results screen; a drop shows it to that player alone (the user, 2026-11-18) |
 | The roulette in titles, the loading screen's fade | The minigame announcement |
 | Skip and ready counted as x / y | The skip strip: Hold [sneak] to skip, and x / y (the user, 2026-11-18: no heads, no names) |
@@ -616,11 +616,11 @@ Party. Built for every change of hands, which also covers the pops above (`token
   nothing pressed there reaches the server (JSON UI buttons only do what the client's own screen
   code does with them, and scripts get no event), so it could never change a game setting. The user
   is happy with a command.
-- **`/blockparty:settings`** opens a player's own settings (reduced motion, and the rest) as a form:
+- **`/minecade:settings`** opens a player's own settings (reduced motion, and the rest) as a form:
   a custom command, registered the way `packages/minigame-core/src/building/commands.ts` does.
-- **`/blockparty:tests`** opens the Tests form the compass opens today, in test games
+- **`/minecade:tests`** opens the Tests form the compass opens today, in test games
   (`DEV_TEST_GAMES`) or for operators (proposed).
-- **A test by name** (the user, 2026-11-18): `/blockparty:tests <word>` (or `/tests <word>`) runs that
+- **A test by name** (the user, 2026-11-18): `/minecade:tests <word>` (or `/tests <word>`) runs that
   button at once, a form opening as from the menu: getstar, gotospace, skiptoround, playminigame,
   piecesettings, camerashots, jumptest, diceanditems, hold, outcomes, trader, models, lightspaces,
   playeranimations, transfers, npcs, arenas, ride, end (`tests-menu.ts`; the game offers them as you
@@ -703,12 +703,12 @@ stays as proposals.
     its cutscenes use whether the board camera turns or not; or **free**, which keeps the shots'
     own angles there while the board camera looks one way. A shot of a seat belongs to the space
     they stand on.
-  - **`/boardcam <setting> <value>`** (`blockparty:boardcam`; not `/camera`, the game's own): the
+  - **`/boardcam <setting> <value>`** (`minecade:boardcam`; not `/camera`, the game's own): the
     board camera's settings, in the Game settings' units and ranges (turns, direction, distance,
     height, pitch, fov, turndistance, turnfov, ease), for everyone at once: the view eases to the
     new values, and a cutscene shot on screen is laid again. `/boardcam` alone lists them (changes
     marked); `/boardcam reset` undoes every change not saved.
-  - **`/spacecam <setting> [value]`** (`blockparty:spacecam`): the camera of the space the
+  - **`/spacecam <setting> [value]`** (`minecade:spacecam`): the camera of the space the
     cutscene on screen is at, else the one the turn's player stands on: `way <degrees>` (0 south,
     90 west, 180 north, 270 east), `pitch`, `distance`, `free`, `board` (the board camera's way
     again), `default` (nothing of its own). The shot on screen is laid again; a space whose shot
@@ -977,7 +977,7 @@ Short checks, in game or in the previewer, before building on each:
 
 1. Checks first, and the data's shape: encoders, the look and wiring split, previews.
 2. Controls (steer, select, back), the board menu, the item panel for dice and items; the old bar
-   out; `/blockparty:tests` and `/blockparty:settings`; the vanilla HUD and chat hidden; button
+   out; `/minecade:tests` and `/minecade:settings`; the vanilla HUD and chat hidden; button
    prompts, with the watcher's devices and the Panel's Players page marks.
 3. Player cards and heads.
 4. The dialogue box and the skip and ready strip, with the dialogue file's new deliveries.

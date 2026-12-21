@@ -37,7 +37,7 @@ player animations and the sounds for pass 10: `block-party-ui.md`.
 | Bonus Stars | 3 with 3 or 4 players; 2 with 2 players (at most 1 each) |
 | Rolling | Jump to hit the die |
 | Walking | Nobody walks the board by themselves (the user, 2026-11-17): the movement keys move a player only off the board (a minigame, a ride) and on the pre-game podium until their roll; on the board they look round, jump and sneak |
-| Hotbar | Vanilla's, shown only while a player plays a minigame (the user, 2026-11-17): never on the board or in cutscenes. The board's controls are the game's own JSON UI: a menu top left (Dice block, Items, Board) steered with the movement keys, jump and sneak, player cards top right, a dialogue box (see `block-party-ui.md`); until the menu is built the bar's items sit in hidden slots (the picked die's name top right while rolling) and the Tests are `/blockparty:tests`. Health, hunger and XP hidden |
+| Hotbar | Vanilla's, shown only while a player plays a minigame (the user, 2026-11-17): never on the board or in cutscenes. The board's controls are the game's own JSON UI: a menu top left (Dice block, Items, Board) steered with the movement keys, jump and sneak, player cards top right, a dialogue box (see `block-party-ui.md`); until the menu is built the bar's items sit in hidden slots (the picked die's name top right while rolling) and the Tests are `/minecade:tests`. Health, hunger and XP hidden |
 | Timers | None: the game waits for the player |
 | Votes | Every player: to skip a cutscene, to start a minigame after its rules, to let a late joiner in |
 | NPC looks | The vanilla mobs' own models, nothing textured |
@@ -473,7 +473,7 @@ dialogue tool. Not yet seen in game.
 
 The old end's lines (`end.tie`, `end.title`, `end.subtitle`) are no longer said.
 
-**Tests** (`/blockparty:tests`): Skip to a round has **The end of the game (bonus Stars)** at the
+**Tests** (`/minecade:tests`): Skip to a round has **The end of the game (bonus Stars)** at the
 bottom of its list, and **End-of-game tie** sets a tie for after the bonus Stars (the top 2, 3 or
 all 4 made level with the leader) and can make the sudden death decide nothing, so the Allay picks.
 With `/minigame win <name>` the sudden death ends at once.
@@ -1724,7 +1724,7 @@ reward was dropped.
      its results and coins: at once while it plays, at the rules if typed during the roulette.
      Part of a name does (`big` for "big red fox"). Only while testing: Block Party a test game,
      `DEV_MIN_PLAYERS` at 1, or a preview from the map editor. Also 2026-11-18 (the user asked, to
-     try dice and items): `/hold` (`blockparty:hold`, or Hold the game on my turns in Tests) stops
+     try dice and items): `/hold` (`minecade:hold`, or Hold the game on my turns in Tests) stops
      the game on the typer's turns. Once the turn or minigame going on ends, every turn is theirs
      (no other seat's turn, no round's end, no minigame), and their dice and items are put back
      before and after each turn, so nothing rolled or used is used up: what they held when they
@@ -1890,7 +1890,7 @@ Every question is answered. These were taken without one; the user can change an
 - A Half-price Star lasts until it's used.
 - Chance Time growing later: coin amounts go up by half in the last third of the game; Coin Swap,
   Position Shuffle and Shooting Star come only in the last third.
-- Reduced motion is each player's own setting, in their settings (`/blockparty:settings`).
+- Reduced motion is each player's own setting, in their settings (`/minecade:settings`).
 - Jump is the one button for going ahead: hitting the die, Ready, and voting to skip.
 - The plan's other "proposed" items: Happening's share goes to Blue on maps without it, the Star
   moves at least ~30% of the loop away on bigger boards, the beacon beam is a model, results play on

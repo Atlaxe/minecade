@@ -1,6 +1,6 @@
 // Block Party's spike (docs/plans/block-party.md, "Suggested order" 1), played as a test game on
 // Probe's map. It lays a 12-space test board beside the platform, makes each player their own piece
-// on it, with a Tests menu (/blockparty:tests). The menu tries what the game will need:
+// on it, with a Tests menu (/minecade:tests). The menu tries what the game will need:
 //   - walking a piece (pieces.ts: the player pushed along the path, easing into corners; each walk
 //     says in chat how it went), watched by everyone through the chase or watch camera;
 //   - camera shots (shots.ts), skipped by everyone jumping (a vote);
@@ -733,7 +733,7 @@ export class BlockPartySpike extends Minigame<Config> {
     this.scope.add(() => this.cleanUp());
   }
 
-  /** The Tests menu (/blockparty:tests, main.ts; the compass in the bar too), or the test `word` names straight away (/tests playeranimations). */
+  /** The Tests menu (/minecade:tests, main.ts; the compass in the bar too), or the test `word` names straight away (/tests playeranimations). */
   openTests(player: Player, word?: string, minigame?: string, side?: string): void {
     void this.menu(player, word, minigame, side);
   }
@@ -750,14 +750,14 @@ export class BlockPartySpike extends Minigame<Config> {
   }
 
   /**
-   * /blockparty:hold (main.ts) and the Tests menu (the user asked, to try dice and items): holds the
+   * /minecade:hold (main.ts) and the Tests menu (the user asked, to try dice and items): holds the
    * game on the player's turns, or lets it go on again when they hold it. Held, once the turn or
    * minigame going on ends, every turn is theirs and their dice and items come back after each one
    * (board-loop.ts, hold). Only while testing, as /minigame win. Says what went wrong, or undefined
    * once it's done (everyone is told).
    */
   holdGame(player: Player): string | undefined {
-    if (!this.testing) return `/blockparty:hold ${ONLY_TESTING}`;
+    if (!this.testing) return `/minecade:hold ${ONLY_TESTING}`;
     if (!this.loop?.active || this.loopOver) return "The board game isn't on.";
     const key = player.name.toLowerCase();
     if (this.loop.heldBy === key) {
@@ -767,7 +767,7 @@ export class BlockPartySpike extends Minigame<Config> {
     }
     if (!this.loop.hold(key)) return "The hold works once you're seated in the board game.";
     this.everyone(
-      `Test: the game is held on ${player.name}'s turns. Once the turn or minigame going on ends, every turn is theirs (no other turns, no minigames), and their dice and items come back after each turn: what they hold now, or what Dice and items held sets. /blockparty:hold again lets the game go on.`,
+      `Test: the game is held on ${player.name}'s turns. Once the turn or minigame going on ends, every turn is theirs (no other turns, no minigames), and their dice and items come back after each turn: what they hold now, or what Dice and items held sets. /minecade:hold again lets the game go on.`,
     );
     return undefined;
   }
@@ -1230,7 +1230,7 @@ export class BlockPartySpike extends Minigame<Config> {
     }
     this.boardReady = true;
     for (const player of world.getAllPlayers()) this.pieces.place(player);
-    this.everyone(`Block Party on ${this.ownBoard ? "this map's own board" : "the test board"}. /blockparty:tests has the spike's tests; hit an NPC for its menu.`);
+    this.everyone(`Block Party on ${this.ownBoard ? "this map's own board" : "the test board"}. /minecade:tests has the spike's tests; hit an NPC for its menu.`);
   }
 
   // ---- Each tick ---------------------------------------------------------------------------
@@ -1525,7 +1525,7 @@ export class BlockPartySpike extends Minigame<Config> {
     this.tell(player, `You hold ${[STANDARD.name, ...dice.map((die) => die.name)].join(", ")}, and ${held.length > 0 ? held.map((item) => item.name).join(", ") : "no items"}. On your turn the board menu's Dice block and Items show them.`);
   }
 
-  /** Hold the game on my turns, or Let the game go on (Tests): as /blockparty:hold. */
+  /** Hold the game on my turns, or Let the game go on (Tests): as /minecade:hold. */
   private holdFromMenu(player: Player): void {
     const problem = this.holdGame(player);
     if (problem !== undefined) this.tell(player, problem);
