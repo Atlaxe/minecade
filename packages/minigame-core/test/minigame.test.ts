@@ -311,6 +311,37 @@ describe("Minigame details", () => {
     everyoneLeaves();
   });
 
+  it("waits past its own limit for a sent player still loading (from outside the LAN)", async () => {
+    const config: GameConfig = { id: "slow", name: "Slow", minPlayers: 1, maxPlayers: 2, countdownSeconds: 1, endDelaySeconds: 1, waitForPlayersSeconds: 2 };
+    const baseline = snapshot();
+    const game = new TestGame(context(["E"]), config);
+    await playToEnd(game, baseline, async () => {
+      await ticks(10 * 20);
+      expect(game.phase).toBe("waiting"); // past its own 2 s, but E is still on the way
+      world.join("E");
+      await ticks(25);
+      expect(game.phase).toBe("countdown");
+      await ticks(20 + 8);
+      expect(game.phase).toBe("playing");
+      game.finish({ kind: "draw", reason: "test over" });
+      await ticks(2);
+    });
+    expectBaseline(baseline);
+    everyoneLeaves();
+  });
+
+  it("gives up on a sent player who never arrives after 90 seconds", async () => {
+    const config: GameConfig = { id: "noshow", name: "No show", minPlayers: 1, maxPlayers: 2, countdownSeconds: 1, waitForPlayersSeconds: 2 };
+    const baseline = snapshot();
+    const game = new TestGame(context(["F"]), config);
+    const result = await playToEnd(game, baseline, async () => {
+      await ticks(85 * 20);
+      expect(game.phase).toBe("waiting");
+    });
+    expect(result).toEqual({ kind: "aborted", reason: "empty" });
+    expectBaseline(baseline);
+  });
+
   it("deals teams at random for starts outside the lobby, as for Random teams, with no picker of its own", async () => {
     const config: GameConfig = { id: "pick", name: "Pick", minPlayers: 2, maxPlayers: 4, countdownSeconds: 3, endDelaySeconds: 1, teams: { count: 2 } };
     for (const settings of [{}, { teams: "random" }] as Record<string, string>[]) {

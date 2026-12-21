@@ -91,6 +91,8 @@ export const DEFAULT_TIME_LIMIT_SECONDS = 5 * 60;
 const KIT_STAR = "minecraft:nether_star";
 const KIT_STAR_SLOT = 8;
 /** How often a preview's mode line is checked, and sent again when a title replaced it or it's due. */
+/** How long a match waits for players sent to it who haven't arrived yet (a game's own limit can be longer). */
+const ARRIVAL_SECONDS = 90;
 const PREVIEW_CHECK_TICKS = 20;
 const PREVIEW_REFRESH_TICKS = 100;
 /** A title() lasts this long (stay plus fade out); the preview's line waits until it's gone. */
@@ -1404,14 +1406,19 @@ export abstract class Minigame<C extends GameConfig = GameConfig> {
   private async waitForPlayers(): Promise<boolean> {
     this.currentPhase = "waiting";
     const limit = this.config.waitForPlayersSeconds ?? 30;
+    const arrived = new Set<string>();
     for (let second = 0; ; second++) {
       if (this.outcome) return false;
       // Read each second: the lobby's final list replaces the start's when it arrives.
       const expected = this.ctx.vars.expectedPlayers.map((name) => name.toLowerCase());
       const online = this.online();
       const here = new Set(online.map((name) => name.toLowerCase()));
+      for (const name of here) arrived.add(name);
       if (expected.length > 0 && expected.every((name) => here.has(name)) && online.length >= this.minPlayers) return true;
-      if (second >= limit) {
+      // A player sent from outside the LAN can take a minute to load the packs over the internet;
+      // one who arrived and left isn't on the way, so only the game's own limit waits for them.
+      const onTheWay = expected.some((name) => !arrived.has(name));
+      if (second >= (onTheWay ? Math.max(limit, ARRIVAL_SECONDS) : limit)) {
         if (online.length >= this.minPlayers) return true;
         this.outcome = aborted(online.length === 0 ? "empty" : "not_enough_players");
         return false;
