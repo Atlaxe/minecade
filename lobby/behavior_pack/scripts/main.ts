@@ -1,7 +1,8 @@
 // Lobby server script: places the terminal and its hologram, keeps players on the platform, and
 // connects the terminal, game starting and stats logic (terminal-controller.ts,
 // lobby-controller.ts, stats-controller.ts) to players, forms and the orchestrator.
-import { GameMode, system, world, type Player, type Vector3 } from "@minecraft/server";
+import { CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, GameMode, system, world, type Player, type Vector3 } from "@minecraft/server";
+import { transferPlayer } from "@minecraft/server-admin";
 import { uiManager, type ActionFormData } from "@minecraft/server-ui";
 import { MapView, blockOf, describeError, facingOf, holoPictures, holoPortraits, log, normalizePlayer, playChime, showForm, worldPoint, type Scope } from "@minecade/minigame-core";
 import { bootServer } from "@minecade/minigame-core/bootstrap";
@@ -29,11 +30,46 @@ function tap(player: Player | undefined): void {
   const name = player.name;
   system.run(() => tapTerminal(name));
 }
-// Block components must be registered at startup, before the world (and bootServer) loads.
-system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
+/** LAN_PLAYERS, lower case (set at boot): the only players who may run /relaytest. */
+let lanPlayers = new Set<string>();
+// Block components and commands must be registered at startup, before the world (and bootServer) loads.
+system.beforeEvents.startup.subscribe(({ blockComponentRegistry, customCommandRegistry }) => {
   blockComponentRegistry.registerCustomComponent("minecade:terminal", {
     onPlayerInteract: ({ player }) => tap(player),
   });
+  // Testing (2026-12-20): 1.26.70 clients fail transfers by IP from outside the LAN (BedrockConnect
+  // issue 751). /relaytest <netherNetId> [player] transfers by NetherNet ID through Xbox signaling
+  // instead; the Friends tab bot's ID (its log) relays to this lobby, so a working one lands back here.
+  customCommandRegistry.registerCommand(
+    {
+      name: "minecade:relaytest",
+      description: "Testing: transfer a player (you by default) to a NetherNet ID",
+      permissionLevel: CommandPermissionLevel.Any,
+      cheatsRequired: false,
+      mandatoryParameters: [{ name: "netherNetId", type: CustomCommandParamType.String }],
+      optionalParameters: [{ name: "player", type: CustomCommandParamType.String }],
+    },
+    (origin, netherNetId: string, name?: string) => {
+      const caller = origin.sourceEntity;
+      if (caller?.typeId !== "minecraft:player") return { status: CustomCommandStatus.Failure, message: "Only a player can run this." };
+      const callerName = (caller as Player).name;
+      if (!lanPlayers.has(callerName.toLowerCase())) return { status: CustomCommandStatus.Failure, message: "Only LAN_PLAYERS can run this." };
+      // A tick later: a command can't transfer where it runs.
+      system.run(() => {
+        const wanted = (name ?? callerName).toLowerCase();
+        const target = world.getAllPlayers().find((player) => player.name.toLowerCase().startsWith(wanted));
+        if (!target) return void playerNamed(callerName)?.sendMessage(`No one here is called ${name}.`);
+        log.info(`relaytest: sending ${target.name} to NetherNet ID ${netherNetId}`);
+        try {
+          transferPlayer(target, { netherNetId });
+        } catch (error) {
+          log.warn(`relaytest: could not transfer ${target.name}: ${describeError(error)}`);
+          playerNamed(callerName)?.sendMessage(`The transfer failed: ${describeError(error)}`);
+        }
+      });
+      return { status: CustomCommandStatus.Success };
+    },
+  );
 });
 
 /**
@@ -89,6 +125,7 @@ bootServer(({ vars, transport, transfer, root }) => {
   // A spawn with a saved facing (set in the map editor) keeps it; otherwise everyone faces the terminal.
   const spawnFacing = facingOf(spawnPoint);
   watcherName = vars.watcher;
+  lanPlayers = new Set(vars.lanPlayers.map((name) => name.toLowerCase()));
 
   const lobby = new LobbyController(
     {
