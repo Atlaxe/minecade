@@ -90,7 +90,9 @@ set_prop server-name "${SERVER_NAME:-Minecade ${GAME}}"
 set_prop level-name active
 set_prop server-port "$SERVER_PORT"
 # One UDP port shared by all clients, advertised on the public IP. LAN clients still connect.
-set_prop server-udp-ports "${PUBLIC_IP}:${SERVER_PORT}:${SERVER_PORT}"
+# BDS 1.26.70 deprecated the IP prefix in server-udp-ports for server-public-ip.
+set_prop server-public-ip "$PUBLIC_IP"
+set_prop server-udp-ports "${SERVER_PORT}:${SERVER_PORT}"
 set_prop transport nethernet
 set_prop max-players "${MAX_PLAYERS:-10}"
 set_prop enable-lan-visibility false
