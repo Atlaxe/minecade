@@ -1,4 +1,4 @@
-// Bots (the user's idea, 2026-11-17): a game one player starts gets bots in the empty seats (the
+// Bots (the user's idea, 2026-11-17): a game gets bots in its empty seats (the
 // lobby's Bots option, which also sets how well they play: bot-skill.ts), so a whole game can be
 // watched to work out how it flows. A bot is an entity of the game's own (blockparty:bot, on the
 // player's model; vanilla's zombie model maps a 64 x 32 skin and stretched Steve's) wearing one of

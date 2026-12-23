@@ -330,7 +330,7 @@ export class BlockPartySpike extends Minigame<Config> {
   private readonly pendingRolls = new Map<string, { resolve: (value: RollOutcome | undefined) => void; shot: boolean }>();
   /** The board's blocks are down (play waits for it). */
   private boardLaid: Promise<void> = Promise.resolve();
-  /** The bots in a game one player started (bots.ts), and the minigames' runner. */
+  /** The bots in the empty seats (bots.ts), and the minigames' runner. */
   private bots!: Bots;
   /** How well the bots play (the lobby's Bots option; bot-skill.ts): Medium until they sit down. */
   private botSkill: BotSkill = MEDIUM;
@@ -804,14 +804,14 @@ export class BlockPartySpike extends Minigame<Config> {
   }
 
   /**
-   * A game one player started gets a bot in every empty seat, playing as well as the lobby's Bots
-   * option says (bot-skill.ts), unless it says No bots.
+   * Every seat the players leave empty gets a bot, playing as well as the lobby's Bots option says
+   * (bot-skill.ts), unless it says No bots.
    */
   private seatBots(): void {
     const players = world.getAllPlayers().length;
     const level = botLevelOf(this.ctx.vars.settings.bots);
     const wanted = SEATS - players;
-    if (players !== 1 || !level || wanted <= 0) return;
+    if (players === 0 || !level || wanted <= 0) return;
     this.botSkill = BOT_SKILLS[level];
     const [x, y, z] = standAt(this.spaces[0], this.spaces, 0, 1);
     for (const bot of this.bots.add(wanted, { x, y, z }, world.getAllPlayers().map((player) => player.name))) this.pieces.place(bot.body);

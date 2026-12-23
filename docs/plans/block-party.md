@@ -1683,7 +1683,8 @@ reward was dropped.
      after the players (a body moved in the same tick as a player was dropped by that player's
      screen, so the bots vanished at the first minigame while still playing).
      Since 2026-11-27 (the user): the Bots option is one choice of Easy, Medium, Hard or No bots
-     (Easy first), and bots fill every empty seat. Each bot wears a different skin, at random, from
+     (Easy first), and bots fill every empty seat, also when friends play together (since
+     2026-12-23; before, only for one player alone). Each bot wears a different skin, at random, from
      Minecraft's default skins and Legacy Console Edition's Default Skin Pack (`bot-skins.ts`;
      Steve and Alex are the game's own textures, the other 23 the private skins pack from the
      workshop's bot-skins project, so a build without it has only Steve and Alex), and its card
