@@ -17,7 +17,7 @@
 //     their menu is up; the NPCs' shots and Board's view take it and give it back; into a minigame
 //     it rises from the board and eases down into the arena;
 //   - nobody walks the board by themselves (the user's call): the movement keys move a player only
-//     off the board (a minigame, a ride) and on the pre-game podium until they roll (keepControls);
+//     off the board (a minigame, a ride), never on the podiums (keepControls);
 //   - the NPCs on the vanilla mobs' models (npcs.ts): hit one for its animations and variants;
 //   - animations (animations.ts, moves.ts): the players' sets as the game goes (Select as a turn
 //     starts or a rival is picked, Dice roll on the jump that hits the die, Celebration and Sad on
@@ -195,10 +195,10 @@ const REST_ANIMATION = "animation.blockparty.rest";
 const DROP_REACH = 4;
 
 /**
- * What a player's keys may do now (keepControls): walk ("free": off the board, or on the pre-game
- * podium before their roll); only look round, a jump and sneak being the game's buttons ("held": the
- * board); not even look round ("turn": their turn, facing the turn shot, the user's call; "locked":
- * their piece walking); or that with a real jump ("rolling": their die out, the jump hits it).
+ * What a player's keys may do now (keepControls): walk ("free": off the board); only look round, a
+ * jump and sneak being the game's buttons ("held": the board and the podiums); not even look round
+ * ("turn": their turn, facing the turn shot, the user's call; "locked": their piece walking); or
+ * that with a real jump ("rolling": their die out, the jump hits it).
  */
 type Controls = "free" | "held" | "turn" | "locked" | "rolling";
 /**
@@ -358,8 +358,6 @@ export class BlockPartySpike extends Minigame<Config> {
   private minigameRounds: { now: number; total: number } | undefined;
   /** The board's words above the hotbar (barText: a turn's start) and the tick they go at. */
   private barWords: { text: string; until: number } | undefined;
-  /** Players put on the pre-game podium who haven't rolled for turn order yet (by key): they may walk. */
-  private readonly podium = new Set<string>();
   /** On a turn, everyone else fades away (fade.ts). */
   private fade!: TurnFade;
   /** The spaces' markers (space-markers.ts): laid with the board, lit where a piece stands or the stage's shot is. */
@@ -581,7 +579,7 @@ export class BlockPartySpike extends Minigame<Config> {
       dialogue: this.dialogue,
       spaces: () => this.spaces,
       markup: () => this.stageMarkup(),
-      put: (who, at, yaw, still) => this.putSeat(who, at, yaw, still),
+      put: (who, at, yaw) => this.putSeat(who, at, yaw),
       fade: (fadeIn, hold, fadeOut) => this.blackFade(fadeIn, hold, fadeOut),
       face: (who, toward) => this.faceSeat(who, toward),
       // Bots a moment after the players, as everywhere a body goes a long way with them (bots.ts).
@@ -862,7 +860,6 @@ export class BlockPartySpike extends Minigame<Config> {
     if (who.player) {
       if (!who.player.isValid) return;
       this.pieces.place(who.player);
-      this.podium.delete(who.key);
       this.testsOf(who.player).resendAt = LOCKS_RESEND.map((after) => system.currentTick + after);
       const container = who.player.getComponent(EntityComponentTypes.Inventory)?.container;
       for (let slot = 0; container && slot < HOTBAR_SIZE; slot++) container.setItem(slot, undefined);
@@ -873,15 +870,12 @@ export class BlockPartySpike extends Minigame<Config> {
   }
 
   /**
-   * A seat put somewhere off its space (the pre-game podium) facing `yaw`: a player at once, free to
-   * walk there until they roll for turn order (the user's call), or held still there when `still`
-   * (the end's podiums), a bot made again there a moment later.
+   * A seat put somewhere off its space (the podiums) facing `yaw`: a player at once, held there like
+   * on the board (keepControls), a bot made again there a moment later.
    */
-  private putSeat(who: Who, at: Vec3, yaw: number, still = false): void {
+  private putSeat(who: Who, at: Vec3, yaw: number): void {
     const spot = { x: at[0], y: at[1], z: at[2] };
     if (who.player) {
-      if (still) this.podium.delete(who.key);
-      else this.podium.add(who.key);
       try {
         if (who.player.isValid) who.player.teleport(spot, { rotation: { x: 0, y: yaw } });
       } catch {
@@ -1392,12 +1386,11 @@ export class BlockPartySpike extends Minigame<Config> {
 
   /**
    * What the player's keys may do (Controls), set when it changes: walking only off the board (a
-   * minigame, where its runner also stops everything till Go, or a ride) and on the pre-game podium
-   * until their roll, unless Chris is asking them something (the movement keys steer the box's
-   * buttons); nothing at all on their turn (they face the turn shot) or while their piece walks, but
-   * a real jump while their die is out (from DIE_JUMP_AFTER after it came out); else only looking
-   * round, a jump and sneak being buttons. Back
-   * from a minigame the locks go out again a few times (LOCKS_RESEND). A jump test's lock stands in
+   * minigame, where its runner also stops everything till Go, or a ride), never on the podiums (the
+   * user, 2026-12-23: players walked around while the leader went through the dialogue); nothing at
+   * all on their turn (they face the turn shot) or while their piece walks, but a real jump while
+   * their die is out (from DIE_JUMP_AFTER after it came out); else only looking round, a jump and
+   * sneak being buttons. Back from a minigame the locks go out again a few times (LOCKS_RESEND). A jump test's lock stands in
    * until it's set back to Nothing locked.
    * And vanilla's hotbar, shown only while they play a minigame.
    */
@@ -1428,7 +1421,7 @@ export class BlockPartySpike extends Minigame<Config> {
     let controls: Controls = "held";
     if (tests.rolling) controls = system.currentTick < (tests.rolling.jumpAt ?? 0) ? "locked" : "rolling";
     else if (this.pieces.isWalking(player)) controls = "locked";
-    else if (this.pieces.isOff(player) || (this.podium.has(key) && this.dialogue.steerer !== key)) controls = "free";
+    else if (this.pieces.isOff(player)) controls = "free";
     else if (this.loop?.whoseTurn === key) controls = "turn";
     const due = tests.resendAt?.[0];
     const resend = due !== undefined && system.currentTick >= due;
@@ -1604,12 +1597,10 @@ export class BlockPartySpike extends Minigame<Config> {
     if (this.pieces.isWalking(player)) return;
     const feet = player.location;
     tests.rolling = { die, at: feet, over: this.putDie(player.dimension, feet, die), jumpAt: system.currentTick + DIE_JUMP_AFTER };
-    // Rolling for turn order ends the pre-game podium's walking. The jump that hits the die is a real
-    // jump (the plan's turn shot: a jump makes them jump), but only DIE_JUMP_AFTER after the die comes
+    // The jump that hits the die is a real jump (the plan's turn shot: a jump makes them jump), but only DIE_JUMP_AFTER after the die comes
     // out: till then jumping stays off (keepControls turns it on) and a jump does nothing, so the
     // press that picked Dice block doesn't jump them. The camera stays: the turn shot on a turn, the
     // podium's while everyone rolls for turn order.
-    this.podium.delete(player.name.toLowerCase());
     lock(player);
     this.tell(player, line("turn.roll.hint"));
   }

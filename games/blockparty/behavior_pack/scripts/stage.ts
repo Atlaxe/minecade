@@ -86,12 +86,8 @@ export interface StageDeps {
   dialogue: Dialogue;
   spaces(): readonly Space[];
   markup(): StageMarkup;
-  /**
-   * A seat's body put at `at` facing `yaw`: a player teleported, a bot made again there. `still`: the
-   * player stays where they're put (the end's podiums), else they may walk there until they roll for
-   * the turn order (the pre-game's).
-   */
-  put(who: Who, at: Vec3, yaw: number, still?: boolean): void;
+  /** A seat's body put at `at` facing `yaw`: a player teleported (they can't walk off), a bot made again there. */
+  put(who: Who, at: Vec3, yaw: number): void;
   /** Everyone's screen fades to black over `fadeIn` seconds, stays black `hold`, and lifts over `fadeOut`. */
   fade?(fadeIn: number, hold: number, fadeOut: number): void;
   /** Everyone back on Start, as the board loop places them. */
@@ -1201,7 +1197,7 @@ export class Stage {
       this.put(END_CHRIS, "chris", podium.chris, yawFrom(podium.chris, lineupMiddle(podium)));
       seats.forEach((who, i) => {
         const at = podium.lineup[i] ?? podium.lineup[0];
-        this.deps.put(who, at, yawFrom(at, podium.camera.location), true);
+        this.deps.put(who, at, yawFrom(at, podium.camera.location));
       });
       this.shot(podium.camera, "Cut");
     });
@@ -1334,7 +1330,7 @@ export class Stage {
     await this.blackout(() => {
       this.remove(ALLAY);
       this.put(END_CHRIS, "chris", podium.chris, yawFrom(podium.chris, middle));
-      order.forEach((who, i) => this.deps.put(who, podium.spots[i] ?? podium.spots[0], podium.yaws[i] ?? podium.yaws[0] ?? 0, true));
+      order.forEach((who, i) => this.deps.put(who, podium.spots[i] ?? podium.spots[0], podium.yaws[i] ?? podium.yaws[0] ?? 0));
       this.shot(podium.camera, "Cut");
     });
   }

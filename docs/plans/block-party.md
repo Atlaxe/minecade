@@ -36,7 +36,7 @@ player animations and the sounds for pass 10: `block-party-ui.md`.
 | Starting coins | 10, handed out by Chris |
 | Bonus Stars | 3 with 3 or 4 players; 2 with 2 players (at most 1 each) |
 | Rolling | Jump to hit the die |
-| Walking | Nobody walks the board by themselves (the user, 2026-11-17): the movement keys move a player only off the board (a minigame, a ride) and on the pre-game podium until their roll; on the board they look round, jump and sneak |
+| Walking | Nobody walks the board by themselves (the user, 2026-11-17): the movement keys move a player only off the board (a minigame, a ride); on the board and the podiums (the pre-game's too, the user, 2026-12-23) they look round, jump and sneak |
 | Hotbar | Vanilla's, shown only while a player plays a minigame (the user, 2026-11-17): never on the board or in cutscenes. The board's controls are the game's own JSON UI: a menu top left (Dice block, Items, Board) steered with the movement keys, jump and sneak, player cards top right, a dialogue box (see `block-party-ui.md`); until the menu is built the bar's items sit in hidden slots (the picked die's name top right while rolling) and the Tests are `/minecade:tests`. Health, hunger and XP hidden |
 | Timers | None: the game waits for the player |
 | Votes | Every player: to skip a cutscene, to start a minigame after its rules, to let a late joiner in |
