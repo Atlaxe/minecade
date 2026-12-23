@@ -1,0 +1,74 @@
+# The join handshake's front on TCP 19132-19134 (game traffic is UDP and never comes here).
+# Since Bedrock 26.70, consoles reach a server's signaling (/v1/join) only over HTTPS with a
+# publicly trusted certificate, which BDS can't serve. A TLS hello naming PUBLIC_NAME is answered
+# here with its certificate and passed on as plain HTTP; everything else (plain HTTP, and TLS to a
+# bare IP, which PCs and phones try first and then fall back from) goes to the server untouched.
+# entrypoint.sh fills in __NAME__ and __GAME_PORT__.
+worker_processes 1;
+error_log /dev/stderr notice;
+events {
+  worker_connections 1024;
+}
+
+stream {
+  # Docker's DNS, read when a player connects: the game container comes and goes.
+  resolver 127.0.0.11 valid=5s ipv6=off;
+  ssl_certificate /certs/fullchain.pem;
+  ssl_certificate_key /certs/key.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  log_format joins '$remote_addr :$server_port name="$ssl_preread_server_name" -> $upstream_addr $status';
+
+  map $ssl_preread_server_name $lobby_route {
+    __NAME__ 127.0.0.1:29132;
+    default lobby:19132;
+  }
+  map $ssl_preread_server_name $return_route {
+    __NAME__ 127.0.0.1:29134;
+    default lobby:19132;
+  }
+  map $ssl_preread_server_name $game_route {
+    __NAME__ 127.0.0.1:29133;
+    default game-__GAME_PORT__:__GAME_PORT__;
+  }
+  # As variables, so the names are looked up per connection, not once at start.
+  map $server_port $lobby {
+    default lobby:19132;
+  }
+  map $server_port $game {
+    default game-__GAME_PORT__:__GAME_PORT__;
+  }
+
+  # The lobby, its second entrance for players coming back from a game, and the game port.
+  server {
+    listen 19132;
+    ssl_preread on;
+    proxy_pass $lobby_route;
+    access_log /dev/stdout joins;
+  }
+  server {
+    listen 19134;
+    ssl_preread on;
+    proxy_pass $return_route;
+    access_log /dev/stdout joins;
+  }
+  server {
+    listen __GAME_PORT__;
+    ssl_preread on;
+    proxy_pass $game_route;
+    access_log /dev/stdout joins;
+  }
+
+  # HTTPS for PUBLIC_NAME, taken off and passed on as the plain HTTP the servers speak.
+  server {
+    listen 127.0.0.1:29132 ssl;
+    proxy_pass $lobby;
+  }
+  server {
+    listen 127.0.0.1:29134 ssl;
+    proxy_pass $lobby;
+  }
+  server {
+    listen 127.0.0.1:29133 ssl;
+    proxy_pass $game;
+  }
+}

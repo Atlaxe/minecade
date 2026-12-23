@@ -59,6 +59,7 @@ describe("SessionManager: starting", () => {
       ORCH_URL: "http://orchestrator:8080",
       LAN_HOST: "192.168.40.98",
       PUBLIC_HOST: "203.0.113.7",
+      PUBLIC_NAME: "",
       LAN_PLAYERS: "Steve",
       EXPECTED_PLAYERS: "Steve,Alex",
       GAME_SETTINGS: "{}",

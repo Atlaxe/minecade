@@ -7,6 +7,8 @@ name: minecade
 x-server-env: &server-env
   TRANSPORT: ${TRANSPORT:-http}
   PUBLIC_HOST: ${PUBLIC_HOST:-auto}
+  # The host name players outside the LAN are transferred to (the front's certificate is for it).
+  PUBLIC_NAME: ${PUBLIC_NAME:-}
   LAN_HOST: ${LAN_HOST:?set LAN_HOST in .env}
   LAN_PLAYERS: ${LAN_PLAYERS:-}
   ALLOW_LIST: ${ALLOW_LIST:-}
@@ -42,13 +44,9 @@ services:
       WATCHER_GAMERTAG: ${WATCHER_GAMERTAG:-}
       ORCH_URL: http://orchestrator:8080
     ports:
-      - "19132:19132/tcp"
+      # Game traffic only: the join handshake's TCP 19132, and 19134 (the second entrance for
+      # players coming back from a game, LOBBY_PORT on the orchestrator), go through the front.
       - "19132:19132/udp"
-      # A second entrance for players coming back from a game (LOBBY_PORT on the orchestrator). A
-      # PS5 never reached 19132 when sent there by address, but reached a game's 19133 fine. Only
-      # the join handshake is TCP; the game traffic still uses UDP 19132. The warm pool would need
-      # another spare port.
-      - "19134:19132/tcp"
     volumes:
       - keys:/keys
       # The published maps' worlds, one folder per version (the map store's published\worlds\).
@@ -139,6 +137,47 @@ services:
     restart: on-failure
     stop_grace_period: 5s
 
+  # The join handshake's front (front/): the servers' TCP ports. Since Bedrock 26.70, consoles
+  # join only over HTTPS with a publicly trusted certificate, which BDS can't serve; the front
+  # answers HTTPS for PUBLIC_NAME and passes everything else straight to the servers.
+  front:
+    image: minecade/front:local
+    build: ./front
+    container_name: minecade-front
+    environment:
+      PUBLIC_NAME: ${PUBLIC_NAME:-}
+      GAME_PORT: "19133"
+    ports:
+      - "19132:19132/tcp"
+      - "19133:19133/tcp"
+      - "19134:19134/tcp"
+    volumes:
+      - certs:/certs
+    labels:
+      minecade.role: front
+    restart: on-failure
+    stop_grace_period: 5s
+
+  # PUBLIC_NAME's Dynamic DNS and Let's Encrypt certificate (certs/run.sh). Off (it exits) while
+  # PUBLIC_NAME is empty. Let's Encrypt checks the name on port 80: forward TCP 80 to this PC.
+  certs:
+    image: minecade/certs:local
+    build: ./certs
+    container_name: minecade-certs
+    environment:
+      PUBLIC_NAME: ${PUBLIC_NAME:-}
+      NAMECHEAP_DDNS_PASSWORD: ${NAMECHEAP_DDNS_PASSWORD:-}
+      NAMECHEAP_DOMAIN: ${NAMECHEAP_DOMAIN:-}
+    ports:
+      - "80:80/tcp"
+    volumes:
+      - certs:/certs
+      - acme:/acme.sh
+    labels:
+      minecade.role: certs
+    restart: on-failure
+    stop_grace_period: 5s
+
 networks:
   default:
     name: minecade
@@ -158,3 +197,8 @@ volumes:
   # The friends broadcast's sign-in and logs. Deleting it means signing in again.
   broadcaster:
     name: minecade-broadcaster
+  # PUBLIC_NAME's certificate (the front reads it) and the Let's Encrypt account that renews it.
+  certs:
+    name: minecade-certs
+  acme:
+    name: minecade-acme

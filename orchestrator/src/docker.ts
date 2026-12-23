@@ -13,6 +13,11 @@ export const LABELS = {
 } as const;
 export const MANAGED_BY = "orchestrator";
 
+/** The game on `port`'s name on the network, where the front sends its join handshakes (front/front.conf.tmpl). */
+export function gameAlias(port: number): string {
+  return `game-${port}`;
+}
+
 export interface GameSpec {
   name: string;
   image: string;
@@ -93,9 +98,11 @@ export class DockerodeAdapter implements DockerAdapter {
           ...Object.entries(spec.volumes).map(([source, target]) => ({ Type: "volume" as const, Source: source, Target: target })),
           ...Object.entries(spec.binds ?? {}).map(([source, target]) => ({ Type: "bind" as const, Source: source, Target: target, ReadOnly: true })),
         ],
-        // The Engine API takes one entry per port; there are no ranges.
-        PortBindings: { [tcp]: [{ HostPort: String(spec.port) }], [udp]: [{ HostPort: String(spec.port) }] },
+        // Game traffic only: the join handshake (TCP) comes through the front (front/), which
+        // finds the game by its alias. The Engine API takes one entry per port; there are no ranges.
+        PortBindings: { [udp]: [{ HostPort: String(spec.port) }] },
       },
+      NetworkingConfig: { EndpointsConfig: { [spec.network]: { Aliases: [gameAlias(spec.port)] } } },
     });
     onCreated?.();
     try {

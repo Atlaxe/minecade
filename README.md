@@ -95,12 +95,15 @@ Forward these ports on your router to your PC's LAN IP (`LAN_HOST`):
 |---|---|---|---|
 | Minecade TCP | 19132-19135 | 19132-19135 | TCP |
 | Minecade UDP | 19132-19134 | 19132-19134 | UDP |
+| Minecade certificate | 80 | 80 | TCP |
 
 Each server uses one TCP port and the UDP port with the same number: the lobby 19132 and games
 19133. Players coming back from a game reach the lobby through a second TCP entrance on 19134 (a
 PS5 sent back to 19132 never got there). The map editor takes all three while it runs (its editor
 lobby 19132, Select 19133 and Edit 19134), with the network stopped, and gives its editor lobby a
-second TCP entrance on 19135 for guests coming back to it.
+second TCP entrance on 19135 for guests coming back to it. TCP 80 is only for `PUBLIC_NAME`'s
+certificate (see [Console players](#console-players)); leave it out without one. While the network
+runs, the front container takes TCP 19132-19134 and passes each join on to the right server.
 
 If friends can't connect even though the forwards are in place, allow the ports in Windows
 Firewall (PowerShell as administrator):
@@ -138,6 +141,30 @@ CheckNetIsolation LoopbackExempt -a -n="Microsoft.MinecraftUWP_8wekyb3d8bbwe"
 **Friends on Xbox, PlayStation or Switch:** consoles can't add servers directly. Turn on the
 [Friends tab broadcast](#friends-tab-broadcast), and the lobby shows up in their Friends tab.
 [BedrockConnect](#bedrockconnect) is the other way, but a PS5 couldn't get through it in testing.
+Consoles also need a host name to move from the lobby into games: see
+[Console players](#console-players).
+
+### Console players
+
+Since Bedrock 1.26.70, consoles reach a server only over HTTPS, with a real certificate for a host
+name, and BDS only speaks plain HTTP. A console can still get into the lobby through the Friends
+tab (the broadcast account hands it over), but every transfer into a game fails with "Door". PC and
+phone fall back to plain HTTP, so they're not affected.
+
+Minecade fixes that with a host name you own:
+
+1. In Namecheap, Domain List, Manage, Advanced DNS: switch on **Dynamic DNS** and copy its password.
+   Then add a record of type **A + Dynamic DNS Record** with a host such as `mc` (any IP; it's
+   replaced).
+2. In `.env`: `PUBLIC_NAME=mc.yourdomain.com` and `NAMECHEAP_DDNS_PASSWORD=` the password.
+3. Forward TCP 80 to this PC ([Router and firewall](#router-and-firewall)).
+4. Restart the network.
+
+Players outside your home network are then sent to the name instead of the IP. The `certs`
+container keeps the name on your current public IP every 5 minutes and gets a free Let's Encrypt
+certificate for it, renewed on its own (`docker logs minecade-certs` says how it's going). The
+`front` container answers each server's TCP port: HTTPS for the name gets the certificate, and
+everything else goes straight through to the servers as before.
 
 ### Friends tab broadcast
 
@@ -166,6 +193,8 @@ get in; see "Who can join" in [docs/editor.md](docs/editor.md).
   Microsoft's terms, so the account could be banned. Use a spare one.
 - **What friends see:** a fixed name, "Minecade lobby", and no player count. BDS answers the status
   check with an empty reply, so there's nothing live to show.
+- **Games:** consoles need `PUBLIC_NAME` to get from the lobby into a game
+  ([Console players](#console-players)).
 - **Your home network:** keep joining with Add Server. The broadcast sends everyone to your public
   address, which most routers can't reach from inside (see [Why LAN_PLAYERS](#why-lan_players)).
 
@@ -388,6 +417,7 @@ Run `npm run smoke` first, then check by hand with a console or phone player if 
 |---|---|
 | "Multiplayer Connection Failed" when the lobby sends you to a game | Add your gamertag to `LAN_PLAYERS` ([why](#why-lan_players)). Check the orchestrator log for the address it used. |
 | Friends can't connect at all | Check the port forwards, the firewall rules and CGNAT ([Router and firewall](#router-and-firewall)), and that `PUBLIC_HOST` resolves to your current public IP. |
+| A console gets "Door" going from the lobby into a game | Bedrock 1.26.70 consoles need `PUBLIC_NAME` ([Console players](#console-players)). With it set, check `docker logs minecade-certs` for the certificate and `docker logs minecade-front` for the join (`name="<your name>"` means the console asked for HTTPS). |
 | "Outdated server" or "Outdated client" | The client and `BDS_VERSION` differ. See [Updating BDS](#updating-bds-when-consoles-update). |
 | Asked to trust the server every time | The `minecade-keys` volume is missing or was deleted. It is recreated on the next start; trust once more. |
 | A game seems stuck | Panel: End game, or `curl -X POST http://127.0.0.1:8080/v1/end`. The orchestrator also ends a game that stays empty for 3 minutes. |

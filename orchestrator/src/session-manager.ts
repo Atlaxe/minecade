@@ -450,6 +450,7 @@ export class SessionManager {
         ORCH_URL: config.orchestratorUrl,
         LAN_HOST: config.lanHost,
         PUBLIC_HOST: session.publicIp || config.publicHost,
+        PUBLIC_NAME: config.publicName,
         LAN_PLAYERS: config.lanPlayers,
         ALLOW_LIST: config.allowList,
         DEV_MIN_PLAYERS: config.devMinPlayers,

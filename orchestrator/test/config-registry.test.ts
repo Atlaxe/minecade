@@ -11,6 +11,7 @@ describe("loadConfig", () => {
     expect(loadConfig({ LAN_HOST: "192.168.40.98" })).toMatchObject({
       transport: "http",
       publicHost: "auto",
+      publicName: "",
       serverImage: "minecade/bds:local",
       network: "minecade",
       lobbyPort: 19132,
@@ -21,6 +22,7 @@ describe("loadConfig", () => {
       devDemoStats: false,
     });
     expect(loadConfig({ LAN_HOST: "x", DEV_DEMO_STATS: "1" }).devDemoStats).toBe(true);
+    expect(loadConfig({ LAN_HOST: "x", PUBLIC_NAME: "mc.example.com" }).publicName).toBe("mc.example.com");
   });
 
   it("rejects bad settings", () => {

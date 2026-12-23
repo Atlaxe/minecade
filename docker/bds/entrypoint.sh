@@ -13,6 +13,8 @@
 #   SERVER_PORT     TCP signaling and UDP game port (the same number inside and outside)
 #   TRANSPORT       http | log (must match the orchestrator)
 #   IDENTITY        name of this server's saved identity key in /keys (default: SERVER_ID)
+#   PUBLIC_NAME     the host name players outside the LAN are transferred to (the front has its
+#                   certificate); empty: PUBLIC_HOST's IP
 #   ORCH_URL, LAN_HOST, PUBLIC_HOST, LAN_PLAYERS, ALLOW_LIST, LOBBY_PORT, SESSION_ID,
 #   EXPECTED_PLAYERS, MAX_PLAYERS, SERVER_NAME, DEV_MIN_PLAYERS, DEV_DEMO_GAMES, DEV_TEST_GAMES,
 #   DEV_HOLO_PREVIEW, WATCHER_GAMERTAG, GAME_SETTINGS
@@ -273,7 +275,7 @@ jq -n \
   --arg orchestratorUrl "$ORCH_URL" \
   --arg transport "$TRANSPORT" \
   --arg lanHost "$LAN_IP" \
-  --arg publicHost "$PUBLIC_IP" \
+  --arg publicHost "${PUBLIC_NAME:-$PUBLIC_IP}" \
   --argjson serverPort "$SERVER_PORT" \
   --argjson lobbyPort "${LOBBY_PORT:-19132}" \
   --arg lanPlayers "$(csv_json "${LAN_PLAYERS:-}")" \

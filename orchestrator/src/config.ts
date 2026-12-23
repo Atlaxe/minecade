@@ -5,6 +5,8 @@ export interface Config {
   transport: TransportKind;
   /** "auto", an IPv4 address or a hostname. */
   publicHost: string;
+  /** The host name players outside the LAN are transferred to (the front's certificate is for it); empty: the public IP. */
+  publicName: string;
   lanHost: string;
   /** Passed through to every server as-is (comma-separated gamertags). */
   lanPlayers: string;
@@ -45,6 +47,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     transport,
     publicHost: env.PUBLIC_HOST || "auto",
+    publicName: env.PUBLIC_NAME ?? "",
     lanHost: env.LAN_HOST,
     lanPlayers: env.LAN_PLAYERS ?? "",
     allowList: env.ALLOW_LIST ?? "",
