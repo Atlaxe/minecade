@@ -70,15 +70,29 @@ export function firstStars(spaces: readonly RuleSpace[], count: number, random: 
 }
 
 /**
- * Where a bought Star goes: a random Star candidate at least `far` spaces from where it was (the
- * plan's ~12, or about 30% of the loop on bigger boards), not where another Star is; the furthest
- * candidates when none is that far; any other space when the board has no other candidate.
+ * The spaces of `list` not in `seen` yet (where a Star or the Trader has been, in order). Once every
+ * one has been used, `seen` starts over with only the last, and they're all open again but that one.
  */
-export function nextStar(spaces: readonly RuleSpace[], from: number, taken: readonly number[], far: number, random: () => number): number {
+export function unseen<T extends { index: number }>(list: readonly T[], seen: number[]): T[] {
+  const fresh = list.filter((space) => !seen.includes(space.index));
+  if (fresh.length > 0) return fresh;
+  seen.splice(0, seen.length - 1);
+  const rest = list.filter((space) => !seen.includes(space.index));
+  return rest.length > 0 ? rest : [...list];
+}
+
+/**
+ * Where a bought Star goes: a random Star candidate no Star has been at yet (`seen`, the user,
+ * 2026-12-24: it went back and forth between the same two), at least `far` spaces from where it was
+ * (the plan's ~12, or about 30% of the loop on bigger boards), not where another Star is; the furthest
+ * of them when none is that far; any other space when the board has no other candidate.
+ */
+export function nextStar(spaces: readonly RuleSpace[], from: number, taken: readonly number[], far: number, random: () => number, seen: number[] = []): number {
   const apart = apartFrom(spaces, from);
   const candidates = spaces.filter((space) => space.star && space.index !== from && !taken.includes(space.index));
-  const pool = candidates.length > 0 ? candidates : spaces.filter((space) => space.index !== from && space.type !== "start" && !taken.includes(space.index));
-  if (pool.length === 0) return from;
+  const open = candidates.length > 0 ? candidates : spaces.filter((space) => space.index !== from && space.type !== "start" && !taken.includes(space.index));
+  if (open.length === 0) return from;
+  const pool = unseen(open, seen);
   const distant = pool.filter((space) => (apart.get(space.index) ?? 0) >= far);
   const most = Math.max(...pool.map((space) => apart.get(space.index) ?? 0));
   const choices = distant.length > 0 ? distant : pool.filter((space) => (apart.get(space.index) ?? 0) === most);
@@ -108,7 +122,7 @@ export function leaders(players: readonly Standing[]): Standing[] {
   return top ? players.filter((player) => player.stars === top.stars && player.coins === top.coins) : [];
 }
 
-/** The turn order from everyone's roll: highest first; a tie keeps the order the players came in. */
+/** The turn order from everyone's roll: highest first; a tie goes to who rolled first (`rolls` is in the order they were rolled; the user, 2026-12-24). */
 export function turnOrder(rolls: readonly { name: string; roll: number }[]): string[] {
   return rolls
     .map((entry, index) => ({ ...entry, index }))

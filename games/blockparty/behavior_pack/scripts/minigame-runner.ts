@@ -48,12 +48,12 @@ import { WRONG } from "./feelings.ts";
 import { botsIdle } from "./bot-life.ts";
 import type { BotSkill } from "./bot-skill.ts";
 import { line } from "./lines.ts";
-import { podiumArrangement, podiumLayout, podiumOrder, podiumPlaces, podiumProblem, podiumRanks, standInPodium, type PodiumLayout, type PodiumSwap } from "./minigame-podium.ts";
+import { podiumArrangement, podiumLayout, podiumOnMarks, podiumOrder, podiumPlaces, podiumProblem, podiumRanks, standInPodium, type PodiumCopy, type PodiumLayout } from "./minigame-podium.ts";
 import { forcedOutcome, pickName, spinStart, wheelOf, type Format } from "./minigame-rules.ts";
 import type { AnnounceScreen, TutorialScreen, TutorialSide } from "./screen-codes.ts";
 import { clearCamera as forgetCamera, eventCue, playCue, playMusic, playRaw, setFree, stopMusic } from "./sounds.ts";
 import { ARENAS, CAMERA_PATH, MARKUP, PODIUM_ID, TILED } from "./minigames/arenas.ts";
-import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot } from "./minigames/kit.ts";
+import { arenaSize, fill, mapField, NOTICE, type Field, type HitMode, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./minigames/kit.ts";
 import { recordMoves } from "./minigames/common.ts";
 
 /** Where arenas go: the middle of the floor (the map's arena slot's, or far east of the board), and the slot's size across (x by z) when there is one. */
@@ -642,17 +642,18 @@ export class MinigameRunner {
       await this.host.scope.wait(OVER_HOLD);
       // A fade to black, and everyone who played onto the podium, best first, the camera still on it as
       // the black lifts; then the results there: the coins come and the moods played now are held.
-      await this.toPodium(def, field, sides, outcome, onlookers, shared, sharedLoading);
+      const apart = await this.toPodium(def, field, sides, outcome, onlookers, shared, sharedLoading);
       this.podiumUp = true;
       const results = settle(outcome);
       playCue(eventCue("minigame.win"));
       this.host.notice([results.title, results.subtitle ?? ""].filter((text) => text !== "").join("\n"), PODIUM_TICKS);
       await this.host.scope.wait(PODIUM_TICKS);
       // The way in backwards: the camera rises over the arena, the stars come over it, and the board's
-      // camera comes down into the board view as they go.
-      this.rulesCamera(watching, field, "rise");
+      // camera comes down into the board view as they go. From the podium structure away from the
+      // arena it only fades, the camera still (the user, 2026-12-24).
+      if (!apart) this.rulesCamera(watching, field, "rise");
       playRaw("portal.travel", 0.5);
-      await this.host.scope.wait(STARS_AFTER);
+      if (!apart) await this.host.scope.wait(STARS_AFTER);
       await this.host.behindStars(async () => {
         this.podiumUp = false;
         for (const who of everyone) this.host.release(who);
@@ -710,7 +711,7 @@ export class MinigameRunner {
         }
         log.info(`blockparty: ${def.name} on its arena map ${structure.map}${structure.turns > 0 ? `, turned ${structure.turns * 90} degrees to fit the arena slot` : ""}`);
         this.wallIn(laid.field);
-        for (let copy = 0; copy < structure.copies; copy++) this.restorePlants(structure.id, { x: laid.field.min.x + copy * structure.step, y: laid.field.min.y, z: laid.field.min.z }, structure.turns);
+        for (let copy = 0; copy < structure.copies; copy++) this.restorePlants(structure.id, { x: laid.field.min.x + copy * structure.step, y: laid.field.min.y, z: laid.field.min.z }, structure.turns, def.leafCarpets);
         return laid.field;
       } catch (error) {
         log.warn(`blockparty: placing ${def.name}'s arena map ${structure.map} failed: ${describeError(error)}`);
@@ -862,15 +863,17 @@ export class MinigameRunner {
   /**
    * The plants a placed arena map broke as it went down (the user, 2026-12-17: Minecart Dodge's
    * dripleaves; a flower on stone) put back from its structure, over a few ticks behind the stars.
-   * Its dripleaves are kept (this.plants) and put back again while the minigame plays.
+   * Its dripleaves are kept (this.plants) and put back again while the minigame plays. `carpets` of
+   * the big leaves with nothing on them get a moss carpet (MinigameDef.leafCarpets).
    */
-  private restorePlants(id: string, min: Vector3, turns: QuarterTurns): void {
+  private restorePlants(id: string, min: Vector3, turns: QuarterTurns, carpets = 0): void {
     const structure = world.structureManager.get(id);
     if (!structure) return;
     const { x: sx, y: sy, z: sz } = structure.size;
     const turn = (u: number, w: number): [number, number] => (turns === 1 ? [sz - w, u] : turns === 2 ? [sx - u, sz - w] : turns === 3 ? [w, sx - u] : [u, w]);
     const { dimension } = this.host;
     const plants = this.plants;
+    const { random } = this.host;
     system.runJob(
       (function* () {
         for (let x = 0; x < sx; x++) {
@@ -895,6 +898,17 @@ export class MinigameRunner {
               try {
                 const block = dimension.getBlock(at);
                 if (block && block.typeId !== permutation.type.id) block.setPermutation(permutation);
+                if (carpets > 0 && permutation.type.id === "minecraft:big_dripleaf" && permutation.getState("big_dripleaf_head") && random() < carpets) {
+                  const over = block?.above();
+                  const light = over?.typeId.includes("light_block");
+                  if (over && (over.isAir || light)) {
+                    // The map's hidden light there moves up a block, so the lane stays as bright.
+                    const higher = light ? over.above() : undefined;
+                    if (higher?.isAir) higher.setPermutation(over.permutation);
+                    over.setType("minecraft:moss_carpet");
+                    plants.push({ at: over.location, permutation: over.permutation });
+                  }
+                }
               } catch {
                 // unloaded
               }
@@ -941,10 +955,11 @@ export class MinigameRunner {
    * move here, the star transition comes after the podium), and behind it everyone who played onto
    * the minigame podium, best first (ties side by side): the arena map's Minigame podium, or a
    * stand-in laid in code facing the rules camera while it marks none; the players first, the bots a
-   * moment after. Everyone (onlookers too) is put on the podium camera, still, and the black lifts on
-   * it. Resolves once it has.
+   * moment after. The arena map's own marks get the podium structure's podiums, one each for the place
+   * of who stands there (podiumOnMarks). Everyone (onlookers too) is put on the podium camera, still,
+   * and the black lifts on it. Resolves once it has: true on the podium structure, away from the arena.
    */
-  private async toPodium(def: MinigameDef, field: Field, sides: readonly Who[][], outcome: Outcome, onlookers: readonly Who[], shared?: SharedPodium, sharedLoading?: Promise<unknown>): Promise<void> {
+  private async toPodium(def: MinigameDef, field: Field, sides: readonly Who[][], outcome: Outcome, onlookers: readonly Who[], shared?: SharedPodium, sharedLoading?: Promise<unknown>): Promise<boolean> {
     const everyone = sides.flat();
     const byKey = new Map(everyone.map((who) => [who.key, who]));
     const places = podiumPlaces(sides.map((side) => side.map((who) => who.key)), outcome);
@@ -960,7 +975,11 @@ export class MinigameRunner {
     const standIn = standInPodium(middle, floor, yawToward(middle, location), standing.length);
     // The arena's own marked podium when the map has one (its checkmark), else the shared podium, else the stand-in.
     let layout = podiumLayout(field, standing.length, standIn.spots, location);
-    const arranged = shared && !layout.marked ? podiumArrangement(shared.field, podiumRanks(places)) : undefined;
+    const ranks = podiumRanks(places).slice(0, standing.length);
+    const onMarks = shared && layout.marked ? podiumOnMarks(shared.field, layout.spots, ranks) : undefined;
+    const arranged = shared && !layout.marked ? podiumArrangement(shared.field, ranks) : undefined;
+    const copies: PodiumCopy[] = onMarks?.copies ?? arranged?.swaps.map(({ place, from, to }) => ({ place, from, at: to.min, turns: 0 })) ?? [];
+    let apart = false;
     const watching = [...everyone, ...onlookers];
     for (const who of watching) {
       try {
@@ -971,7 +990,11 @@ export class MinigameRunner {
     }
     // Fully black: everyone onto the podium, and the camera on it.
     await this.host.scope.wait(Math.ceil(PODIUM_FADE.in * 20) + 1);
-    if (shared && arranged && (await this.placePodium(shared, sharedLoading, arranged.swaps))) {
+    const placed = shared !== undefined && (await this.placePodium(shared, sharedLoading, copies, arranged?.swaps.map(({ to }) => to)));
+    if (placed && onMarks) {
+      layout = podiumLayout({ ...field, points: (name) => (name === MARKUP.podium ? onMarks.spots : field.points(name)) }, standing.length, standIn.spots, location);
+    } else if (placed && shared && arranged) {
+      apart = true;
       // Each player's spot is on the podium of their place; ties share one.
       layout = podiumLayout({ ...shared.field, points: (name) => (name === MARKUP.podium ? arranged.spots : shared.field.points(name)) }, standing.length, standIn.spots, location);
     } else {
@@ -998,6 +1021,7 @@ export class MinigameRunner {
     });
     // The rest of the hold, then the black lifts on the podium.
     await this.host.scope.wait(Math.max(0, Math.ceil(PODIUM_FADE.hold * 20) - BOTS_AFTER_PODIUM) + Math.ceil(PODIUM_FADE.out * 20 * 0.5));
+    return apart;
   }
 
   /**
@@ -1024,11 +1048,11 @@ export class MinigameRunner {
   }
 
   /**
-   * Behind the black: the shared podium is placed, away from the arena, then each player's slot gets
-   * the podium for their place: every place's box is saved first, and each swap clears its slot's box
-   * and puts the saved one there. True when it's done; false (named in chat) when it failed.
+   * Behind the black: the shared podium is placed, away from the arena, then each player's slot (or
+   * the arena map's own mark) gets the podium for their place: every place's box is saved first, the
+   * slots changing (`clear`) are emptied, and each copy puts a saved one down. True when it's done; false (named in chat) when it failed.
    */
-  private async placePodium(shared: SharedPodium, loading: Promise<unknown> | undefined, swaps: readonly PodiumSwap[]): Promise<boolean> {
+  private async placePodium(shared: SharedPodium, loading: Promise<unknown> | undefined, copies: readonly PodiumCopy[], clear: readonly WorldBox[] = []): Promise<boolean> {
     const { dimension } = this.host;
     const manager = world.structureManager;
     const saved = new Map<number, string>();
@@ -1036,16 +1060,14 @@ export class MinigameRunner {
       await loading;
       manager.place(shared.structure, dimension, shared.field.min, { rotation: ROTATIONS[shared.turns], includeEntities: false });
       this.wallIn(shared.field);
-      for (const { place, from } of swaps) {
+      for (const { place, from } of copies) {
         if (saved.has(place)) continue;
         const id = `minecade:blockparty_podium_${place}`;
         manager.createFromWorld(id, dimension, from.min, from.max, { saveMode: StructureSaveMode.Memory, includeEntities: false, includeBlocks: true });
         saved.set(place, id);
       }
-      for (const { place, from, to, by } of swaps) {
-        fill(dimension, to.min, to.max, "minecraft:air");
-        manager.place(saved.get(place)!, dimension, { x: from.min.x + by.x, y: from.min.y + by.y, z: from.min.z + by.z }, { includeEntities: false });
-      }
+      for (const box of clear) fill(dimension, box.min, box.max, "minecraft:air");
+      for (const { place, at, turns } of copies) manager.place(saved.get(place)!, dimension, at, { rotation: ROTATIONS[turns], includeEntities: false });
       return true;
     } catch (error) {
       log.warn(`blockparty: placing the podium map ${shared.map} failed: ${describeError(error)}`);

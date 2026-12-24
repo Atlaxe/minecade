@@ -441,6 +441,7 @@ export class BlockPartySpike extends Minigame<Config> {
     this.map.extendBounds([box, arenaBox, podiumBox]);
     const watchers = () => world.getAllPlayers();
     const dimension = world.getDimension("overworld");
+    const terrain = new WorldTerrain(dimension, () => this.spaces);
     this.pieces = new Pieces(this.scope, {
       spaces: () => this.spaces,
       // A bot's walk is watched through the first player's camera setting.
@@ -453,7 +454,7 @@ export class BlockPartySpike extends Minigame<Config> {
       overview: () => [this.middle[0], this.middle[1] + 18, this.middle[2] - 22],
       report: (body, text) => isPlayer(body) && this.tell(body, text),
       // The ground the walk goes over: jumps, falls, stairs and climbs (walk-plan.ts).
-      terrain: new WorldTerrain(dimension, () => this.spaces),
+      terrain,
       // Pieces sharing a space stand by how many there are: every player and bot here.
       bodies: () => [...world.getAllPlayers(), ...(this.bots?.all() ?? []).map((who) => who.body)],
     });
@@ -525,6 +526,7 @@ export class BlockPartySpike extends Minigame<Config> {
       scope: this.scope,
       dimension,
       spaces: () => this.spaces,
+      ground: (x, z, near) => terrain.ground(x, z, near),
       // A seat faded out on someone else's turn lights nothing.
       pieces: () => [...world.getAllPlayers().map(whoOf), ...this.bots.all()].map((who) => who.body).filter((body) => !this.fade.isFaded(body)),
     });

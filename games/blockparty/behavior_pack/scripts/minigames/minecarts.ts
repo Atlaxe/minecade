@@ -15,7 +15,7 @@
 import type { Dimension, Entity, Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botSlip, botsStandOnly, botStep, botStop, everyTick, flat, jumpTicks, moveTo, onPlan, pick, placesBy, removeEntity, setBlock, spawnIn, standing, walkThrough } from "./common.ts";
+import { BOT_RUN, BOT_WALK, blockId, botFlying, botLeap, botParkour, botSlip, botsStandOnly, botStep, botStop, everyTick, flat, jumpTicks, moveTo, onPlan, onlyBotsLeft, pick, placesBy, removeEntity, setBlock, spawnIn, standing, walkThrough } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -115,6 +115,7 @@ export const MINECARTS: MinigameDef = {
       objective: "Get across to the Finish. A cart that hits you, or the water, sends you back to the start. Ride the logs across the water. First over wins.",
     },
   ],
+  leafCarpets: 2 / 3,
   ...onPlan("minecarts"),
   problem(field) {
     if (!field.regions(MARKUP.finish)[0]) return "its arena map has no Finish";
@@ -407,7 +408,7 @@ export const MINECARTS: MinigameDef = {
         if (!who.player) botCross(who, at, tick);
       }
       if (tick % 5 === 0) play.clock(total - tick);
-      return play.inPlay().length === 0;
+      return play.inPlay().length === 0 || onlyBotsLeft(play, everyone, finished);
     });
     for (const log of logs) for (const block of logBlocks(log)) unlog(block);
     const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));

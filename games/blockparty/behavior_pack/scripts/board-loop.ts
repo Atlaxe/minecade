@@ -216,6 +216,8 @@ const STAR_NOTICE = 40;
 const CONFETTI_GAP = 14;
 /** Ticks the screen takes to go black at the very end, and how long it stays black (the lobby takes everyone back behind it). */
 const END_FADE_TICKS = 20;
+/** Ticks everyone looks round from the final podium after the final results screen. */
+const LOOK_TICKS = 300;
 const END_BLACK = 6;
 
 export class BoardLoop {
@@ -227,6 +229,8 @@ export class BoardLoop {
   private lastTurn: string | undefined;
   /** The spaces the Stars are on, by index. */
   private stars: number[] = [];
+  /** Every space a Star has been at, in order, until all have had one (board-rules.ts, unseen). */
+  private starsSeen: number[] = [];
   private running = false;
   /** The way a player's next walk takes at each branch (Get star), by key. */
   private readonly steering = new Map<string, number[]>();
@@ -848,6 +852,7 @@ export class BoardLoop {
     // Everyone sits down with no coins: Chris hands out the starting coins in the pre-game.
     for (const who of this.host.present()) this.seat(who, 0);
     this.stars = firstStars(spaces, activeStars(this.host.turns), this.host.random);
+    this.starsSeen = [...this.stars];
     this.host.changed();
     await this.pregame();
 
@@ -946,7 +951,14 @@ export class BoardLoop {
     // Turn order: everyone turns to the camera and rolls at once.
     stage.turnToCamera(seats);
     stage.podiumShot();
-    const rolls = await Promise.all(seats.map(async (who) => ({ name: who.key, roll: (await this.host.roll(who, false))?.move ?? 0 })));
+    // In the order they rolled: a tie goes to who rolled first.
+    const rolls: { name: string; roll: number }[] = [];
+    await Promise.all(
+      seats.map(async (who) => {
+        const rolled = await this.host.roll(who, false);
+        rolls.push({ name: who.key, roll: rolled?.move ?? 0 });
+      }),
+    );
     this.order = turnOrder(rolls);
     this.host.changed();
 
@@ -1416,7 +1428,8 @@ export class BoardLoop {
       },
     );
     const index = this.stars.indexOf(at);
-    const moved = nextStar(spaces, at, this.stars.filter((star) => star !== at), starDistance(spaces.length), this.host.random);
+    const moved = nextStar(spaces, at, this.stars.filter((star) => star !== at), starDistance(spaces.length), this.host.random, this.starsSeen);
+    this.starsSeen.push(moved);
     if (index >= 0) this.stars[index] = moved;
     this.host.changed();
     this.host.notice(line("star.bought.title", { player: who.name }), line("star.bought.subtitle", { space: this.spaceName(spaces[moved]) }), STAR_NOTICE);
@@ -1808,8 +1821,10 @@ export class BoardLoop {
    *      (end.chris.over), the bonus Stars (end.bonus.intro), the Allay flying in (end.allay.hello)
    *      and over to each winner in turn, the Star flying from it to them as it says what for
    *      (end.bonus.award). Then Chris names the champion (end.podium) while they dance under
-   *      constant confetti and the rest cry, he thanks everyone (end.thanks), and the screen fades
-   *      to black for the lobby. A cutscene everyone can vote to skip.
+   *      constant confetti and the rest cry, and he thanks everyone (end.thanks). A cutscene
+   *      everyone can vote to skip.
+   *   4. The final results screen, then everyone looks round from the podium for a while, and the
+   *      screen fades to black for the lobby.
    * Only the seats here at the end are ranked: someone who left isn't on the podium.
    */
   private async endGame(): Promise<Result> {
@@ -1833,6 +1848,7 @@ export class BoardLoop {
     // From here to the final announcement nothing shows a score. The bonus Stars are counted now
     // (a tie has to be decided first) and handed out on the final podium.
     this.scoreHidden = true;
+    const before = this.snapshot();
     const draws = this.drawBonus(here);
     for (const draw of draws) {
       const seat = this.seats.get(draw.key);
@@ -1845,7 +1861,7 @@ export class BoardLoop {
       await stage.endLineup(here);
       places = await this.tiebreak(places);
     }
-    return this.finalPodium(places, draws);
+    return this.finalPodium(places, draws, before);
   }
 
   /** The bonus Stars for those here (end-game.ts): what the game kept on each, and where they stand now. */
@@ -1963,9 +1979,11 @@ export class BoardLoop {
   /**
    * The final podium, best first (`places`, groups tied for a place): the camera eases in, the winner
    * celebrates and last place is sad, each holding the pose, Chris names the champion, the camera
-   * goes round the winner, Chris thanks everyone, and the screen fades to black for the lobby.
+   * goes round the winner, Chris thanks everyone, the results screen shows the final standings (from
+   * `before` the bonus Stars), everyone looks round through their own eyes for LOOK_TICKS (the user,
+   * 2026-12-24), and the screen fades to black for the lobby.
    */
-  private async finalPodium(places: readonly (readonly string[])[], draws: readonly BonusStar[]): Promise<Result> {
+  private async finalPodium(places: readonly (readonly string[])[], draws: readonly BonusStar[], before: readonly ResultSeat[]): Promise<Result> {
     const { stage } = this.host;
     const here = this.here();
     const groups = places.map((group) => group.flatMap((key) => here.filter((who) => who.key === key))).filter((group) => group.length > 0);
@@ -1998,6 +2016,14 @@ export class BoardLoop {
     });
     this.scoreHidden = false;
     this.host.everyone(line("end.standings", { standings: this.standings().join("; ") }));
+    this.placesKnown = true;
+    try {
+      await this.host.results(before, this.snapshot());
+    } catch (error) {
+      log.warn(`blockparty: the final results screen failed: ${describeError(error)}`);
+    }
+    stage.ownEyes();
+    await this.host.scope.wait(LOOK_TICKS);
     stage.fadeOut(END_FADE_TICKS / 20, END_BLACK);
     await this.host.scope.wait(END_FADE_TICKS + 2);
     this.running = false;

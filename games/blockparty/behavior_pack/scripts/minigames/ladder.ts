@@ -5,7 +5,7 @@
 // their spawn (moved up by script while they're in a ladder) and hit anyone in reach.
 import type { Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botBrawl, botPace, botStep, everyTick, isPlayer, moveBot, onPlan, placesBy } from "./common.ts";
+import { BOT_WALK, blockId, botBrawl, botPace, botStep, everyTick, isPlayer, moveBot, onPlan, onlyBotsLeft, placesBy } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -91,7 +91,7 @@ export const LADDER: MinigameDef = {
         else if (column) botStep(play, who, column, BOT_WALK, 0.2);
       }
       if (tick % 5 === 0) play.clock(total - tick);
-      return finished.length >= play.inPlay().length;
+      return finished.length >= play.inPlay().length || onlyBotsLeft(play, everyone, finished);
     });
     // Everyone by how high they are at the end (the user), highest first; someone who left by their last height.
     const heightOf = (key: string) => {

@@ -18,7 +18,7 @@
 import { InputPermissionCategory, world, type Vector3 } from "@minecraft/server";
 import { yawGap, type Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_RUN, BOT_WALK, botArm, botLook, botPace, everyTick, flat, isPlayer, onPlan, setBlock, stepToward } from "./common.ts";
+import { BOT_RUN, BOT_WALK, botArm, botLook, botPace, everyTick, flat, isPlayer, onPlan, onlyBotsLeft, setBlock, stepToward } from "./common.ts";
 import { over, viewToward, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { setFree, sfx } from "../sounds.ts";
 import { cellCenter, cellIndex, cellOf, clearLine, generateMaze, guessStep, layoutFor, pickPortals, route, solidAt, wanderGoal, type Layout, type Maze } from "./labyrinth-maze.ts";
@@ -223,6 +223,7 @@ export const LABYRINTH: MinigameDef = {
       return false;
     };
     let tickNow = 0;
+    let botsLeft = false;
     const stale = (who: Who, body: Vector3, maxAge: number): boolean => {
       const plan = plans.get(who.key);
       return !plan || plan.path.length < 2 || tickNow - plan.at > maxAge || !plan.path.some((cell) => sameCell(cell, here(body)));
@@ -368,8 +369,10 @@ export const LABYRINTH: MinigameDef = {
         }
       }
       if (tick % 5 === 0) play.clock(total - tick);
-      return out.size >= runners.length || (free.size > 0 && inside() === 0);
+      // Every player got out and only bots are left, the hunter too: the trio have won.
+      botsLeft = onlyBotsLeft(play, [hunter, ...runners], [...free]);
+      return botsLeft || out.size >= runners.length || (free.size > 0 && inside() === 0);
     });
-    return { winner: free.size > 0 && inside() === 0 ? 1 : 0 };
+    return { winner: free.size > 0 && (botsLeft || inside() === 0) ? 1 : 0 };
   },
 };

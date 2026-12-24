@@ -2,7 +2,8 @@
 // draws them), handed out named and locked in their slots (game.config.ts HOTBARS). Plain data, so
 // the config, the asset generator and the tests read it. The chameleon pack (the workshop's
 // chameleon-test) knows each by its id and name, so a change here needs the pack's (pack/main.js)
-// too.
+// too. In the hand a hider's items draw nothing, for anyone (resource_pack/attachables, an empty
+// model each; the user, 2026-12-24): a held item gave a hider away. The Detector still shows.
 
 export interface AbilityItem {
   /** The icon's file name and the item's id after "minecade:chameleon_". */

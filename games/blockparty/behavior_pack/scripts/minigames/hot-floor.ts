@@ -5,8 +5,8 @@
 // the color after a moment's reaction, now and then a wrong one. A bot off the color when the tiles
 // go is out by the tile it stood on, not by waiting to see it fall: in the user's first games no bot
 // ever dropped (two Hot Floors, the three bots tied first both times).
-// The round and its color show top right for everyone (everyone needs the color), and the countdown
-// to the drop top left; nobody sees who's still in.
+// The color shows above everyone's hotbar, big and in its own color (the user, 2026-12-24), and the
+// countdown to the drop top left; nobody sees who's still in.
 // Its arena map (arenas.ts) marks the Floor box: the tiles go in its lowest layer, as many 3 x 3
 // tiles as fit each way from its lowest corner (at least 2 each way). Its spawns stand on the floor.
 import { system, type Dimension, type Vector3 } from "@minecraft/server";
@@ -14,6 +14,7 @@ import { BOT_WALK, isPlayer, stepToward, thinkTicks, type Who } from "../bots.ts
 import { MARKUP } from "./arenas.ts";
 import { botPace, botSlip, botWait } from "./common.ts";
 import { at, fill, inOrder, spread, testField, type Field, type MinigameDef, type Outcome, type Play } from "./kit.ts";
+import { BIG_WORDS } from "../bar-codes.ts";
 import { sfx } from "../sounds.ts";
 
 const COLORS = [
@@ -22,7 +23,7 @@ const COLORS = [
   { block: "minecraft:lime_concrete", name: "§aGreen" },
   { block: "minecraft:blue_concrete", name: "§9Blue" },
   { block: "minecraft:purple_concrete", name: "§5Purple" },
-  { block: "minecraft:orange_concrete", name: "§6Orange" },
+  { block: "minecraft:orange_concrete", name: "§vOrange" },
 ] as const;
 
 /** Each tile's width in blocks, and the fewest tiles each way a floor needs. */
@@ -178,10 +179,9 @@ export const HOT_FLOOR: MinigameDef = {
           }
         }
         if (tick === countdown + BOT_DROP) for (const who of play.inPlay()) if (dropping.has(who.key)) fell(who);
-        // The round and the color top right only (the user, 2026-11-18: no notice in the dialogue box), the countdown top left.
         if (tick === 0) {
-          // The color alone top right: the bare minimum (the user, 2026-12-17).
-          play.status(COLORS[color].name.slice(2));
+          // The color above everyone's hotbar, in its own color (the user, 2026-12-24), the countdown top left.
+          for (const who of play.sides.flat()) play.hint(who, `${BIG_WORDS}§l${COLORS[color].name}`, countdown + GONE);
           dimension.playSound(sfx("note.pling"), middle, { volume: 1 });
         }
         if (tick < countdown && (tick === 0 || (countdown - tick) % 5 === 0)) play.clock(countdown - tick);

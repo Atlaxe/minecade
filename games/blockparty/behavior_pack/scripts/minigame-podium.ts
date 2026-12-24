@@ -127,6 +127,41 @@ export function podiumArrangement(field: Field, ranks: readonly number[]): { swa
   return { swaps, spots };
 }
 
+/** One of the shared structure's podiums to copy to an arena map's own mark: its lowest corner to `at`, turned `turns` quarters. */
+export interface PodiumCopy {
+  place: number;
+  from: WorldBox;
+  at: Point;
+  turns: 0 | 1 | 2 | 3;
+}
+
+/**
+ * The shared structure's podiums on an arena map's own podium marks (`marks`, facing the way they
+ * stand; the user, 2026-12-24: the saved podiums there, not just players on the ground): the one for
+ * each player's place (`ranks`, podiumRanks) stood on the ground at their mark, turned to face the
+ * mark's way, and where they stand on it. Call podiumProblem first.
+ */
+export function podiumOnMarks(shared: Field, marks: readonly Required<Pick<Spot, "x" | "y" | "z" | "yaw">>[], ranks: readonly number[]): { copies: PodiumCopy[]; spots: Spot[] } {
+  const { spots: built, boxes } = builtPodium(shared);
+  const copies: PodiumCopy[] = [];
+  const spots = marks.slice(0, ranks.length).map((mark, i) => {
+    const place = Math.min(Math.max(ranks[i], 1), PODIUM_PLACES.length) - 1;
+    const from = boxes[place]!;
+    const stand = built[place];
+    const turns = (((Math.round((mark.yaw - (stand.yaw ?? 0)) / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+    const u = stand.x - from.min.x;
+    const w = stand.z - from.min.z;
+    const sx = from.max.x - from.min.x + 1;
+    const sz = from.max.z - from.min.z + 1;
+    // Where the spot is in the box once it's turned (clockwise from above, as structures turn).
+    const [tu, tw] = [[u, w], [sz - w, u], [sx - u, sz - w], [w, sx - u]][turns];
+    const at = { x: Math.round(mark.x - tu), y: Math.floor(mark.y + 0.01), z: Math.round(mark.z - tw) };
+    copies.push({ place, from, at, turns });
+    return { x: at.x + tu, y: at.y + stand.y - from.min.y, z: at.z + tw, yaw: mark.yaw };
+  });
+  return { copies, spots };
+}
+
 /** The yaw from `from` toward `to` (Minecraft's: 0 looks south, +z; 90 west, -x). */
 export function yawToward(from: Point, to: Point): number {
   return (Math.atan2(-(to.x - from.x), to.z - from.z) * 180) / Math.PI;

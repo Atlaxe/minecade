@@ -13,7 +13,7 @@
 //     player who has jumped (READY_CODE).
 // The core's own action bar codes (minigame-core hud.ts) use §k with a, b, c, e, g, h, i, j, l, m,
 // n, p, q, s, t and u, but its clock and count show only with their last places' (§k§a, §k§u).
-// Block Party's own are §k with d, f, v, x, y and z.
+// Block Party's own are §k with d, f, o, v, w, x, y, z and 2.
 // The line is never empty, even with nothing to show (KEEP_UP): every Block Party screen rides the
 // action bar's panel, which goes when the line does. The board sends no text of its own (the user
 // took the round and totals line away, 2026-11-18); a minigame's status line still shows.
@@ -51,6 +51,11 @@ export const CLOCK_URGENT_SECONDS = 10;
 export const KEEP_UP = "§r";
 /** On a line with no words of its own, so the core pack draws no empty action bar box for it (hud_screen.json, mc_actionbar_plain). */
 export const NO_WORDS_CODE = "§k§w";
+/**
+ * First in a minigame's hint: its words show twice the size (hud_screen.json, bp_big_words; the user,
+ * 2026-12-24: Quiz Floor's question). The §r ends the code's own §k, so the words after it read.
+ */
+export const BIG_WORDS = "§k§2§r";
 export const STAR_LEVELS = 8;
 /** The star field's frames, one a tick, round and round (written in two hex digits). */
 export const STAR_FRAMES = 64;

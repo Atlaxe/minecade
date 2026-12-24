@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeStars, addCoins, apartFrom, coinsFor, firstStars, leaders, nextStar, ranked, starDistance, starPrice, turnOrder, type RuleSpace } from "../behavior_pack/scripts/board-rules.ts";
+import { activeStars, addCoins, apartFrom, coinsFor, firstStars, leaders, nextStar, ranked, starDistance, starPrice, turnOrder, unseen, type RuleSpace } from "../behavior_pack/scripts/board-rules.ts";
 
 /** A loop of `count` spaces, Start first; Star candidates where given, opening spots among them. */
 function loop(count: number, stars: number[] = [], openings: number[] = []): RuleSpace[] {
@@ -51,6 +51,20 @@ describe("Block Party's board rules", () => {
     expect(starDistance(75)).toBe(23);
   });
 
+  it("takes a Star to every candidate before any gets it again", () => {
+    const board = loop(40, [5, 8, 20, 30]);
+    const seen = [5];
+    let at = 5;
+    for (let i = 0; i < 3; i++) seen.push((at = nextStar(board, at, [], 12, first, seen)));
+    expect([...seen].sort((a, b) => a - b)).toEqual([5, 8, 20, 30]);
+    // All used: open again, but never the one it's on.
+    const last = at;
+    at = nextStar(board, at, [], 12, first, seen);
+    expect(at).not.toBe(last);
+    expect(seen).toEqual([last]);
+    expect(unseen([{ index: 3 }], [3])).toEqual([{ index: 3 }]);
+  });
+
   it("ranks by Stars, then coins, and finds who's tied at the top", () => {
     const players = [
       { name: "b", stars: 1, coins: 30 },
@@ -62,7 +76,8 @@ describe("Block Party's board rules", () => {
     expect(leaders([])).toEqual([]);
   });
 
-  it("orders turns by everyone's roll, highest first", () => {
+  it("orders turns by everyone's roll, highest first, a tie to who rolled first", () => {
     expect(turnOrder([{ name: "a", roll: 2 }, { name: "b", roll: 6 }, { name: "c", roll: 2 }])).toEqual(["b", "a", "c"]);
+    expect(turnOrder([{ name: "c", roll: 2 }, { name: "b", roll: 6 }, { name: "a", roll: 2 }])).toEqual(["b", "c", "a"]);
   });
 });

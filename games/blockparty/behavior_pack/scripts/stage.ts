@@ -283,6 +283,17 @@ export class Stage {
     }
   }
 
+  /** Everyone sees through their own eyes, even while the board's camera would take over (the end of the game). */
+  ownEyes(): void {
+    for (const player of world.getAllPlayers()) {
+      try {
+        clearCamera(player);
+      } catch {
+        // gone
+      }
+    }
+  }
+
   /** Which way a cutscene's shots at `space` look (cutsceneWay; none: the board's): the space's own camera, else the board camera's way while it never turns. */
   wayAt(space: Space | undefined): ShotWay | undefined {
     return cutsceneWay(space?.camera, this.deps.boardWay?.());

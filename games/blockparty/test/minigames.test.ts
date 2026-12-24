@@ -3,14 +3,14 @@
 // (games/blockparty/minigames/*.json, the user's to fill) hold what their minigames need.
 import { describe, expect, it } from "vitest";
 import { ARENAS } from "../behavior_pack/scripts/minigames/arenas.ts";
-import { jumpTicks, placesBy, placesByOut, walkThrough, winnerBy } from "../behavior_pack/scripts/minigames/common.ts";
+import { jumpTicks, onlyBotsLeft, placesBy, placesByOut, walkThrough, winnerBy } from "../behavior_pack/scripts/minigames/common.ts";
 import { DISHES } from "../behavior_pack/scripts/minigames/cook.ts";
 import { MINIGAMES } from "../behavior_pack/scripts/minigames/index.ts";
 import { KITS } from "../behavior_pack/scripts/minigames/kit-brawl.ts";
 import { ORES } from "../behavior_pack/scripts/minigames/mining.ts";
 import { wallSpeed } from "../behavior_pack/scripts/minigames/hole-in-wall.ts";
 import { laneKind } from "../behavior_pack/scripts/minigames/snowball.ts";
-import { QUESTIONS } from "../behavior_pack/scripts/minigames/quiz.ts";
+import { QUESTIONS, wrapped } from "../behavior_pack/scripts/minigames/quiz.ts";
 import { TOWER_BLACKLIST } from "../behavior_pack/scripts/minigames/towers.ts";
 import { buttonColor } from "../behavior_pack/scripts/minigames/trap-master.ts";
 import cook from "../minigames/cook.json";
@@ -140,5 +140,28 @@ describe("the minigames' own numbers", () => {
     expect(buttonColor(true, 50, 100)).toBe("minecraft:brown_terracotta");
     expect([0, 24, 25, 49, 50, 74, 75, 99, 100, 500].map(color)).toEqual(["red", "red", "orange", "orange", "yellow", "yellow", "lime", "lime", "green", "green"]);
     expect(color(undefined)).toBe("green");
+  });
+});
+
+describe("a race with only bots left in it", () => {
+  const play = { bodyOf: (who: { gone?: boolean }) => (who.gone ? undefined : {}) } as never;
+  const who = (key: string, player: boolean, gone = false) => ({ key, player: player ? {} : undefined, gone }) as never;
+  it("ends once every player still here has finished, never while one hasn't or with bots alone", () => {
+    const all = [who("a", true), who("b", true), who("bot", false)];
+    expect(onlyBotsLeft(play, all, ["a"])).toBe(false);
+    expect(onlyBotsLeft(play, all, ["a", "b"])).toBe(true);
+    expect(onlyBotsLeft(play, [who("a", true), who("left", true, true), who("bot", false)], ["a"])).toBe(true);
+    expect(onlyBotsLeft(play, [who("bot", false)], [])).toBe(false);
+  });
+});
+
+describe("Quiz Floor's big question", () => {
+  it("fits three short lines and keeps its words", () => {
+    for (const { question } of QUESTIONS) {
+      const lines = wrapped(question).split("\n");
+      expect(lines.join(" ")).toBe(question);
+      expect(lines.length, question).toBeLessThanOrEqual(3);
+      expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(26);
+    }
   });
 });

@@ -1482,8 +1482,9 @@ number of players stay as built. A map that can't be used (a spot or box missing
 different sizes, a box not holding its spot) is named in chat, and the arena's own marked podium
 (the old way, below) or the stand-in plays instead. **Each minigame map has a checkmark** (the user,
 2026-12-15; the Panel's Requirements group, "Podium on this map"): checked, the map marks its own
-podium spots (no camera: the shot stands in front of them) and the results play there, with no
-structure (the text below); cleared, the map marks none and the shared Podium structure is used,
+podium spots (no camera: the shot stands in front of them) and the results play there, the Podium
+structure's own podiums copied onto the spots, each the one for its player's place, turned to face
+the spot's way (the user, 2026-12-24; `podiumOnMarks`); cleared, the map marks none and the shared Podium structure is used,
 with the camera of that map. Servers don't get a map's checkmarks,
 so the game goes by the markers: a map that marks its own podium uses it, one that doesn't uses the
 shared one (take the markers off a map when clearing the checkmark).
@@ -1936,3 +1937,10 @@ Every question is answered. These were taken without one; the user can change an
   (stone brick stairs, smooth stone slabs, white carpet). Pass 2: the lip of 0.1 over edges and
   climbs' tops, jumps leaning hard to 0.42, 70% of the gap to the plan each tick, lifted after 2
   stalled ticks and put on the next space after 10 more.
+- The user's list of 2026-12-24: a Star, and the Wandering Trader, goes to every one of its spaces
+  before any again (`unseen`); a tied turn order roll goes to who rolled first; arrows on the ground
+  along every link (`blockparty:path_arrow`, about one per 3 blocks, my number); from the Podium
+  structure back to the board only a fade; the game ends on the results screen, then 15 seconds of
+  looking round from the podium (my number); a race ends once every player has finished and only bots
+  are left (`onlyBotsLeft`: Montecarlo, Leg Breaker, Climb the Ladder, Minecart Dodge, Mob Freeze,
+  Labyrinth).

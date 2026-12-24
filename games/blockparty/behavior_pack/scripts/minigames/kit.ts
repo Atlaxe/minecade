@@ -230,6 +230,8 @@ export interface MinigameDef {
   /** Where each member of each side starts on a field: [side][member]. */
   spawns(field: Field, sides: readonly number[]): Spot[][];
   play(play: Play): Promise<Outcome>;
+  /** The share of its arena map's bare big dripleaves that get a moss carpet, which keeps them from tipping (Minecart Dodge; the user, 2026-12-24). */
+  leafCarpets?: number;
   /**
    * False when its bots mustn't look round or bob while they stand still (bot-life.ts), because the
    * minigame reads where they look (the Enderman's stare) or moves their heads itself (Simon Says).

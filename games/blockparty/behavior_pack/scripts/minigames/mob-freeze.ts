@@ -10,7 +10,7 @@
 import { world, type Player } from "@minecraft/server";
 import { SHOWN } from "../animations.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, botSlip, botStep, botStop, everyTick, flat, moveTo, onPlan, placesBy, spawnIn } from "./common.ts";
+import { BOT_WALK, botSlip, botStep, botStop, everyTick, flat, moveTo, onPlan, onlyBotsLeft, placesBy, spawnIn } from "./common.ts";
 import { inOrder, middleOf, over, type MinigameDef, type Outcome, type Play } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -188,7 +188,7 @@ export const MOB_FREEZE: MinigameDef = {
         play.tell(who, "§cIt saw you move!", 40);
       }
       if (tick % 5 === 0) play.clock(total - tick);
-      return finished.length >= everyone.filter((who) => play.bodyOf(who)).length;
+      return finished.length >= everyone.filter((who) => play.bodyOf(who)).length || onlyBotsLeft(play, everyone, finished);
     });
     // Those who made it in order, then the rest by how close they got.
     const gapOf = (key: string) => {

@@ -14,13 +14,16 @@
 //     it) while a piece anyone can see stands on it, its middle over the marker (so a walk lights
 //     each space as it crosses it), and while the stage's shot is on it (select(): a Star's reveal or
 //     move, the Wandering Trader's space, a Happening).
+//   - Between the spaces, arrows on the ground point the way each link goes, along its bends
+//     (blockparty:path_arrow, pathArrows; the user, 2026-12-24).
 // Pure apart from SpaceMarkers, so the tests can check what lights.
 import { BlockPermutation, type Dimension, type Entity } from "@minecraft/server";
 import { describeError, log, type Scope } from "@minecade/minigame-core";
 import model from "../../space-model.json";
-import { floorOf, type Space, type Vec3 } from "./board.ts";
+import { along, bendsBetween, floorOf, pathOf, type Space, type Vec3 } from "./board.ts";
 
 export const SPACE_ENTITY = "blockparty:space";
+export const ARROW_ENTITY = "blockparty:path_arrow";
 export const FLOOR_BLOCK = "blockparty:space_floor";
 const CELL_STATE = "blockparty:cell";
 const TYPE_PROPERTY = "blockparty:type";
@@ -55,6 +58,28 @@ export function litSpaces(spaces: readonly Space[], pieces: readonly Vec3[], sel
   return lit;
 }
 
+/** About how many blocks of open path each arrow stands for. */
+const ARROW_EVERY = 3;
+
+/** The arrows between the spaces: where each is (y the floor along its link) and the yaw it points. */
+export function pathArrows(spaces: readonly Space[]): { at: Vec3; yaw: number }[] {
+  return spaces.flatMap((from) =>
+    from.next.flatMap((to) => {
+      const end = spaces[to];
+      if (!end) return [];
+      const path = pathOf([[from.at[0], floorOf(from), from.at[2]], ...bendsBetween(spaces, from.index, to), [end.at[0], floorOf(end), end.at[2]]]);
+      // Only the path the two markers leave open.
+      const open = path.length - 2 * MARKER_REACH[0];
+      if (open < 1) return [];
+      const count = Math.max(1, Math.round(open / ARROW_EVERY));
+      return Array.from({ length: count }, (_, i) => {
+        const { point, yaw } = along(path, MARKER_REACH[0] + (open * (i + 0.5)) / count);
+        return { at: point, yaw };
+      });
+    }),
+  );
+}
+
 /** The blocks of a space's marker floor: where each goes and its cell state. */
 export function floorBlocks(space: Space): { at: Vec3; cell: number }[] {
   const x = Math.floor(space.at[0]);
@@ -67,6 +92,8 @@ export interface MarkerDeps {
   scope: Scope;
   dimension: Dimension;
   spaces(): readonly Space[];
+  /** The ground's top at (x, z) for feet about `near` high (terrain.ts), if there's any. */
+  ground(x: number, z: number, near: number): number | undefined;
   /** The pieces anyone can see (players and bots on the board; a faded seat isn't one). */
   pieces(): readonly Entity[];
 }
@@ -75,6 +102,7 @@ export class SpaceMarkers {
   private readonly deps: MarkerDeps;
   /** Each space's marker, by its index. */
   private readonly models = new Map<number, Entity>();
+  private readonly arrows: Entity[] = [];
   private readonly lit = new Set<number>();
   private readonly selected = new Set<number>();
   /** Every space lit (the Tests' Light every space). */
@@ -91,7 +119,7 @@ export class SpaceMarkers {
     this.clear();
     const { dimension } = this.deps;
     try {
-      for (const old of dimension.getEntities({ type: SPACE_ENTITY })) old.remove();
+      for (const type of [SPACE_ENTITY, ARROW_ENTITY]) for (const old of dimension.getEntities({ type })) old.remove();
     } catch {
       // none to find
     }
@@ -111,6 +139,19 @@ export class SpaceMarkers {
         this.models.set(space.index, marker);
       } catch (error) {
         log.warn(`blockparty: space ${space.index + 1}'s marker failed: ${describeError(error)}`);
+      }
+    }
+    for (const { at, yaw } of pathArrows(this.deps.spaces())) {
+      try {
+        // On the highest ground under it (a stair's step), or level with the path over a gap or water.
+        const radians = (yaw * Math.PI) / 180;
+        const tops = [-0.45, 0, 0.45].map((d) => this.deps.ground(at[0] - Math.sin(radians) * d, at[2] + Math.cos(radians) * d, at[1]) ?? -Infinity);
+        const top = Math.max(...tops);
+        const arrow = dimension.spawnEntity(ARROW_ENTITY, { x: at[0], y: (Number.isFinite(top) ? top : at[1]) + 0.04, z: at[2] }, { initialRotation: yaw });
+        arrow.setRotation({ x: 0, y: yaw });
+        this.arrows.push(arrow);
+      } catch (error) {
+        log.warn(`blockparty: a path arrow failed: ${describeError(error)}`);
       }
     }
   }
@@ -162,7 +203,7 @@ export class SpaceMarkers {
 
   /** The markers go (the floor blocks stay with the board's world). */
   private clear(): void {
-    for (const marker of this.models.values()) {
+    for (const marker of [...this.models.values(), ...this.arrows]) {
       try {
         if (marker.isValid) marker.remove();
       } catch {
@@ -170,6 +211,7 @@ export class SpaceMarkers {
       }
     }
     this.models.clear();
+    this.arrows.length = 0;
     this.lit.clear();
   }
 }

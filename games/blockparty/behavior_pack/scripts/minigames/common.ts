@@ -141,6 +141,15 @@ export async function everyTick(play: Play, ticks: number, each: (tick: number) 
   return tick;
 }
 
+/**
+ * Whether every player still here has finished a race and only bots are left in it: it ends there
+ * rather than have everyone watch a bot (the user, 2026-12-24). Never with no players at all.
+ */
+export function onlyBotsLeft(play: Play, everyone: readonly Who[], finished: readonly string[]): boolean {
+  const players = everyone.filter((who) => who.player && play.bodyOf(who));
+  return players.length > 0 && players.every((who) => finished.includes(who.key));
+}
+
 /** "Time 12 s". */
 export function clock(ticksLeft: number): string {
   return secondsText(ticksLeft);
@@ -697,7 +706,7 @@ export function botRun(play: Play, who: Who, target: Vector3, speed = BOT_WALK, 
 }
 
 /** Blocks with no ground to stand on and nothing to bump into: liquids, plants, rails, torches, signs, ladders. */
-const WALK_THROUGH = /water|lava|bubble_column|rail|_grass$|fern|flower|tulip|dandelion|poppy|orchid|allium|bluet|daisy|lily_of_the_valley|sapling|torch|redstone_wire|button|lever|sign|vine|ladder|pressure_plate|light_block|structure_void|web|snow_layer|deadbush|seagrass|kelp/;
+const WALK_THROUGH = /:moss_carpet$|water|lava|bubble_column|rail|_grass$|fern|flower|tulip|dandelion|poppy|orchid|allium|bluet|daisy|lily_of_the_valley|sapling|torch|redstone_wire|button|lever|sign|vine|ladder|pressure_plate|light_block|structure_void|web|snow_layer|deadbush|seagrass|kelp/;
 const LIQUID = /water|lava|bubble_column/;
 
 /** Whether a block (by id) is walked through: air, a liquid, a plant, a rail; "" (unloaded) too. */

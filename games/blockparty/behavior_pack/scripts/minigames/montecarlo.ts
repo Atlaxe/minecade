@@ -21,7 +21,7 @@
 // haven't tried in this hallway and open it.
 import { BlockPermutation, MolangVariableMap, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockAt, botArm, botFace, botStep, everyTick, inside, moveTo, onPlan, placesBy, removeEntity, shuffled, spawnIn, tilesOf, yawToward } from "./common.ts";
+import { BOT_WALK, blockAt, botArm, botFace, botStep, everyTick, inside, moveTo, onPlan, onlyBotsLeft, placesBy, removeEntity, shuffled, spawnIn, tilesOf, yawToward } from "./common.ts";
 import { fill, inOrder, middleOf, type Field, type MinigameDef, type Outcome, type Play, type Spot, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -406,7 +406,7 @@ export const MONTECARLO: MinigameDef = {
           setOpen(dimension, door, true);
         }
       }
-      return finished.length >= play.inPlay().length;
+      return finished.length >= play.inPlay().length || onlyBotsLeft(play, everyone, finished);
     });
     const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));
     // The rest: more hallways passed first, then who got to theirs sooner.

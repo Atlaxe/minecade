@@ -16,7 +16,7 @@
 // value; once it's bought he's gone. Every choice is the dialogue box's (a bot picks after a moment);
 // everything said is the user's lines (lines.ts).
 import type { BoardLoop, LoopHost } from "./board-loop.ts";
-import { addCoins, count } from "./board-rules.ts";
+import { addCoins, count, unseen } from "./board-rules.ts";
 import type { Who } from "./bots.ts";
 import type { ButtonIcon } from "./dialogue-codes.ts";
 import type { ItemPlay } from "./item-play.ts";
@@ -89,6 +89,8 @@ export class SpacePlay {
   /** The Trader while he's on the board, and the round he comes next. */
   private visit: TraderVisit | undefined;
   private traderNext: number;
+  /** Every space he has come to, in order, until he has been to all (board-rules.ts, unseen). */
+  private readonly traderSeen: number[] = [];
   /** Tests: the next outcomes. */
   readonly forced: Forced = {};
 
@@ -136,14 +138,16 @@ export class SpacePlay {
     });
   }
 
-  /** The Trader comes to a random Item space (none on a board without one, or where a Star is). */
+  /** The Trader comes to a random Item space he hasn't been to yet (none on a board without one, or where a Star is). */
   async traderArrives(round = this.loop.rounds.now): Promise<boolean> {
     const spaces = this.host.spaces();
     const stars = this.loop.starSpaces();
     const candidates = spaces.filter((space) => space.type === "item" && !stars.includes(space.index));
     const goods = traderGoods(this.host.random);
     if (candidates.length === 0 || !goods) return false;
-    const space = candidates[Math.floor(this.host.random() * candidates.length)];
+    const open = unseen(candidates, this.traderSeen);
+    const space = open[Math.floor(this.host.random() * open.length)];
+    this.traderSeen.push(space.index);
     this.visit = { space: space.index, goods, price: traderPrice(goods), round };
     const { stage } = this.host;
     await this.host.cutscene(true, async () => {

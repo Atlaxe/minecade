@@ -11,7 +11,7 @@
 import { world, type Vector3 } from "@minecraft/server";
 import type { Who } from "../bots.ts";
 import { MARKUP } from "./arenas.ts";
-import { BOT_WALK, blockId, botPace, botStep, everyTick, flat, grounded, Hearts, isPlayer, moveTo, onPlan, placesBy, setBlock, stepToward, walkThrough } from "./common.ts";
+import { BOT_WALK, blockId, botPace, botStep, everyTick, flat, grounded, Hearts, isPlayer, moveTo, onPlan, onlyBotsLeft, placesBy, setBlock, stepToward, walkThrough } from "./common.ts";
 import { inOrder, over, type MinigameDef, type Outcome, type Play, type WorldBox } from "./kit.ts";
 import { sfx } from "../sounds.ts";
 
@@ -185,7 +185,7 @@ export const LEG_BREAKER: MinigameDef = {
         else if (target) botStep(play, who, target, BOT_WALK, 0.15);
       }
       if (tick % 5 === 0) play.clock(total - tick);
-      return finished.length >= play.inPlay().length;
+      return finished.length >= play.inPlay().length || onlyBotsLeft(play, everyone, finished);
     });
     const rest = everyone.map((who) => who.key).filter((key) => !finished.includes(key));
     return { places: [...finished.map((key) => [key]), ...placesBy(rest, (key) => Math.floor(deepest.get(key) ?? 0))] };
