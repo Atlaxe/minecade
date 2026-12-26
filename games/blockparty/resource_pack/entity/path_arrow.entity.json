@@ -4,7 +4,7 @@
     "description": {
       "identifier": "blockparty:path_arrow",
       "materials": {
-        "default": "entity_alphatest"
+        "default": "entity_alphablend"
       },
       "textures": {
         "default": "textures/blockparty/path_arrow"
