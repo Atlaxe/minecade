@@ -77,13 +77,14 @@
       "Pleasure doing business! Congratulations, §b{player}§r!"
     ],
     "star.chris.declined": [
-      "Suit yourself! It'll be here... for now."
+      "Suit yourself! It'll be here. For now..."
     ],
     "star.chris.moves": [
       "And off it goes! The next Star is waiting at §v§l{space}§r."
     ],
     "star.chris.short": [
-      "Ooh, a §eStar §rcosts §6{price}§r, and your pockets are light. Come back richer!"
+      "Ooh, a §eStar §rcosts §6{price}§r, and your pockets are light. Come back richer!",
+      "Come back when you can afford §6{price}§r, then you can get a §estar§r."
     ],
     "star.chris.half-price": [
       "You've got a half-price coupon! That's just §6{price}§r for you."
@@ -96,7 +97,7 @@
       "Hrm, an excellent choice. §d{item}§r is yours."
     ],
     "shop.sold": [
-      "I'll take §d{item}§r off your hands for §6{coins}§r."
+      "I'll take §d{item}§r off your hands for §6{coins}§r. Hrmm."
     ],
     "shop.bye": [
       "Hrm! Come again."
@@ -108,7 +109,7 @@
       "Hrmm... that's §6{price}§r. Come back with more coins."
     ],
     "shop.full": [
-      "Your hands are full, friend. Sell something first?"
+      "Your hands are full, friend. Sell something first hrmm?"
     ],
     "shop.stock": [
       "Today's stock. You have §6{coins}§r."
@@ -123,31 +124,42 @@
       "Hrm? Your pockets are empty, friend."
     ],
     "trader.arrives": [
-      "Psst! The Wandering Trader is in town, over at §v§l{space}§r. Only for one round!"
+      "Psst! The Wandering Trader is in town, over at §v§l{space}§r. Only for three rounds!"
     ],
     "trader.offer": [
       "Rare goods from far away. §d{item}§r, just §6{price}§r. One buyer only."
     ],
     "trader.sold": [
-      "A fine deal. Safe travels, §b{player}§r."
+      "Hrmmm.... A fine deal. Safe travels, §b{player}§r."
     ],
     "trader.sold-out": [
       "§b{player}§r snagged the Trader's goods! That's gone for good."
     ],
     "trader.short": [
-      "No coin, no trade. Off you go."
+      "No coin, no trade."
     ],
     "trader.leaves": [
       "And just like that, the Wandering Trader has wandered off."
     ],
     "trader.declined": [
-      "Suit yourself. Someone else will want it."
+      "Hrmm... Suit yourself. Someone else will want it."
     ],
     "trader.full": [
-      "No room in your pack for §d{item}§r. Pity."
+      "No room in your pack for §d{item}§r. Pity.",
+      "You have no room for §d{item}§r, maybe get a llama or two."
+    ],
+    "trader.sell": [
+      "Hrmm. Show me what you carry."
+    ],
+    "trader.sell.nothing": [
+      "Empty pockets. Nothing to trade."
+    ],
+    "trader.bought": [
+      "§d{item}§r for §6{coins}§r. It will travel far."
     ],
     "chance.welcome": [
-      "Heh heh heh. Come closer, §b{player}§r. It's Chance Time!"
+      "Heh heh heh. Come closer, §b{player}§r. It's Chance Time!",
+      "Come here dearie, it's Chance Time!"
     ],
     "chance.potions": [
       "Three potions, three fates. Pick one, if you dare."
@@ -186,7 +198,7 @@
       "Position Shuffle! Everyone swaps places. Try not to get dizzy."
     ],
     "chance.battle-royale": [
-      "Battle Royale! The next minigame is a Battle: everyone bets, winner takes the pot."
+      "Battle Royale! The next minigame is a §cBattle§r, everyone bets, winner takes the pot. Or should I say, cauldron?"
     ],
     "chance.zombie": [
       "Zombie Outbreak! A hungry friend is coming for you, §b{player}§r."
@@ -208,7 +220,8 @@
     ],
     "warden.arrives": [
       "...You woke me, §b{player}§r.",
-      "Too loud. Far too loud."
+      "Too loud. Far too loud.",
+      "Why don't you shut up already!"
     ],
     "warden.sculk-tax": [
       "Sculk Tax. §6{coins}§r. Now."
@@ -217,7 +230,7 @@
       "Hush Money. Pay each of them §6{coins}§r, and keep quiet."
     ],
     "warden.star-tax": [
-      "Star Tax. §6{coins}§r for every Star you hold."
+      "Star Tax. Pay §6{coins}§r for every Star you hold."
     ],
     "warden.silenced": [
       "Silenced. The next item you get is mine."
@@ -226,7 +239,7 @@
       "Slow Curse. Your next roll crawls."
     ],
     "warden.zombie-curse": [
-      "Zombie Curse. Something will follow you. For three rounds."
+      "You now have the Zombie Curse, maybe you should be quiet from now on."
     ],
     "warden.sonic-boom": [
       "SONIC BOOM. §b{player}§r, your Star is gone."
@@ -235,13 +248,14 @@
       "...Mine. §d{item}§r is mine."
     ],
     "items.ender-pearl": [
-      "§b{player}§r threw an Ender Pearl! The Enderman swaps §b{player}§r and §3{other}§r."
+      "§b{player}§r threw an Ender Pearl! §b{player}§r swaps with §3{other}§r."
     ],
     "items.iron-golem": [
       "§b{player}§r's Iron Golem shakes down §3{other}§r for §6{coins}§r."
     ],
     "items.iron-golem.zombie": [
-      "§b{player}§r's Iron Golem sends the zombie packing."
+      "§b{player}§r's Iron Golem sends the zombie packing.",
+      "§b{player}§r's Iron Golem obliterates their Zombie curse."
     ],
     "items.villager": [
       "Hrm, I'll give you §6{coins}§r for that §d{item}§r."
@@ -256,10 +270,12 @@
       "Cooooins. Mine."
     ],
     "versus.announce": [
-      "Versus! §b{player}§r, choose your opponent!"
+      "Versus! §b{player}§r, choose your opponent!",
+      "Time for a duel! §b{player}§r, choose your opponent!"
     ],
     "versus.faceoff": [
-      "§b{player}§r versus §3{other}§r! The loser pays the winner §6{coins}§r."
+      "§b{player}§r versus §3{other}§r! The loser pays the winner §6{coins}§r.",
+      "§b{player}§r challenges §3{other}§r! The winner gets §6{coins}§r from the loser!"
     ],
     "versus.bets.open": [
       "Place your bets! Back §b{player}§r or §3{other}§r: 0, 3 or 5 coins."
@@ -268,43 +284,60 @@
       "Bets are locked! The crowd says: §7{odds}§r."
     ],
     "versus.referee.winner": [
-      "§b{player}§r wins! §3{other}§r, time to pay up §6{coins}§r."
+      "§b{player}§r wins! §3{other}§r, time to pay up §6{coins}§r.",
+      "§b{player}§r destroyed §3{other}§r. Fair is fair, §3{other}§r, time to pay §6{coins}§r."
     ],
     "versus.doubled": [
       "It's the final stretch, so the stakes are doubled: §6{coins}§r!"
     ],
     "versus.glove": [
-      "A challenge! §b{player}§r throws down§s §rthe Dueling Glove. §3{other}§r, you're up. §6{coins}§r on the line!"
+      "A §cchallenge§r! §b{player}§r throws down§s §rthe Dueling Glove. §3{other}§r, you're up. §6{coins}§r on the line!"
     ],
     "versus.bet.ask": [
-      "§b{player}§r, where's your money?"
+      "§b{player}§r, where's your money?",
+      "Any action, §b{player}§r?",
+      "Who's corner you in, §b{player}§r?"
     ],
     "versus.bets.none": [
-      "No bets? Suit yourselves!"
+      "No bets? Suit yourselves!",
+      "Lame!",
+      "No bets? Believe in your peers some more!"
     ],
     "minigame.chris": [
       "It's §l{minigame}§r! Show me what you've got."
     ],
     "minigame.chris.2v2": [
-      "Team game! §b{players}§r against §3{others}§r."
+      "Team game! §b{players}§r against §3{others}§r.",
+      "§b{players}§r will now battle §3{others}§r.",
+      "2 vs. 2, §b{players}§r versus §3{others}§r, geeet reaaadddyy!"
     ],
     "minigame.chris.1v3": [
-      "One against three! §b{player}§r takes on §b{players}§r."
+      "One against three! §b{player}§r takes on §b{players}§r.",
+      "§b{player}§r is battling against §b{players}§r, good luck!",
+      "Solo against trio, what did §b{player}§r do to upset §b{players}§r?"
     ],
     "minigame.chris.battle": [
-      "Battle! Everyone puts §6{coins}§r in the pot. Winner takes all!"
+      "§cBattle§r! Everyone puts §6{coins}§r in the pot. Winner takes all!",
+      "Time for a wager! Everyone puts up §6{coins}§r, whoever wins the §cBattle §rtakes it all!"
     ],
     "minigame.chris.winner": [
-      "What a performance from §b{player}§r!"
+      "What a performance from §b{player}§r!",
+      "Great job §b{player}§r!",
+      "§b{player}§r takes the win!"
     ],
     "minigame.chris.pot": [
-      "§b{player}§r takes the whole pot: §6{coins}§r!"
+      "§b{player}§r takes the whole pot: §6{coins}§r!",
+      "§b{player}§r did the time, they get the prize!",
+      "§b{player}§r showed up, and wins §6{coins}§r!"
     ],
     "minigame.chris.pot-split": [
-      "§b{players}§r split the pot: §6{coins}§r each!"
+      "§b{players}§r split the pot: §6{coins}§r each!",
+      "Fair is fair, §b{players}§r split the pot, each getting §6{coins}§r.",
+      "§b{players}§r were the perfect match, they both get §6{coins}§r."
     ],
     "announce.halfway": [
-      "We're halfway there! §i{left}§r rounds to go."
+      "We're halfway there! §i{left}§r rounds to go.",
+      "§i{left}§r rounds to go, you're halfway there!"
     ],
     "announce.standings": [
       "Here's where we stand. §b{player}§r is out in front!"
@@ -314,37 +347,97 @@
       "New leader: §b{player}§r! Everyone else, catch up."
     ],
     "announce.comeback": [
-      "Look at §b{player}§r climb!"
+      "Look at §b{player}§r climb!",
+      "§b{player}§r is on a roll!"
     ],
     "announce.doubling": [
       "Big news! From now on, every minigame pays double!"
     ],
     "announce.final": [
-      "This is it: the final round! Make it count."
+      "This is it: the final round! Make it count.",
+      "It's the final countdown! Every play counts!"
     ],
     "end.chris.over": [
-      "That's the game! But wait, it's not over yet..."
+      "That's the game! But just you wait, it's not over yet..."
     ],
     "end.bonus.intro": [
-      "Time for the bonus Stars! The Allay has §e{stars}§r to hand out."
+      "Time for the bonus Stars! The Allay has §e{stars}§r to hand out.",
+      "It's time for the bonuses! Allay has §e{stars}§r to give out."
     ],
     "end.allay.hello": [
-      "Hello, hello! I brought Stars!"
+      "Hello, hello! I brought §eStars §rfor your special plays!",
+      "Hello, hello! Some of you did a great job, and will now get some bonus §eStars§r!"
     ],
     "end.bonus.award": [
-      "For §e{award}§r... this Star goes to §b{player}§r!"
+      "For §e{award}§r... this Star goes to §b{player}§r!",
+      "§b{player}§r gets a star for §e{award}§r!"
     ],
     "end.podium": [
-      "Your Block Party champion: §b{player}§r!"
+      "Your Block Party champion, §b{player}§r!",
+      "The moment you've been waiting for, you're champion, §b{player}§r!"
     ],
     "end.thanks": [
-      "Thanks for playing! Same time next round?"
+      "Thanks for playing! Same time next round?",
+      "You guys did great! Can't wait to play again next time!"
     ],
     "end.tie.chris": [
       "A tie! §b{players}§r, settle it in a sudden-death minigame!"
     ],
     "end.tie.allay": [
-      "Hmm, hmm... I pick §b{player}§r!"
+      "Hmm, hmm... I pick §b{player}§r!",
+      "Since you guys can't pick, I will! Congratulations §b{player}§r!"
+    ],
+    "golem.toll": [
+      "Halt, §b{player}§r. Passing this way costs §6{toll}§r.",
+      "This garden path is mine. §6{toll}§r to go by."
+    ],
+    "golem.toll.paid": [
+      "The path is yours.",
+      "Right this way."
+    ],
+    "golem.toll.declined": [
+      "Then this is as far as you go.",
+      "YOU SHALL NOT PASS!"
+    ],
+    "golem.toll.short": [
+      "No coins, no passing. Come back with §6{toll}§r."
+    ],
+    "golem.swap": [
+      "My shift is over. Somebody else can guard a path for once.",
+      "The garden needs tending, off I go."
+    ],
+    "explain.duel.how": [
+      "A duel is a one-on-one minigame. Just the two of you play, and everyone else spectates."
+    ],
+    "explain.duel.stake": [
+      "§b{player}§r and §3{other}§r play for §6{coins}§r. Whoever loses pays the winner."
+    ],
+    "explain.duel.bets": [
+      "The rest of you can bet on the winner. Back a side and you win as much again from the bank. Back the loser and it's gone. Or don't bet at all."
+    ],
+    "explain.duel.ask": [
+      "§b{player}§r, shall I explain duels again next time?"
+    ],
+    "explain.round.how": [
+      "After every round, we all play a §vminigame§r. Winners get §6coins§r!"
+    ],
+    "explain.round.ffa": [
+      "They're usually §bfree for all,§r everyone plays on their own, and the best finish gets the most."
+    ],
+    "explain.round.ask": [
+      "§b{player}§r, want me to explain again next time?"
+    ],
+    "explain.battle.how": [
+      "This round is a §cBattle§r! It's a free for all, but with coins on the line."
+    ],
+    "explain.battle.pot": [
+      "Everyone puts §6{coins}§r in the pot. The coins go in right now!"
+    ],
+    "explain.battle.win": [
+      "Whoever wins takes the whole pot. If you tie, you split it. Lose, and your coins are gone."
+    ],
+    "explain.battle.ask": [
+      "§b{player}§r, should I explain §cBattles §ragain next time?"
     ],
     "pregame.rules.yes": [
       "Yes, please!"
@@ -546,9 +639,6 @@
     ],
     "chance.gift.passed": [
       "§b{player}§r passed §d{item}§r to §3{other}§r."
-    ],
-    "warden.leaves": [
-      "The Warden sinks back into the sculk."
     ],
     "happening.coins": [
       "§b{player}§r gets §6{coins}§r."
@@ -862,6 +952,12 @@
     "minigame.pot": [
       "The pot: {paid}."
     ],
+    "explain.gotit": [
+      "Got it, from now on!"
+    ],
+    "explain.remind": [
+      "Remind me again later"
+    ],
     "round.doubled.subtitle": [
       "Coins double from now on!"
     ],
@@ -1045,67 +1141,11 @@
     "bonus.team": [
       "Best Team Player"
     ],
-    "golem.toll": [
-      "Halt, §b{player}§r. Passing this way costs §6{toll}§r.",
-      "This garden path is mine. §6{toll}§r to go by."
-    ],
-    "golem.toll.paid": [
-      "The path is yours. Mind the flowers."
-    ],
-    "golem.toll.declined": [
-      "Then this is as far as you go."
-    ],
-    "golem.toll.short": [
-      "No coins, no passing. Come back with §6{toll}§r."
-    ],
-    "golem.swap": [
-      "My shift is over. Somebody else can guard a path for a while.",
-      "The garden needs tending. I have to move."
-    ],
     "golem.toll.pay": [
       "Pay {toll}"
     ],
     "golem.toll.no": [
       "Not now"
-    ],
-    "explain.duel.how": [
-      "A duel is a one-on-one minigame. Just the two of you play, and everyone else watches."
-    ],
-    "explain.duel.stake": [
-      "§b{player}§r and §3{other}§r play for §6{coins}§r. Whoever loses pays the winner."
-    ],
-    "explain.duel.bets": [
-      "The rest of you can bet on the winner. Back a side and you win as much again from the bank. Back the loser and it's gone. Or don't bet at all."
-    ],
-    "explain.duel.ask": [
-      "§b{player}§r, shall I explain duels again next time?"
-    ],
-    "explain.round.how": [
-      "After every round, we all play a §vminigame§r. Winners get §6coins§r!"
-    ],
-    "explain.round.ffa": [
-      "They're usually §bfree for all§r: everyone plays on their own, and the best finish gets the most."
-    ],
-    "explain.round.ask": [
-      "§b{player}§r, should I go over this again next time?"
-    ],
-    "explain.battle.how": [
-      "This round is a §cBattle§r! It's a free for all, but with coins on the line."
-    ],
-    "explain.battle.pot": [
-      "Everyone puts §6{coins}§r in the pot. The coins go in right now!"
-    ],
-    "explain.battle.win": [
-      "Whoever wins takes the whole pot. If you tie, you split it. Lose, and your coins are gone."
-    ],
-    "explain.battle.ask": [
-      "§b{player}§r, should I explain Battles again next time?"
-    ],
-    "explain.gotit": [
-      "Got it, from now on!"
-    ],
-    "explain.remind": [
-      "Remind me again later"
     ]
   },
   "moments": {
@@ -1328,6 +1368,10 @@
         {
           "key": "c2",
           "text": "Not now"
+        },
+        {
+          "key": "c3",
+          "text": "Sell something"
         }
       ],
       "chooser": "Player"
@@ -1353,6 +1397,18 @@
       "delivery": "Dialogue box"
     },
     "trader.full": {
+      "character": "Wandering Trader",
+      "delivery": "Dialogue box"
+    },
+    "trader.sell": {
+      "character": "Wandering Trader",
+      "delivery": "Dialogue box"
+    },
+    "trader.sell.nothing": {
+      "character": "Wandering Trader",
+      "delivery": "Dialogue box"
+    },
+    "trader.bought": {
       "character": "Wandering Trader",
       "delivery": "Dialogue box"
     },
@@ -1631,6 +1687,81 @@
       "character": "Allay",
       "delivery": "Dialogue box"
     },
+    "golem.toll": {
+      "character": "Iron Golem",
+      "delivery": "Dialogue box",
+      "choices": [
+        {
+          "key": "c1",
+          "text": "Pay"
+        },
+        {
+          "key": "c2",
+          "text": "Not now"
+        }
+      ],
+      "chooser": "Player"
+    },
+    "golem.toll.paid": {
+      "character": "Iron Golem",
+      "delivery": "Dialogue box"
+    },
+    "golem.toll.declined": {
+      "character": "Iron Golem",
+      "delivery": "Dialogue box"
+    },
+    "golem.toll.short": {
+      "character": "Iron Golem",
+      "delivery": "Dialogue box"
+    },
+    "golem.swap": {
+      "character": "Iron Golem",
+      "delivery": "Dialogue box"
+    },
+    "explain.duel.how": {
+      "character": "Referee",
+      "delivery": "Dialogue box"
+    },
+    "explain.duel.stake": {
+      "character": "Referee",
+      "delivery": "Dialogue box"
+    },
+    "explain.duel.bets": {
+      "character": "Referee",
+      "delivery": "Dialogue box"
+    },
+    "explain.duel.ask": {
+      "character": "Referee",
+      "delivery": "Dialogue box"
+    },
+    "explain.round.how": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.round.ffa": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.round.ask": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.battle.how": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.battle.pot": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.battle.win": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
+    "explain.battle.ask": {
+      "character": "Chris",
+      "delivery": "Dialogue box"
+    },
     "pregame.rules.yes": {
       "character": "Game",
       "delivery": "HUD"
@@ -1896,10 +2027,6 @@
       "delivery": "HUD"
     },
     "chance.gift.passed": {
-      "character": "Game",
-      "delivery": "Dialogue box"
-    },
-    "warden.leaves": {
       "character": "Game",
       "delivery": "Dialogue box"
     },
@@ -2319,6 +2446,14 @@
       "character": "Game",
       "delivery": "Dialogue box"
     },
+    "explain.gotit": {
+      "character": "Game",
+      "delivery": "HUD"
+    },
+    "explain.remind": {
+      "character": "Game",
+      "delivery": "HUD"
+    },
     "round.doubled.subtitle": {
       "character": "Game",
       "delivery": "Subtitle"
@@ -2563,37 +2698,6 @@
       "character": "Game",
       "delivery": "Dialogue box"
     },
-    "golem.toll": {
-      "character": "Iron Golem",
-      "delivery": "Dialogue box",
-      "choices": [
-        {
-          "key": "c1",
-          "text": "Pay"
-        },
-        {
-          "key": "c2",
-          "text": "Not now"
-        }
-      ],
-      "chooser": "Player"
-    },
-    "golem.toll.paid": {
-      "character": "Iron Golem",
-      "delivery": "Dialogue box"
-    },
-    "golem.toll.declined": {
-      "character": "Iron Golem",
-      "delivery": "Dialogue box"
-    },
-    "golem.toll.short": {
-      "character": "Iron Golem",
-      "delivery": "Dialogue box"
-    },
-    "golem.swap": {
-      "character": "Iron Golem",
-      "delivery": "Dialogue box"
-    },
     "golem.toll.pay": {
       "character": "Game",
       "delivery": "Form button"
@@ -2601,58 +2705,6 @@
     "golem.toll.no": {
       "character": "Game",
       "delivery": "Form button"
-    },
-    "explain.duel.how": {
-      "character": "Referee",
-      "delivery": "Dialogue box"
-    },
-    "explain.duel.stake": {
-      "character": "Referee",
-      "delivery": "Dialogue box"
-    },
-    "explain.duel.bets": {
-      "character": "Referee",
-      "delivery": "Dialogue box"
-    },
-    "explain.duel.ask": {
-      "character": "Referee",
-      "delivery": "Dialogue box"
-    },
-    "explain.round.how": {
-      "character": "Chris",
-      "delivery": "Dialogue box"
-    },
-    "explain.round.ffa": {
-      "character": "Chris",
-      "delivery": "Dialogue box"
-    },
-    "explain.round.ask": {
-      "character": "Chris",
-      "delivery": "Dialogue box"
-    },
-    "explain.battle.how": {
-      "character": "Chris",
-      "delivery": "Dialogue box"
-    },
-    "explain.battle.pot": {
-      "character": "Chris",
-      "delivery": "Dialogue box"
-    },
-    "explain.battle.win": {
-      "character": "Chris",
-      "delivery": "Dialogue box"
-    },
-    "explain.battle.ask": {
-      "character": "Chris",
-      "delivery": "Dialogue box"
-    },
-    "explain.gotit": {
-      "character": "Game",
-      "delivery": "HUD"
-    },
-    "explain.remind": {
-      "character": "Game",
-      "delivery": "HUD"
     }
   },
   "characters": {
@@ -2800,6 +2852,13 @@
           "action": "Laugh",
           "when": "Start"
         }
+      ],
+      [
+        {
+          "who": "Speaker",
+          "action": "Laugh",
+          "when": "Start"
+        }
       ]
     ],
     "chance.reverse-fortune": [
@@ -2886,6 +2945,13 @@
           "action": "Point",
           "when": "Start"
         }
+      ],
+      [
+        {
+          "who": "Speaker",
+          "action": "Point",
+          "when": "Start"
+        }
       ]
     ],
     "versus.glove": [
@@ -2913,6 +2979,13 @@
           "action": "Celebrate",
           "when": "Start"
         }
+      ],
+      [
+        {
+          "who": "Speaker",
+          "action": "Celebrate",
+          "when": "Start"
+        }
       ]
     ],
     "end.allay.hello": [
@@ -2922,9 +2995,23 @@
           "action": "Dance",
           "when": "Start"
         }
+      ],
+      [
+        {
+          "who": "Speaker",
+          "action": "Dance",
+          "when": "Start"
+        }
       ]
     ],
     "end.podium": [
+      [
+        {
+          "who": "Speaker",
+          "action": "Celebrate",
+          "when": "Start"
+        }
+      ],
       [
         {
           "who": "Speaker",

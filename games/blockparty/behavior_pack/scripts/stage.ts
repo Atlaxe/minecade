@@ -1283,12 +1283,12 @@ export class Stage {
     const spot = hoverBefore(them, camera);
     this.deps.face?.(who, spot);
     if (this.deps.dialogue.skipping) {
-      this.put(ALLAY, "allay", spot, yawFrom(spot, them));
+      this.put(ALLAY, "allay", spot, yawFrom(spot, camera));
       return;
     }
     const flight = flightPlan(arr(allay.location), spot, ALLAY_HOP);
     if (close) this.shot(twoShot(them, spot, sideOf(who)), "Pan", Math.max(1, flight.ticks / 20));
-    await this.flyTo(allay, spot, them, ALLAY_HOP);
+    await this.flyTo(allay, spot, camera, ALLAY_HOP);
   }
 
   /** The Allay goes back to wait over the end's lineup, and the camera eases back to it. */

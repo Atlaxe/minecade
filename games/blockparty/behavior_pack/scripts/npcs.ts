@@ -60,7 +60,7 @@ export const NPC_ROLES: readonly NpcRole[] = [
     ],
   },
   { id: "witch", name: "Witch", role: "Hosts Chance Time", animations: [] },
-  { id: "wandering_trader", name: "Wandering Trader", role: "Trades rare items for a round", animations: [{ label: "Raise arms", animation: "animation.villager.raise_arms", hold: true }] },
+  { id: "wandering_trader", name: "Wandering Trader", role: "Trades rare items for three rounds", animations: [{ label: "Raise arms", animation: "animation.villager.raise_arms", hold: true }] },
   {
     id: "referee",
     name: "Referee",

@@ -205,6 +205,9 @@ export function traderGoods(random: () => number): Prize | undefined {
   );
 }
 
+/** Rounds the Trader stays on the board, like a zombie. */
+export const TRADER_ROUNDS = 3;
+
 /** The round the Trader comes next, 3 or 4 rounds after `round` (the first visit is round 3 or 4). */
 export function nextTraderRound(round: number, random: () => number): number {
   return round + (random() < 0.5 ? 3 : 4);

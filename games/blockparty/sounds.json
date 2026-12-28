@@ -669,12 +669,6 @@
         "volume": 1,
         "pitch": 1,
         "delay": 0
-      },
-      {
-        "sound": "mob.pig.boost",
-        "volume": 1,
-        "pitch": 1,
-        "delay": 0
       }
     ],
     "voice:Enderman": [

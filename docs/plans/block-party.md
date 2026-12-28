@@ -67,7 +67,7 @@ variant).
   reroll the three, once per visit and only if you can afford it (about one Blue space's worth, a
   small tax).
 - **Enderman:** performs Ender Pearl swaps and the teleport outcomes of Chance Time.
-- **Wandering Trader:** appears every 3-4 rounds on a random Item space for one round (see "Shop,
+- **Wandering Trader:** comes to a random Item space for 3 rounds, 3-4 rounds after he last left (see "Shop,
   Villager and Wandering Trader").
 - **Referee** (Vindicator): announces Versus duels and Dueling Glove challenges, states the stakes,
   reads the odds and takes spectator bets.
@@ -321,8 +321,8 @@ a Star, so shopping delays a Star but never blocks it:
 **Selling,** through the Villager item or at a Shop, pays half the item's value, rounded down (see
 "Dice" for value).
 
-**Wandering Trader:** every 3-4 rounds it appears on a random Item space for one round. Chris
-announces it and a beacon marks the spot. Pass or land on it to trade, like the Star spot: one buyer
+**Wandering Trader:** 3-4 rounds after his last visit he comes to a random Item space for 3 rounds. Chris
+announces it and a beacon marks the spot. Pass or land on it to trade, as at a Shop (Buy, Sell something, Not now; the user, 2026-12-28): one buyer
 per visit, and the stock is a single item from a rare pool at about 1.5x shop price:
 
 | Item | Price |
@@ -1820,7 +1820,7 @@ reward was dropped.
    - **The Shop:** the Villager comes beside the lander: Buy (the round's stock of 3, said to
      everyone as each round starts), Sell something (half its value) or Leave, again after each
      trade until they leave.
-   - **The Wandering Trader:** first in round 3 or 4, then every 3 or 4 rounds, for one round on a
+   - **The Wandering Trader:** first in round 3 or 4, then 3 or 4 rounds after he leaves, for 3 rounds on a
      random Item space without a Star (Chris announces it as a skippable cutscene, he drops in, a
      green beam marks it). Passing or landing there stops the walk like a Star; one buyer, then he
      goes.

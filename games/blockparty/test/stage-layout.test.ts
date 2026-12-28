@@ -202,10 +202,10 @@ describe("the end of the game's stage", () => {
     expect(shot.location[1]).toBeGreaterThan(74);
   });
 
-  it("hovers the Allay in front of a player's head, toward the camera", () => {
+  it("hovers the Allay just above a player's head, offset toward the camera", () => {
     const spot = hoverBefore([0, 64, 0], [0, 70, -10]);
-    expect(spot[2]).toBeCloseTo(-1.4);
-    expect(spot[1]).toBeCloseTo(64 + EYE + 0.3);
+    expect(spot[2]).toBeCloseTo(-0.7);
+    expect(spot[1]).toBeCloseTo(64 + EYE + 0.5);
   });
 });
 

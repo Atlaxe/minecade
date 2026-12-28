@@ -11,9 +11,9 @@
 //   - Warden: the Warden comes up out of the ground, roars, and does one of his events to the lander
 //     (Sonic Boom: to the leader).
 //   - Happening: something small from the shared table, in the board's flavor.
-// And the Wandering Trader: every 3 or 4 rounds he comes for one round to a random Item space (he
+// And the Wandering Trader: every 3 or 4 rounds he comes for three rounds to a random Item space (he
 // poofs in with his llamas, stage.ts traderArrives), marked by a beam, and anyone passing or landing there can buy his one rare thing at about 1.5 times its
-// value; once it's bought he's gone. And now and then a round leaves a special die lying on any space
+// value, or sell him something as at the Shop; once it's bought he's gone. And now and then a round leaves a special die lying on any space
 // but Start: the first seat to pass or land there picks it up. Passing the Shop opens it too. Every choice is the dialogue box's (a bot picks after a moment);
 // everything said is the user's lines (lines.ts).
 import type { BoardLoop, LoopHost } from "./board-loop.ts";
@@ -47,6 +47,7 @@ import {
   lateGame,
   nextTraderRound,
   pickupDie,
+  TRADER_ROUNDS,
   prizeName,
   put,
   sculkTax,
@@ -133,7 +134,7 @@ export class SpacePlay {
       this.host.everyone(line("shop.stock.today", { items: this.stock.map(prizeName).join(", ") }));
     }
     if (round >= this.traderNext && !this.visit) {
-      this.traderNext = nextTraderRound(round, this.host.random);
+      this.traderNext = nextTraderRound(round + TRADER_ROUNDS - 1, this.host.random);
       await this.traderArrives(round);
     }
     if (!this.lying && this.host.random() < PICKUP_CHANCE) this.layPickup();
@@ -164,10 +165,10 @@ export class SpacePlay {
     }
   }
 
-  /** As a round ends: the Trader leaves if he's still here. */
+  /** As a round ends: the Trader leaves after his last round, if he's still here. */
   async roundEnd(): Promise<void> {
     const visit = this.visit;
-    if (!visit || visit.round !== this.loop.rounds.now) return;
+    if (!visit || this.loop.rounds.now < visit.round + TRADER_ROUNDS - 1) return;
     this.visit = undefined;
     // A cut to him, he drinks an invisibility potion and vanishes, then Chris says he's gone.
     const space = this.host.spaces().find((one) => one.index === visit.space);
@@ -200,28 +201,47 @@ export class SpacePlay {
     return true;
   }
 
-  /** Passing or landing on the Trader's space: his one rare thing, if they can afford it and have room. */
+  /** Whether a seat at the Trader's space stops for him: a player always, a bot only when it would buy (as at the Shop). */
+  traderStops(who: Who, space: number): boolean {
+    const visit = this.visit;
+    const seat = this.loop.seatOf(who.key);
+    if (!visit || !seat || visit.space !== space) return false;
+    return who.player !== undefined || (seat.coins - visit.price >= 5 && hasRoom(seat.hands, visit.goods));
+  }
+
+  /**
+   * Passing or landing on the Trader's space: his shop (the user, 2026-12-28: as the Shop's). Buy his
+   * one rare thing, Sell something (half its value, once a visit), or Not now; bought, he's gone.
+   */
   async trader(who: Who): Promise<void> {
     const visit = this.visit;
     const seat = this.loop.seatOf(who.key);
     if (!visit || !seat) return;
     const { stage } = this.host;
     await stage.meet(TRADER, who, "trader.offer");
-    const fills = { player: who.name, item: prizeName(visit.goods), price: count(visit.price, "coin"), coins: count(seat.coins, "coin") };
-    if (seat.coins < visit.price) {
-      await this.host.say("trader.short", fills, false, who);
-      return;
+    const fills = { player: who.name, item: prizeName(visit.goods), price: count(visit.price, "coin") };
+    let sold = false;
+    let bought = false;
+    for (let asked = 0; asked < 20 && !bought; asked++) {
+      const actions = ["buy" as const, ...(sold ? [] : ["sell" as const]), "leave" as const];
+      const labels = { buy: button("trader.button.buy"), sell: button("shop.form.sell"), leave: button("trader.button.skip") };
+      const leave = actions.length - 1;
+      const picked = await this.host.talk("trader.offer", { ...fills, coins: count(seat.coins, "coin") }, {
+        to: who,
+        buttons: actions.map((action) => labels[action]),
+        back: leave,
+        botPick: this.traderStops(who, visit.space) ? 0 : leave,
+      });
+      const action = picked === undefined ? "leave" : actions[picked];
+      if (action === "sell") sold = await this.sell(who, TRADER);
+      else if (action !== "buy") {
+        await this.host.say("trader.declined", fills, false, who);
+        return;
+      } else if (seat.coins < visit.price) await this.host.say("trader.short", fills, false, who);
+      else if (!hasRoom(seat.hands, visit.goods)) await this.host.say("trader.full", fills, false, who);
+      else bought = true;
     }
-    if (!hasRoom(seat.hands, visit.goods)) {
-      await this.host.say("trader.full", fills, false, who);
-      return;
-    }
-    // A bot buys when it keeps a few coins over.
-    const picked = await this.host.talk("trader.offer", fills, { to: who, buttons: [button("trader.button.buy"), button("trader.button.skip")], back: 1, botPick: seat.coins - visit.price >= 5 ? 0 : 1 });
-    if (picked !== 0) {
-      await this.host.say("trader.declined", fills, false, who);
-      return;
-    }
+    if (!bought) return;
     seat.coins -= visit.price;
     this.loop.spent(who.key, visit.price);
     put(seat.hands, visit.goods);
@@ -286,7 +306,7 @@ export class SpacePlay {
         });
         const action = picked === undefined ? "leave" : actions[picked];
         if (action === "buy") bought = (await this.buy(who, wanted)) || bought;
-        else if (action === "sell") sold = (await this.sell(who)) || sold;
+        else if (action === "sell") sold = (await this.sell(who, this.keeper)) || sold;
         else break;
       }
       await this.host.say(bought || sold ? "shop.bye" : "shop.nothing", { player: who.name }, false, who);
@@ -333,16 +353,17 @@ export class SpacePlay {
     return true;
   }
 
-  /** Selling one thing for half its value; true when they sold something. */
-  private async sell(who: Who): Promise<boolean> {
+  /** Selling one thing for half its value to `keeper` (the Shop's Villager, or the Trader); true when they sold something. */
+  private async sell(who: Who, keeper: string): Promise<boolean> {
     const seat = this.loop.seatOf(who.key);
     if (!seat) return false;
+    const toTrader = keeper === TRADER;
     const goods = held(seat.hands);
     if (goods.length === 0) {
-      await this.host.say("shop.sell.nothing", { player: who.name }, false, who);
+      await this.host.say(toTrader ? "trader.sell.nothing" : "shop.sell.nothing", { player: who.name }, false, who);
       return false;
     }
-    const picked = await this.host.talk("shop.sell", { player: who.name }, {
+    const picked = await this.host.talk(toTrader ? "trader.sell" : "shop.sell", { player: who.name }, {
       to: who,
       buttons: [...goods.map((prize) => button("shop.sell.button", { item: prizeName(prize), coins: count(sellPrice(prize), "coin") })), button("shop.button.back")],
       back: goods.length,
@@ -352,13 +373,13 @@ export class SpacePlay {
     const prize = goods[picked];
     take(seat.hands, prize);
     seat.coins += sellPrice(prize);
-    const villager = this.host.stage.get(this.keeper);
+    const buyer = this.host.stage.get(keeper);
     void this.loop.transferAll([
-      [who, villager, prize, 1],
-      [villager, who, "coin", sellPrice(prize)],
+      [who, buyer, prize, 1],
+      [buyer, who, "coin", sellPrice(prize)],
     ]);
     this.host.changed();
-    await this.host.say("shop.sold", { player: who.name, item: prizeName(prize), coins: count(sellPrice(prize), "coin") }, false, who);
+    await this.host.say(toTrader ? "trader.bought" : "shop.sold", { player: who.name, item: prizeName(prize), coins: count(sellPrice(prize), "coin") }, false, who);
     return true;
   }
 

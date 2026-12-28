@@ -442,8 +442,8 @@ export function groupShot(points: readonly Vec3[]): Shot {
   return { location: [middle[0], middle[1] + away * 0.75, middle[2] + away * 0.7], facing: [middle[0], middle[1] + 1, middle[2]] };
 }
 
-/** Where the Allay hovers in front of someone at `at` turned toward `toward`: `away` blocks toward it, over their head. */
-export function hoverBefore(at: Vec3, toward: Vec3, away = 1.4): Vec3 {
+/** Where the Allay hovers for someone at `at`: just above their head, `away` blocks toward `toward` (the camera). */
+export function hoverBefore(at: Vec3, toward: Vec3, away = 0.7): Vec3 {
   const [dx, dz] = flat(at, toward);
-  return [at[0] + dx * away, at[1] + EYE + 0.3, at[2] + dz * away];
+  return [at[0] + dx * away, at[1] + EYE + 0.5, at[2] + dz * away];
 }

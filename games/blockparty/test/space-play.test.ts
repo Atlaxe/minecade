@@ -375,6 +375,45 @@ describe("Block Party's Item spaces, Shop and Trader", () => {
     expect(f.spaces.traderSpace).toBeUndefined();
     expect(f.seats.get("alex")!.coins).toBeLessThan(40);
   });
+
+  it("buys from a player at the Trader's too, once, and offers his thing again", async () => {
+    const f = fake();
+    await f.spaces.traderArrives();
+    const seat = f.seats.get("alex")!;
+    seat.coins = 0;
+    seat.hands.items.push("glove");
+    // Buy (too dear), Sell, the glove, then Not now (Sell is gone: the second button).
+    f.answers.push(0, 1, 0, 1);
+    f.said.length = 0;
+    await f.spaces.trader(f.who.alex);
+    expect(f.said).toEqual(["trader.offer", "trader.short", "trader.offer", "trader.sell", "trader.bought", "trader.offer", "trader.declined"]);
+    expect(seat.hands.items).toEqual([]);
+    expect(seat.coins).toBeGreaterThan(0);
+    expect(f.spaces.traderSpace).toBe(3);
+  });
+
+  it("stops a player at the Trader always, a bot only when it would buy", async () => {
+    const f = fake();
+    await f.spaces.traderArrives();
+    const seat = f.seats.get("alex")!;
+    seat.coins = 0;
+    expect(f.spaces.traderStops({ ...f.who.alex, player: {} } as Who, 3)).toBe(true);
+    expect(f.spaces.traderStops({ ...f.who.alex, player: {} } as Who, 4)).toBe(false);
+    expect(f.spaces.traderStops(f.who.alex, 3)).toBe(false);
+    seat.coins = 40;
+    expect(f.spaces.traderStops(f.who.alex, 3)).toBe(true);
+  });
+
+  it("keeps the Trader for 3 rounds", async () => {
+    const f = fake(5);
+    await f.spaces.traderArrives();
+    const rounds = f.loop.rounds as { now: number };
+    for (const [now, there] of [[5, true], [6, true], [7, false]] as const) {
+      rounds.now = now;
+      await f.spaces.roundEnd();
+      expect(f.spaces.traderSpace !== undefined).toBe(there);
+    }
+  });
 });
 
 describe("Block Party's items", () => {

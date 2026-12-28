@@ -1550,7 +1550,7 @@ export class BlockPartySpike extends Minigame<Config> {
     if (!this.loop.active || this.loop.rounds.now < 1) return this.tell(player, "The Wandering Trader comes once the rounds have started.");
     if (this.loop.spacePlay.traderSpace !== undefined) return this.tell(player, "The Wandering Trader is on the board already (the green beam).");
     const came = await this.loop.spacePlay.traderArrives();
-    this.tell(player, came ? "The Wandering Trader is here till the round ends: pass or land on his space (the green beam) to trade." : "He can't come: this board has no Item space without a Star on it.");
+    this.tell(player, came ? "The Wandering Trader is here for 3 rounds: pass or land on his space (the green beam) to trade." : "He can't come: this board has no Item space without a Star on it.");
   }
 
   /** Coin and Star models (the user asked for them, for animations later): both turning side by side over the player's head for a while. */

@@ -1315,7 +1315,7 @@ export class BoardLoop {
           stretch.push(spaces[here]);
           walked++;
           left--;
-          if (left > 0 && (this.stars.includes(here) || this.spacePlay.traderSpace === here || this.spacePlay.pickupSpace === here || this.spacePlay.shopStops(who, spaces[here]))) break;
+          if (left > 0 && (this.stars.includes(here) || this.spacePlay.traderStops(who, here) || this.spacePlay.pickupSpace === here || this.spacePlay.shopStops(who, spaces[here]))) break;
         }
         if (!who.body.isValid) return walked;
         // The board's camera follows the walk (after the Star's shot, for one).
@@ -1328,7 +1328,7 @@ export class BoardLoop {
         if (stopped) break;
         if (this.spacePlay.pickupSpace === at) await this.spacePlay.takePickup(who);
         if (this.stars.includes(at)) await this.offerStar(who, at);
-        if (this.spacePlay.traderSpace === at) await this.solo(who, () => this.spacePlay.trader(who));
+        if (this.spacePlay.traderStops(who, at)) await this.solo(who, () => this.spacePlay.trader(who));
         // Passing a Shop (landing on one opens it in land()).
         if (left > 0 && this.spacePlay.shopStops(who, spaces[at])) await this.solo(who, () => this.spacePlay.shop(who));
       }
@@ -1431,7 +1431,7 @@ export class BoardLoop {
       },
     );
     const index = this.stars.indexOf(at);
-    const moved = nextStar(spaces, at, [...this.stars.filter((star) => star !== at), this.spacePlay.pickupSpace ?? -1], starDistance(spaces.length), this.host.random, this.starsSeen);
+    const moved = nextStar(spaces, at, [...this.stars.filter((star) => star !== at), this.spacePlay.pickupSpace ?? -1, this.spacePlay.traderSpace ?? -1], starDistance(spaces.length), this.host.random, this.starsSeen);
     this.starsSeen.push(moved);
     if (index >= 0) this.stars[index] = moved;
     this.host.changed();
