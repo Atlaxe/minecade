@@ -1,7 +1,7 @@
 // Block Party's spaces in play (docs/plans/block-party.md, "Space types", "Shop, Villager and
 // Wandering Trader", "Chance Time (the Witch)", "The Warden", "Happening"; pass 7). Landing on:
 //   - Item: a prize from the pool, likelier strong the further behind the lander is (space-rules.ts).
-//   - Shop: the Villager who stands at the Shop all game (stage.ts, residents) turns to the lander.
+//   - Shop (passing it too): the Villager who stands at the Shop all game (stage.ts, residents) turns to them.
 //     Buy (the round's stock of 3) and Sell something (half its value) once each a visit, or Leave,
 //     in the dialogue box; once they've bought and sold, the visit is over (the user, 2026-11-18).
 //   - Chance Time: the Witch appears in a puff of smoke with three potions, their colors saying what
@@ -13,10 +13,14 @@
 //   - Happening: something small from the shared table, in the board's flavor.
 // And the Wandering Trader: every 3 or 4 rounds he comes for one round to a random Item space (he
 // poofs in with his llamas, stage.ts traderArrives), marked by a beam, and anyone passing or landing there can buy his one rare thing at about 1.5 times its
-// value; once it's bought he's gone. Every choice is the dialogue box's (a bot picks after a moment);
+// value; once it's bought he's gone. And now and then a round leaves a special die lying on any space
+// but Start: the first seat to pass or land there picks it up. Passing the Shop opens it too. Every choice is the dialogue box's (a bot picks after a moment);
 // everything said is the user's lines (lines.ts).
 import type { BoardLoop, LoopHost } from "./board-loop.ts";
 import { addCoins, count, unseen } from "./board-rules.ts";
+import type { Space } from "./board.ts";
+import { dieOf } from "./dice.ts";
+import type { Seat } from "./seats.ts";
 import type { Who } from "./bots.ts";
 import type { ButtonIcon } from "./dialogue-codes.ts";
 import type { ItemPlay } from "./item-play.ts";
@@ -29,6 +33,7 @@ import {
   HAPPENING_LOSS,
   HAPPENING_STEPS,
   HUSH_MONEY,
+  PICKUP_CHANCE,
   REROLL_PRICE,
   REVERSE_FORTUNE,
   STAR_TAX,
@@ -41,6 +46,7 @@ import {
   held,
   lateGame,
   nextTraderRound,
+  pickupDie,
   prizeName,
   put,
   sculkTax,
@@ -91,6 +97,8 @@ export class SpacePlay {
   private traderNext: number;
   /** Every space he has come to, in order, until he has been to all (board-rules.ts, unseen). */
   private readonly traderSeen: number[] = [];
+  /** The die lying on the board, waiting for a seat to come by. */
+  private lying: { space: number; die: Prize } | undefined;
   /** Tests: the next outcomes. */
   readonly forced: Forced = {};
 
@@ -104,6 +112,11 @@ export class SpacePlay {
   /** The Trader's space, while he's on the board. */
   get traderSpace(): number | undefined {
     return this.visit?.space;
+  }
+
+  /** The space a die lies on, if one does. */
+  get pickupSpace(): number | undefined {
+    return this.lying?.space;
   }
 
   private hasType(type: string): boolean {
@@ -122,6 +135,32 @@ export class SpacePlay {
     if (round >= this.traderNext && !this.visit) {
       this.traderNext = nextTraderRound(round, this.host.random);
       await this.traderArrives(round);
+    }
+    if (!this.lying && this.host.random() < PICKUP_CHANCE) this.layPickup();
+  }
+
+  /** A die turns up on a random space: not Start, a Star's or the Trader's, nor one a piece is on. */
+  layPickup(): void {
+    const taken = [...this.loop.starSpaces(), this.traderSpace, ...this.loop.here().map((who) => this.loop.spaceOf(who)?.index)];
+    const open = this.host.spaces().filter((space) => space.type !== "start" && !taken.includes(space.index));
+    const die = pickupDie(this.host.random);
+    if (open.length === 0 || !die) return;
+    const space = open[Math.floor(this.host.random() * open.length)];
+    this.lying = { space: space.index, die };
+    this.host.stage.putPickup(space, dieOf(die.id));
+  }
+
+  /** Passing or landing where the die lies: it's theirs (with full hands they pick what to drop, or leave it, and it's gone). */
+  async takePickup(who: Who): Promise<void> {
+    const lying = this.lying;
+    if (!lying) return;
+    this.lying = undefined;
+    const { stage } = this.host;
+    try {
+      await this.host.say("items.got", { player: who.name, item: prizeName(lying.die) }, false, who);
+      await this.items.give(who, lying.die, stage.pickup());
+    } finally {
+      stage.removePickup();
     }
   }
 
@@ -142,7 +181,7 @@ export class SpacePlay {
   async traderArrives(round = this.loop.rounds.now): Promise<boolean> {
     const spaces = this.host.spaces();
     const stars = this.loop.starSpaces();
-    const candidates = spaces.filter((space) => space.type === "item" && !stars.includes(space.index));
+    const candidates = spaces.filter((space) => space.type === "item" && !stars.includes(space.index) && space.index !== this.pickupSpace);
     const goods = traderGoods(this.host.random);
     if (candidates.length === 0 || !goods) return false;
     const open = unseen(candidates, this.traderSeen);
@@ -207,7 +246,18 @@ export class SpacePlay {
     await this.items.give(who, prize);
   }
 
-  /** A Shop space: the Villager's shop, until they leave. */
+  /** The first thing in stock a bot would buy: one it can afford and has room for, keeping a few coins (-1: none). */
+  private wanted(seat: Seat): number {
+    return this.stock.findIndex((goods) => seat.coins - valueOf(goods) >= 5 && hasRoom(seat.hands, goods));
+  }
+
+  /** Whether a seat passing `space` stops at its Shop: a player always, a bot only when it would buy. */
+  shopStops(who: Who, space: Space): boolean {
+    const seat = this.loop.seatOf(who.key);
+    return space.type === "shop" && seat !== undefined && (who.player !== undefined || this.wanted(seat) >= 0);
+  }
+
+  /** Passing or landing on a Shop space: the Villager's shop, until they leave. */
   async shop(who: Who): Promise<void> {
     const seat = this.loop.seatOf(who.key);
     if (!seat) return;
@@ -224,8 +274,7 @@ export class SpacePlay {
     let sold = false;
     try {
       for (let asked = 0; asked < 20 && !(bought && sold); asked++) {
-        // A bot buys one thing it can afford and has room for, keeping a few coins.
-        const wanted = this.stock.findIndex((goods) => seat.coins - valueOf(goods) >= 5 && hasRoom(seat.hands, goods));
+        const wanted = this.wanted(seat);
         const actions = [...(bought ? [] : ["buy" as const]), ...(sold ? [] : ["sell" as const]), "leave" as const];
         const labels = { buy: button("shop.button.buy"), sell: button("shop.form.sell"), leave: button("shop.form.leave") };
         const leave = actions.length - 1;

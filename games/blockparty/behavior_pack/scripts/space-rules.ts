@@ -179,6 +179,14 @@ export function drawPrize(trail: number, from: DrawFrom, random: () => number): 
   return weighted(PRIZE_POOL.map((entry) => ({ value: entry.prize, weight: prizeWeight(entry, trail, from) })), random) ?? item("stone_totem");
 }
 
+/** How likely a die turns up on the board as a round starts, while none lies there (about 3 in a 15-turn game). */
+export const PICKUP_CHANCE = 0.25;
+
+/** The die that turns up on the board: one an Item space can give a seat in the middle of the standings. */
+export function pickupDie(random: () => number): Prize | undefined {
+  return weighted(PRIZE_POOL.filter((entry) => entry.prize.kind === "die").map((entry) => ({ value: entry.prize, weight: prizeWeight(entry, 0.5, "space") })), random);
+}
+
 // ---- The Wandering Trader -----------------------------------------------------------------------
 
 /** The Trader's rare goods (the plan's table), one at a time, at about 1.5 times their value. */

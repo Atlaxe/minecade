@@ -337,6 +337,33 @@ describe("Block Party's Item spaces, Shop and Trader", () => {
     expect(g.said[g.said.length - 1]).toBe("shop.nothing");
   });
 
+  it("stops a passing player at a Shop always, a bot only when it would buy", async () => {
+    const f = fake();
+    const shop = { index: 5, type: "shop", at: [0, 64, 0], next: [6] } as Space;
+    const alex = { ...f.who.alex, player: {} } as Who;
+    f.seats.get("alex")!.coins = 0;
+    expect(f.spaces.shopStops(alex, shop)).toBe(true);
+    expect(f.spaces.shopStops(alex, { ...shop, type: "blue" })).toBe(false);
+    f.answers.push(1);
+    await f.spaces.shop(f.who.alex); // stocks the Shop
+    expect(f.spaces.shopStops(f.who.alex, shop)).toBe(false);
+    f.seats.get("alex")!.coins = 50;
+    expect(f.spaces.shopStops(f.who.alex, shop)).toBe(true);
+  });
+
+  it("leaves a die on a free space, and gives it to the first seat there, once", async () => {
+    const f = fake();
+    f.spaces.layPickup();
+    // Everyone stands on space 0.
+    expect(f.spaces.pickupSpace).toBeGreaterThan(0);
+    await f.spaces.takePickup(f.who.alex);
+    expect(f.said).toEqual(["items.got"]);
+    expect(f.seats.get("alex")!.hands.dice).toHaveLength(1);
+    expect(f.spaces.pickupSpace).toBeUndefined();
+    await f.spaces.takePickup(f.who.sam);
+    expect(f.seats.get("sam")!.hands.dice).toEqual([]);
+  });
+
   it("brings the Trader to an Item space, sells his one thing, and goes", async () => {
     const f = fake();
     expect(await f.spaces.traderArrives()).toBe(true);

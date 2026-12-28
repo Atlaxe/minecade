@@ -7,9 +7,7 @@
 //      scene), how long the game is, and the call to roll.
 //   2. Turn order: everyone turns to the camera and rolls at once (their dice open, a jump each),
 //      highest first. Then the reveal: the camera goes to each player in turn order as Chris
-//      calls their place ("First, {player}."), Chris hands out the starting coins (10; 30 while
-//      Block Party is a test game or a server plays it alone, so Stars can be tried without a long
-//      game), and the camera goes to each Star's space (two in a 10-turn game, else one, on the
+//      calls their place ("First, {player}."), Chris hands out the starting coins (10), and the camera goes to each Star's space (two in a 10-turn game, else one, on the
 //      board's opening spots) as a Chris drops in beside it. Then everyone is on Start.
 //   3. Each round, each in turn opens their dice, rolls by jumping, the faces they threw do what the
 //      dice file says (dice.ts: coins, an event, a line), and their piece walks the number:
@@ -21,7 +19,8 @@
 //      one item (item-play.ts), and a zombie on them takes its coins. Landing: Blue +3 coins, Red -3
 //      (never below 0), Versus a duel with a player the lander picks from the Referee's buttons (the
 //      loser pays the winner 5 coins, onlookers bet on it), and Item, Shop, Chance Time, Warden and
-//      Happening as space-play.ts plays them; the Wandering Trader stops a walk like a Star. Chris
+//      Happening as space-play.ts plays them; the Wandering Trader, a Shop and a die lying on a space
+//      stop a walk like a Star. Chris
 //      says when the game is halfway, when coins start doubling and when the last round starts.
 //   4. After everyone has moved, a minigame (minigame-rules.ts picks the format and the minigame,
 //      minigame-runner.ts plays it), and its coins are paid; coins awarded and duel stakes double in
@@ -708,6 +707,7 @@ export class BoardLoop {
     this.host.stage.clear();
     await this.host.pieces.walkThrough(who.body, stretch, { land: true, quiet: true });
     for (const golem of passing) this.golems.back(golem);
+    if (this.spacePlay.pickupSpace === at) await this.spacePlay.takePickup(who);
   }
 
   /** A bonus roll now (a Happening's Roll again): the standard die, the walk, and the space it lands on (none if a golem kept them where they were). */
@@ -1257,7 +1257,7 @@ export class BoardLoop {
 
   /**
    * Walks the piece `steps` spaces, stopping to pick a way at each branch and at each Star (and the
-   * Wandering Trader) it passes. The moves left ride over their head (the roll's burst put them
+   * Wandering Trader, a Shop, a die lying there) it passes. The moves left ride over their head (the roll's burst put them
    * there), one fewer at each space reached, gone as they land. Resolves with the spaces walked.
    *
    * Golem Gardens: an active golem's path stops the walk at the space before it, and the golem asks
@@ -1315,7 +1315,7 @@ export class BoardLoop {
           stretch.push(spaces[here]);
           walked++;
           left--;
-          if ((this.stars.includes(here) || this.spacePlay.traderSpace === here) && left > 0) break;
+          if (left > 0 && (this.stars.includes(here) || this.spacePlay.traderSpace === here || this.spacePlay.pickupSpace === here || this.spacePlay.shopStops(who, spaces[here]))) break;
         }
         if (!who.body.isValid) return walked;
         // The board's camera follows the walk (after the Star's shot, for one).
@@ -1326,8 +1326,11 @@ export class BoardLoop {
         for (const golem of passing) this.golems.back(golem);
         at = here;
         if (stopped) break;
+        if (this.spacePlay.pickupSpace === at) await this.spacePlay.takePickup(who);
         if (this.stars.includes(at)) await this.offerStar(who, at);
         if (this.spacePlay.traderSpace === at) await this.solo(who, () => this.spacePlay.trader(who));
+        // Passing a Shop (landing on one opens it in land()).
+        if (left > 0 && this.spacePlay.shopStops(who, spaces[at])) await this.solo(who, () => this.spacePlay.shop(who));
       }
       return walked;
     } finally {
@@ -1428,7 +1431,7 @@ export class BoardLoop {
       },
     );
     const index = this.stars.indexOf(at);
-    const moved = nextStar(spaces, at, this.stars.filter((star) => star !== at), starDistance(spaces.length), this.host.random, this.starsSeen);
+    const moved = nextStar(spaces, at, [...this.stars.filter((star) => star !== at), this.spacePlay.pickupSpace ?? -1], starDistance(spaces.length), this.host.random, this.starsSeen);
     this.starsSeen.push(moved);
     if (index >= 0) this.stars[index] = moved;
     this.host.changed();

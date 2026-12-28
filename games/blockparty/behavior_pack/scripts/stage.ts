@@ -36,6 +36,7 @@ import { describeError, log, type Scope } from "@minecade/minigame-core";
 import { boardBox, floorOf, type Space, type Vec3 } from "./board.ts";
 import type { Who } from "./bots.ts";
 import type { Dialogue } from "./dialogue.ts";
+import { modelIndex, type DieDef } from "./dice.ts";
 import { descentPlan, flightPlan, residentRole, traderLlamaSpots, type Flight } from "./entrances.ts";
 import { forkShot } from "./fork.ts";
 import { moment } from "./lines.ts";
@@ -143,6 +144,10 @@ const INTRO_EASE = 3;
 
 /** The Star over a Star's space: how high over the floor (over a piece's head), its properties, and how long its fade takes before it goes. */
 const STAR_OVER = 2.5;
+/** How high over a space the die lying there floats. */
+const PICKUP_OVER = 0.6;
+/** The part that is it. */
+const PICKUP = "pickup";
 const TURNING = "blockparty:turning";
 const FADED = "blockparty:faded";
 const STAR_FADE_TICKS = 20;
@@ -693,6 +698,25 @@ export class Stage {
     } catch {
       // gone
     }
+  }
+
+  /** The die lying on `space`, spinning over it, for the next seat to come by. */
+  putPickup(space: Space, die: DieDef): void {
+    const model = this.put(PICKUP, "die", [space.at[0], floorOf(space) + PICKUP_OVER, space.at[2]], 0);
+    try {
+      model?.setProperty("blockparty:die", modelIndex(die) ?? 0);
+    } catch {
+      // gone
+    }
+  }
+
+  /** The die lying on the board, if there is one. */
+  pickup(): Entity | undefined {
+    return this.get(PICKUP);
+  }
+
+  removePickup(): void {
+    this.remove(PICKUP);
   }
 
   /**

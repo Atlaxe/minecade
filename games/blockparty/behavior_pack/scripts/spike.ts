@@ -250,8 +250,6 @@ const SAVE_WAIT = 200;
 /** What a testing command says when Block Party isn't being tested (spike.ts, testing). */
 const ONLY_TESTING = "is only for testing: a test game, DEV_MIN_PLAYERS at 1, or a preview from the map editor.";
 
-/** Starting coins while Block Party is a test game or a server plays it alone. */
-const TEST_COINS = 30;
 /** Seats at a Block Party game. */
 const SEATS = 4;
 /** Ticks after the players have moved before the bots are made again beside them (their screens are there by then). */
@@ -603,8 +601,7 @@ export class BlockPartySpike extends Minigame<Config> {
       spaces: () => this.spaces,
       pieces: this.pieces,
       turns: (LENGTHS as readonly number[]).includes(length) ? length : LENGTHS[0],
-      // 30 coins while Block Party is a test game or a server plays it alone (the user asked), so Stars can be tried.
-      startCoins: this.config.test || this.ctx.vars.devMinPlayers === 1 ? TEST_COINS : START_COINS,
+      startCoins: START_COINS,
       present: () => [...world.getAllPlayers().map(whoOf), ...this.bots.all()],
       leader: () => this.leader()?.name.toLowerCase(),
       // A turn's roll opens the board menu (everyone watching); the turn order's roll (each their own) goes straight to the standard die.

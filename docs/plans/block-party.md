@@ -119,7 +119,8 @@ each minigame's own name, rules and play messages, error messages, and the Tests
 2. Take a turn: use an item if you want, roll, and a script moves your piece that many spaces.
    Choose a path at branches.
 3. Land on a space and its effect triggers. Passing or landing on the Star spot lets you buy a
-   Star.
+   Star. Passing a Shop opens it too, and a die lying on a space goes to the first to pass or land
+   there (the user, 2026-12-28).
 4. After all players have moved, everyone plays a minigame. Winners earn coins.
 5. Repeat until the last turn, then award the bonus Stars.
 6. Most Stars wins (see "Tiebreaker").
@@ -489,6 +490,10 @@ own per die with its own texture, spun and faded by its pack animations, built w
 At most 2 special dice held, beside at most 3 items. One movement boost per turn: a die or a totem,
 not both. Where each die comes from and its value are proposed (the user asked for ideas). There's
 no Double Die: the Stone Totem does the same.
+
+**Dice on the board** (the user, 2026-12-28): as a round starts, while none lies there, 1 time in 4 a
+Risk, Triple or Cursed Die turns up on a random space (not Start, a Star's, the Trader's, or one a
+piece is on) and stays until someone passes or lands there.
 
 | Die | Faces | Where it comes from | Value |
 |---|---|---|---|
